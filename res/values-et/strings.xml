@@ -132,7 +132,6 @@
     <string name="pref_clipboard_history_duration_1">Kuni 1 minut</string>
     <string name="pref_clipboard_history_duration_5">Kuni 5 minutit</string>
     <string name="pref_clipboard_history_duration_30">Kuni 30 minutit</string>
-    <string name="pref_clipboard_history_duration_stop">Kuni rakendus peatub</string>
     <string name="pref_dialog_edit_text">Sinu määratlus</string>
     <string name="dictionaries_from_internet">Laadi sõnastik internetist alla</string>
     <string name="key_descr_º">Järgarvu tunnus</string>

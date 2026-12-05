@@ -161,7 +161,6 @@
     <string name="pref_clipboard_history_duration_1">دقيقة واحدة كحد أقصى</string>
     <string name="pref_clipboard_history_duration_5">خمس دقائق كحد أقصى</string>
     <string name="pref_clipboard_history_duration_30">مدة أقصاها 30 دقيقة</string>
-    <string name="pref_clipboard_history_duration_stop">إلى أن يتوقف التطبيق</string>
     <string name="pref_dialog_edit_text">تعريف مخصص</string>
     <string name="pref_physical_keyboard_behavior">عند توصيل لوحة مفاتيح فعلية</string>
     <string name="pref_physical_keyboard_behavior_hide">أخفِاء كل شيء</string>

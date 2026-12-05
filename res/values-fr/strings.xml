@@ -155,7 +155,6 @@
     <string name="pref_clipboard_history_duration_1">Au maximum 1 minute</string>
     <string name="pref_clipboard_history_duration_5">Au maximum 5 minutes</string>
     <string name="pref_clipboard_history_duration_30">Au maximum 30 minutes</string>
-    <string name="pref_clipboard_history_duration_stop">Jusqu\'à ce que l\'application s\'arrête</string>
     <string name="pref_dialog_edit_text">Personnalisée</string>
     <string name="dictionaries_from_internet">Télécharger un dictionnaire depuis Internet</string>
     <string name="dictionaries_download_success">Dictionnaire installé</string>

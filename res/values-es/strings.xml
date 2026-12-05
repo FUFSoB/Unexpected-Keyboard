@@ -155,7 +155,6 @@
     <string name="pref_clipboard_history_duration_1">A lo sumo 1 minuto</string>
     <string name="pref_clipboard_history_duration_5">A lo sumo 5 minutos</string>
     <string name="pref_clipboard_history_duration_30">A lo sumo 30 minutos</string>
-    <string name="pref_clipboard_history_duration_stop">Hasta que la aplicación se detenga</string>
     <string name="pref_dialog_edit_text">Definición personalizada</string>
     <string name="dictionaries_from_internet">Descargar un diccionario de internet</string>
     <string name="dictionaries_download_success">Diccionario instalado</string>

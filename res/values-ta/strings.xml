@@ -156,7 +156,6 @@
     <string name="pref_clipboard_history_duration_1">நிறைந்த அளவு 1 நிமிடம்</string>
     <string name="pref_clipboard_history_duration_5">நிறைந்த அளவு 5 நிமிடம்</string>
     <string name="pref_clipboard_history_duration_30">நிறைந்த அளவு 30 நிமிடம்</string>
-    <string name="pref_clipboard_history_duration_stop">செயலி நிற்கும் வரை</string>
     <string name="pref_dialog_edit_text">தனித்துவ வரையறை</string>
     <string name="dictionaries_from_internet">இணையத்திலிருந்து ஒரு அகராதியை பதிவிறக்கவும்</string>
     <string name="dictionaries_download_success">அகராதி நிறுவப்பட்டது</string>

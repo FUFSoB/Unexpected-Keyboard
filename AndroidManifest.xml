@@ -30,6 +30,11 @@
       </intent-filter>
     </activity>
 
+    <!-- Images copied to the clipboard, inserted into the editors. -->
+    <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.clipboard" android:exported="false" android:grantUriPermissions="true">
+      <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/clipboard_paths"/>
+    </provider>
+
     <activity android:name="juloo.keyboard2.dict.DictionariesActivity" android:icon="@mipmap/ic_launcher" android:theme="@style/appTheme" android:exported="true" android:directBootAware="true">
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>

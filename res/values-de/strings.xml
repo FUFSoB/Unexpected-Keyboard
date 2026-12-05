@@ -150,7 +150,6 @@
     <string name="pref_clipboard_history_duration_1">maximal 1 Minute</string>
     <string name="pref_clipboard_history_duration_5">maximal 5 Minuten</string>
     <string name="pref_clipboard_history_duration_30">maximal 30 Minuten</string>
-    <string name="pref_clipboard_history_duration_stop">Bis die App stoppt</string>
     <string name="pref_dialog_edit_text">eigene Definition</string>
     <string name="dictionaries_from_internet">Lade ein Wörterbuch aus dem Internet</string>
     <string name="dictionaries_download_success">Wörterbuch installiert</string>

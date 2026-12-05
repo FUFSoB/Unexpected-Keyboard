@@ -156,7 +156,6 @@
     <string name="pref_clipboard_history_duration_1">Največ 1 minuto</string>
     <string name="pref_clipboard_history_duration_5">Največ 5 minut</string>
     <string name="pref_clipboard_history_duration_30">Največ 30 minut</string>
-    <string name="pref_clipboard_history_duration_stop">Dokler se aplikacija ne ustavi</string>
     <string name="pref_dialog_edit_text">Določitev po meri</string>
     <string name="dictionaries_from_internet">Prenesi slovar iz interneta</string>
     <string name="dictionaries_download_success">Slovar je nameščen</string>

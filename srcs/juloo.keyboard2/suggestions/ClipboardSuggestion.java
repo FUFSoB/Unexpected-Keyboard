@@ -5,11 +5,13 @@ import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.os.Build.VERSION;
-import android.os.PersistableBundle;
+import android.net.Uri;
+import juloo.keyboard2.ClipboardHistoryService;
+import juloo.keyboard2.R;
 
-/** The text that was recently copied, suggested for pasting while no word is
-    being typed. It's not suggested anymore once pasted or when a word is
-    typed. */
+/** The text or image that was recently copied, suggested for pasting while no
+    word is being typed. It's not suggested anymore once pasted or when a word
+    is typed. */
 public final class ClipboardSuggestion
 {
   /** Clips older than that are not suggested. */
@@ -26,15 +28,20 @@ public final class ClipboardSuggestion
   long _dismissed_time = -1;
   String _text = null;
   String _label = null;
+  /** Whether the clip is an image, [_text] is then [null]. */
+  boolean _is_image = false;
+  final String _image_label;
 
   public ClipboardSuggestion(Context ctx)
   {
+    _image_label = LABEL_PREFIX + ctx.getString(R.string.clipboard_image);
     _cm = (ClipboardManager)ctx.getSystemService(Context.CLIPBOARD_SERVICE);
     // The time a clip was set is not known before API 26.
     if (_cm != null && VERSION.SDK_INT < 26)
       _cm.addPrimaryClipChangedListener(() -> {
         _clip_time = System.currentTimeMillis();
         _text = null;
+        _is_image = false;
       });
   }
 
@@ -60,6 +67,32 @@ public final class ClipboardSuggestion
     return (_label != null && _label.equals(label)) ? _text : null;
   }
 
+  /** The image to paste if [label] is the label of the suggestion. */
+  public ClipboardHistoryService.Clip image_for(String label)
+  {
+    if (!_is_image || _label == null || !_label.equals(label))
+      return null;
+    return current_image();
+  }
+
+  /** The image in the clipboard, once it is copied by the clipboard
+      history. */
+  static ClipboardHistoryService.Clip current_image()
+  {
+    ClipboardHistoryService s = ClipboardHistoryService.instance();
+    return (s == null) ? null : s.current_image();
+  }
+
+  /** The image shown in the suggestion of [label], or [null]. */
+  public static ClipboardHistoryService.Clip image_of_label(Context ctx,
+      String label)
+  {
+    if (!is_label(label) || !label.equals(LABEL_PREFIX
+          + ctx.getString(R.string.clipboard_image)))
+      return null;
+    return current_image();
+  }
+
   /** Stop suggesting the current clip. */
   public void dismiss()
   {
@@ -83,13 +116,15 @@ public final class ClipboardSuggestion
         {
           _clip_time = t;
           _text = null;
+          _is_image = false;
         }
       }
       else if (_clip_time < 0)
         return false;
-      if (_text == null)
+      if (_text == null && !_is_image)
         read_clip();
-      return _text != null;
+      // An image is suggested once it has been copied.
+      return _text != null || (_is_image && current_image() != null);
     }
     catch (Exception _e)
     {
@@ -103,6 +138,15 @@ public final class ClipboardSuggestion
     ClipData clip = _cm.getPrimaryClip();
     if (clip == null || clip.getItemCount() == 0)
       return;
+    Uri uri = clip.getItemAt(0).getUri();
+    ClipDescription desc = clip.getDescription();
+    if (uri != null && desc != null
+        && (desc.hasMimeType("image/*") || current_image() != null))
+    {
+      _is_image = true;
+      _label = _image_label;
+      return;
+    }
     CharSequence t = clip.getItemAt(0).getText();
     if (t == null || t.toString().trim().isEmpty())
       return;
@@ -112,11 +156,7 @@ public final class ClipboardSuggestion
 
   static boolean is_sensitive(ClipDescription desc)
   {
-    if (VERSION.SDK_INT < 24)
-      return false;
-    PersistableBundle extras = desc.getExtras();
-    return extras != null
-      && extras.getBoolean("android.content.extra.IS_SENSITIVE", false);
+    return ClipboardHistoryService.is_sensitive(desc);
   }
 
   /** The beginning of the text on one line. */

@@ -156,7 +156,6 @@
     <string name="pref_clipboard_history_duration_1">Massimo 1 minuto</string>
     <string name="pref_clipboard_history_duration_5">Massimo 5 minuti</string>
     <string name="pref_clipboard_history_duration_30">Massimo 30 minuti</string>
-    <string name="pref_clipboard_history_duration_stop">Fino alla chiusura dell\'app</string>
     <string name="dictionaries_from_internet">Scarica un dizionario da internet</string>
     <string name="dictionaries_download_success">Dizionario installato</string>
     <string name="dictionaries_download_failed">Download non riuscito: abilita accesso ad internet</string>

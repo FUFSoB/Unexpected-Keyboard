@@ -155,7 +155,6 @@
     <string name="pref_clipboard_history_duration_1">Maksimal 1 menit</string>
     <string name="pref_clipboard_history_duration_5">Maksimal 5 menit</string>
     <string name="pref_clipboard_history_duration_30">Maksimal 30 menit</string>
-    <string name="pref_clipboard_history_duration_stop">Sampai aplikasi berhenti</string>
     <string name="pref_dialog_edit_text">Definisi kustom</string>
     <string name="dictionaries_from_internet">Unduh kamus dari Internet</string>
     <string name="dictionaries_download_success">Kamus terinstal</string>

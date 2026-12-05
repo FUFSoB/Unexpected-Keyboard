@@ -233,8 +233,8 @@ public final class Config
         RecentLayouts.parse(_prefs.getString("recent_layouts_landscape", null));
     }
     circle_sensitivity = Integer.valueOf(_prefs.getString("circle_sensitivity", "2"));
-    clipboard_history_enabled = _prefs.getBoolean("clipboard_history_enabled", false);
-    clipboard_history_duration = Integer.parseInt(_prefs.getString("clipboard_history_duration", "5"));
+    clipboard_history_enabled = _prefs.getBoolean("clipboard_history_enabled", true);
+    clipboard_history_duration = Integer.parseInt(_prefs.getString("clipboard_history_duration", "60"));
     space_bar_auto_complete = _prefs.getBoolean("space_bar_auto_complete", false);
     physical_keyboard_hide = _prefs.getString("physical_keyboard_behavior", "hide").equals("hide");
     float screen_width_dp = dm.widthPixels / dm.density;

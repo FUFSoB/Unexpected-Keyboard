@@ -134,10 +134,14 @@
     <string name="key_descr_zwnj">Разделитель нулевой ширины</string>
     <string name="key_descr_nbsp">Неразрывный пробел</string>
     <string name="key_descr_nnbsp">Узкий неразрывный пробел</string>
-    <string name="clipboard_history_heading">Недавно скопированный текст</string>
+    <string name="clipboard_history_heading">Недавно скопированное</string>
     <string name="clipboard_pin_heading">Закреплено</string>
     <string name="clipboard_remove_confirm">Удалить этот буфер обмена?</string>
     <string name="clipboard_remove_confirmed">Да</string>
+    <string name="clipboard_clear_history">Очистить историю</string>
+    <string name="clipboard_clear_history_confirm">Очистить историю буфера обмена?</string>
+    <string name="clipboard_image">Изображение</string>
+    <string name="clipboard_image_not_accepted">Приложение не принимает изображения от клавиатуры. Изображение в буфере обмена, вставьте его средствами приложения.</string>
     <string name="pref_portrait_unfolded">В развернутом портретном режиме</string>
     <string name="pref_landscape_unfolded">В развернутом ландшафтном режиме</string>
     <string name="pref_show_number_row_no_number_row">Без ряда цифр</string>
@@ -174,7 +178,9 @@
     <string name="pref_clipboard_history_duration_1">Не более 1 минуты</string>
     <string name="pref_clipboard_history_duration_5">Не более 5 минут</string>
     <string name="pref_clipboard_history_duration_30">Не более 30 минут</string>
-    <string name="pref_clipboard_history_duration_stop">До остановки приложения</string>
+    <string name="pref_clipboard_history_duration_60">Не более 1 часа</string>
+    <string name="pref_clipboard_history_duration_1440">Не более 1 дня</string>
+    <string name="pref_clipboard_history_duration_never">Не забывать</string>
     <string name="dictionaries_from_internet">Загрузить словарь из Интернета</string>
     <string name="dictionaries_install_file">Установить из файла…</string>
     <string name="dictionaries_file_installed">Установлен словарь: %s</string>

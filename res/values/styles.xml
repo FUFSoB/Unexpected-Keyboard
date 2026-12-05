@@ -86,6 +86,17 @@
     <item name="android:textSize">16dp</item>
     <item name="android:textColor">?attr/colorLabel</item>
   </style>
+  <style name="clipboardEntryImage">
+    <item name="android:layout_weight">1</item>
+    <item name="android:layout_width">0dp</item>
+    <item name="android:layout_height">wrap_content</item>
+    <item name="android:layout_marginHorizontal">14dp</item>
+    <item name="android:layout_marginVertical">8dp</item>
+    <item name="android:maxHeight">96dp</item>
+    <item name="android:adjustViewBounds">true</item>
+    <item name="android:scaleType">fitStart</item>
+    <item name="android:visibility">gone</item>
+  </style>
   <style name="clipboardHeading">
     <item name="android:layout_marginHorizontal">6dp</item>
     <item name="android:layout_marginTop">14dp</item>

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import juloo.cdict.Cdict;
+import juloo.keyboard2.ClipboardHistoryService;
 import juloo.keyboard2.Config;
 import juloo.keyboard2.EmojiUsage;
 import juloo.keyboard2.dict.NextWords;
@@ -234,6 +235,18 @@ public final class Suggestions
     if (text != null)
       _clipboard.dismiss();
     return text;
+  }
+
+  /** If [suggestion] is the clipboard suggestion and the clipboard contains
+      an image, return it and stop suggesting it. Otherwise, return [null]. */
+  public ClipboardHistoryService.Clip clipboard_image(String suggestion)
+  {
+    if (_clipboard == null || _clipboard_label == null)
+      return null;
+    ClipboardHistoryService.Clip clip = _clipboard.image_for(suggestion);
+    if (clip != null)
+      _clipboard.dismiss();
+    return clip;
   }
 
   /** Put [word] in front of the other suggestions. */

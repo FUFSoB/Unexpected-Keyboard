@@ -10,6 +10,7 @@ import android.text.style.BackgroundColorSpan;
 import android.util.SparseArray;
 import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
+import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.ExtractedText;
 import android.view.inputmethod.ExtractedTextRequest;
 import android.view.inputmethod.InputConnection;
@@ -180,7 +181,7 @@ public final class KeyEventHandler
       case Char: handle_char(key.getChar()); break;
       case String: handle_string(key.getString()); break;
       case Event: _recv.handle_event_key(key.getEvent()); break;
-      case Keyevent: send_key_down_up(key.getKeyevent()); break;
+      case Keyevent: handle_keyevent(key.getKeyevent()); break;
       case Modifier: break;
       case Editing: handle_editing_key(key.getEditing()); break;
       case Compose_pending: _recv.set_compose_pending(true); break;
@@ -212,6 +213,13 @@ public final class KeyEventHandler
     if (clip != null)
     {
       send_text(clip);
+      _last_action = LastAction.OTHER;
+      return;
+    }
+    ClipboardHistoryService.Clip image = _suggestions.clipboard_image(text);
+    if (image != null)
+    {
+      paste_clip(image);
       _last_action = LastAction.OTHER;
       return;
     }
@@ -272,9 +280,49 @@ public final class KeyEventHandler
   }
 
   @Override
-  public void paste_from_clipboard_pane(String content)
+  public void paste_from_clipboard_pane(ClipboardHistoryService.Clip clip)
   {
-    send_text(content);
+    paste_clip(clip);
+  }
+
+  /** Insert a clip from the history or the clipboard suggestion. An image
+      that the editor doesn't accept is put in the system clipboard instead,
+      for the user to paste it. */
+  void paste_clip(ClipboardHistoryService.Clip clip)
+  {
+    if (!clip.is_image())
+    {
+      send_text(clip.text);
+      return;
+    }
+    ClipboardHistoryService service = ClipboardHistoryService.instance();
+    if (service == null)
+      return;
+    if (!commit_image(service, clip))
+      service.copy_to_system_clipboard(clip);
+  }
+
+  boolean commit_image(ClipboardHistoryService service,
+      ClipboardHistoryService.Clip clip)
+  {
+    EditorInfo info = _recv.getCurrentInputEditorInfo();
+    if (!ClipboardHistoryService.editor_accepts(info, clip))
+      return false;
+    if (_ja_active)
+      ja_commit();
+    return service.commit_image(_recv.getCurrentInputConnection(), info, clip);
+  }
+
+  /** Paste with [commitContent] if the clipboard contains an image that the
+      editor accepts. Editors don't always handle pasting images with the paste
+      action or Ctrl+V but might accept images from the keyboard. Returns
+      [false] if nothing was done. */
+  boolean paste_image_from_clipboard()
+  {
+    ClipboardHistoryService service = ClipboardHistoryService.instance();
+    ClipboardHistoryService.Clip clip =
+      (service == null) ? null : service.current_image();
+    return clip != null && commit_image(service, clip);
   }
 
   @Override
@@ -366,6 +414,17 @@ public final class KeyEventHandler
     }
   }
 
+  void handle_keyevent(int keyCode)
+  {
+    // Ctrl+V
+    int mods = _meta_state & (KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON
+        | KeyEvent.META_META_ON | KeyEvent.META_SHIFT_ON);
+    if (keyCode == KeyEvent.KEYCODE_V && mods == KeyEvent.META_CTRL_ON
+        && paste_image_from_clipboard())
+      return;
+    send_key_down_up(keyCode);
+  }
+
   void send_key_down_up(int keyCode)
   {
     send_key_down_up(keyCode, _meta_state);
@@ -439,6 +498,8 @@ public final class KeyEventHandler
 
   void paste(int context_menu_action)
   {
+    if (context_menu_action == android.R.id.paste && paste_image_from_clipboard())
+      return;
     String text = _config.editor_config.should_paste_as_text ?
       ClipboardHistoryService.get_current_text() : null;
     if (text != null)
@@ -1259,6 +1320,7 @@ public final class KeyEventHandler
     public void set_compose_pending(boolean pending);
     public void selection_state_changed(boolean selection_is_ongoing);
     public InputConnection getCurrentInputConnection();
+    public EditorInfo getCurrentInputEditorInfo();
     public Handler getHandler();
     /** The [ime] attribute of the current text layout or [null]. */
     public String current_ime();

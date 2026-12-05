@@ -156,7 +156,6 @@
     <string name="pref_clipboard_history_duration_1">دقيقة واحدة كحد أقصى</string>
     <string name="pref_clipboard_history_duration_5">5 دقائق كحد أقصى</string>
     <string name="pref_clipboard_history_duration_30">30 دقيقة كحد أقصى</string>
-    <string name="pref_clipboard_history_duration_stop">إلى أن يتوقف التطبيق</string>
     <string name="pref_dialog_edit_text">مخصص</string>
     <string name="dictionaries_from_internet">تنزيل قاموس من الإنترنت</string>
     <string name="dictionaries_download_success">قاموس مثبت</string>

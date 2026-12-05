@@ -1,9 +1,11 @@
 package juloo.keyboard2.suggestions;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.os.Build.VERSION;
@@ -12,9 +14,11 @@ import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.TextPaint;
 import android.text.style.MetricAffectingSpan;
+import android.text.style.ReplacementSpan;
 import android.util.TypedValue;
 import android.view.View;
 import android.widget.TextView;
+import juloo.keyboard2.ClipboardHistoryService;
 import juloo.keyboard2.Config;
 import juloo.keyboard2.R;
 import juloo.keyboard2.Theme;
@@ -161,7 +165,8 @@ final class SuggestionItem
     }
   }
 
-  /** The clipboard icon of the clipboard suggestion is in the key font. */
+  /** The clipboard icon of the clipboard suggestion is in the key font. A
+      copied image is shown instead of its label. */
   static CharSequence label_text(Context ctx, String item)
   {
     if (!ClipboardSuggestion.is_label(item))
@@ -169,7 +174,58 @@ final class SuggestionItem
     SpannableString s = new SpannableString(item);
     s.setSpan(new TypefaceSpan(Theme.getKeyFont(ctx)), 0, 1,
         Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    ClipboardHistoryService.Clip image =
+      ClipboardSuggestion.image_of_label(ctx, item);
+    ClipboardHistoryService service = ClipboardHistoryService.instance();
+    Bitmap thumb = (image == null || service == null) ? null
+      : service.thumbnail(image, null);
+    if (thumb != null && item.length() > 2)
+      s.setSpan(new ImageSpan(thumb), 2, item.length(),
+          Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     return s;
+  }
+
+  /** Draws an image instead of the text, a bit taller than the text. */
+  static final class ImageSpan extends ReplacementSpan
+  {
+    final Bitmap _bitmap;
+    final Paint _paint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    final RectF _dst = new RectF();
+
+    public ImageSpan(Bitmap b) { _bitmap = b; }
+
+    float height(Paint p) { return p.getTextSize() * 1.4f; }
+
+    float width(Paint p)
+    {
+      return height(p) * _bitmap.getWidth() / Math.max(1, _bitmap.getHeight());
+    }
+
+    @Override
+    public int getSize(Paint p, CharSequence text, int start, int end,
+        Paint.FontMetricsInt fm)
+    {
+      return (int)Math.ceil(Math.min(width(p), height(p) * 3.f));
+    }
+
+    @Override
+    public void draw(Canvas canvas, CharSequence text, int start, int end,
+        float x, int top, int y, int bottom, Paint p)
+    {
+      float h = height(p);
+      float w = width(p);
+      float max_w = h * 3.f;
+      if (w > max_w)
+      {
+        h = h * max_w / w;
+        w = max_w;
+      }
+      // Centered on the text.
+      Paint.FontMetrics fm = p.getFontMetrics();
+      float center = y + (fm.ascent + fm.descent) / 2.f;
+      _dst.set(x, center - h / 2.f, x + w, center + h / 2.f);
+      canvas.drawBitmap(_bitmap, null, _dst, _paint);
+    }
   }
 
   static final class TypefaceSpan extends MetricAffectingSpan

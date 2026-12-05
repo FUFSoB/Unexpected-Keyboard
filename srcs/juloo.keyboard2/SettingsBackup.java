@@ -62,7 +62,7 @@ public final class SettingsBackup
     JSONObject settings = new JSONObject(values);
     settings.put(PREF_CLIPBOARD_HISTORY,
         DirectBootAwarePreferences.get_shared_preferences(ctx)
-        .getBoolean(PREF_CLIPBOARD_HISTORY, false));
+        .getBoolean(PREF_CLIPBOARD_HISTORY, true));
     return new JSONObject()
       .put("type", TYPE)
       .put("version", prefs.getInt("version", 0))

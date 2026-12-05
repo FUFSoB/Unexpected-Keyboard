@@ -156,7 +156,6 @@
     <string name="pref_clipboard_history_duration_1">Hanggang 1 minuto</string>
     <string name="pref_clipboard_history_duration_5">Hanggang 5 minuto</string>
     <string name="pref_clipboard_history_duration_30">Hanggang 30 minuto</string>
-    <string name="pref_clipboard_history_duration_stop">Hanggang tumigil ang app</string>
     <string name="pref_dialog_edit_text">Personalisadong kahulugan</string>
     <string name="dictionaries_from_internet">Mag-download ng dictionary sa Internet</string>
     <string name="dictionaries_download_success">Na-install na ang dictionary</string>

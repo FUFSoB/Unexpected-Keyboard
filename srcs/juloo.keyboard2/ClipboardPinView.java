@@ -3,53 +3,39 @@ package juloo.keyboard2;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
-import android.content.SharedPreferences;
 import android.util.AttributeSet;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.AdapterView;
 import android.widget.BaseAdapter;
-import android.widget.TextView;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import org.json.JSONArray;
-import org.json.JSONException;
+import juloo.keyboard2.ClipboardHistoryService.Clip;
 
+/** The pinned clips. They are stored by [ClipboardHistoryService]. */
 public final class ClipboardPinView extends NonScrollListView
+  implements ClipboardHistoryService.OnClipboardHistoryChange
 {
-  /** Preference file name that store pinned clipboards. */
-  static final String PERSIST_FILE_NAME = "clipboards";
-  /** Preference name for pinned clipboards. */
-  static final String PERSIST_PREF = "pinned";
-
-  List<String> _entries;
+  List<Clip> _entries;
+  ClipboardHistoryService _service;
   ClipboardPinEntriesAdapter _adapter;
-  SharedPreferences _persist_store;
 
   public ClipboardPinView(Context ctx, AttributeSet attrs)
   {
     super(ctx, attrs);
-    _entries = new ArrayList<String>();
-    // Storage is not be available in direct-boot mode.
-    _persist_store = null;
-    try
-    {
-      _persist_store =
-        ctx.getSharedPreferences("pinned_clipboards", Context.MODE_PRIVATE);
-      load_from_prefs(_persist_store, _entries);
-    }
-    catch (Exception _e) {}
+    _entries = Collections.emptyList();
+    _service = ClipboardHistoryService.get_service(ctx);
+    if (_service != null)
+      _entries = _service.get_pinned();
     _adapter = this.new ClipboardPinEntriesAdapter();
     setAdapter(_adapter);
-  }
-
-  /** Pin a clipboard and persist the change. */
-  public void add_entry(String text)
-  {
-    _entries.add(0,text);
-    _adapter.notifyDataSetChanged();
-    persist();
-    invalidate();
+    setOnItemClickListener(new AdapterView.OnItemClickListener() {
+      @Override
+      public void onItemClick(AdapterView<?> _p, View _v, int pos, long _id)
+      {
+        paste_entry(pos);
+      }
+    });
   }
 
   /** Remove the entry at index [pos] and persist the change. */
@@ -57,10 +43,7 @@ public final class ClipboardPinView extends NonScrollListView
   {
     if (pos < 0 || pos >= _entries.size())
       return;
-    _entries.remove(pos);
-    _adapter.notifyDataSetChanged();
-    persist();
-    invalidate();
+    _service.unpin(_entries.get(pos));
   }
 
   /** Send the specified entry to the editor. */
@@ -69,30 +52,28 @@ public final class ClipboardPinView extends NonScrollListView
     ClipboardHistoryService.paste(_entries.get(pos));
   }
 
-  static void load_from_prefs(SharedPreferences store, List<String> dst)
+  @Override
+  public void on_clipboard_history_change()
   {
-    String arr_s = store.getString(PERSIST_PREF, null);
-    if (arr_s == null)
-      return;
-    try
-    {
-      JSONArray arr = new JSONArray(arr_s);
-      for (int i = 0; i < arr.length(); i++)
-        dst.add(arr.getString(i));
-    }
-    catch (JSONException _e) {}
+    _entries = _service.get_pinned();
+    _adapter.notifyDataSetChanged();
+    invalidate();
   }
 
-  void persist()
+  @Override
+  protected void onAttachedToWindow()
   {
-    if (_persist_store == null)
-      return;
-    JSONArray arr = new JSONArray();
-    for (int i = 0; i < _entries.size(); i++)
-      arr.put(_entries.get(i));
-    _persist_store.edit()
-      .putString(PERSIST_PREF, arr.toString())
-      .apply();
+    super.onAttachedToWindow();
+    if (_service != null)
+      _service.add_on_clipboard_history_change(this);
+  }
+
+  @Override
+  protected void onDetachedFromWindow()
+  {
+    super.onDetachedFromWindow();
+    if (_service != null)
+      _service.remove_on_clipboard_history_change(this);
   }
 
   class ClipboardPinEntriesAdapter extends BaseAdapter
@@ -104,21 +85,14 @@ public final class ClipboardPinView extends NonScrollListView
     @Override
     public Object getItem(int pos) { return _entries.get(pos); }
     @Override
-    public long getItemId(int pos) { return _entries.get(pos).hashCode(); }
+    public long getItemId(int pos) { return pos; }
 
     @Override
     public View getView(final int pos, View v, ViewGroup _parent)
     {
       if (v == null)
         v = View.inflate(getContext(), R.layout.clipboard_pin_entry, null);
-      ((TextView)v.findViewById(R.id.clipboard_pin_text))
-        .setText(_entries.get(pos));
-      v.findViewById(R.id.clipboard_pin_paste).setOnClickListener(
-          new View.OnClickListener()
-          {
-            @Override
-            public void onClick(View v) { paste_entry(pos); }
-          });
+      ClipboardHistoryView.bind_clip(v, _entries.get(pos), this);
       v.findViewById(R.id.clipboard_pin_remove).setOnClickListener(
           new View.OnClickListener()
           {
