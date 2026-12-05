@@ -50,7 +50,8 @@ public final class Suggestions
 
   public void started()
   {
-    _enabled = _config.editor_config.should_show_candidates_view;
+    _enabled = _config.suggestions_enabled
+      && _config.editor_config.should_show_candidates_view;
     clear();
     if (_enabled)
       _personal.start();
@@ -163,8 +164,11 @@ public final class Suggestions
     List<String> results = s.results;
     if (!s.known && !s.is_prefix && can_add(word))
       _unknown_word = word;
+    // Completing an abbreviation followed by a period would be wrong but
+    // correcting a typo is not.
     _safe_correction = s.known || (!s.is_prefix && word.length() >= 4)
-      || (results.size() > 0 && is_same_word(results.get(0), word));
+      || (results.size() > 0 && (is_same_word(results.get(0), word)
+            || !is_completion(results.get(0), word)));
     count = Math.min(results.size(),
         (_unknown_word == null) ? MAX_COUNT : MAX_COUNT - 1);
     for (int i = 0; i < count; i++)
@@ -220,6 +224,14 @@ public final class Suggestions
 
   /** Whether words differ only by the case, the diacritics or by 'ё', which is
       often written 'е'. */
+  /** Whether [suggestion] is [word] followed by more letters. */
+  static boolean is_completion(String suggestion, String word)
+  {
+    String s = WordSearch.normalize(suggestion);
+    String w = WordSearch.normalize(word);
+    return s.length() > w.length() && s.startsWith(w);
+  }
+
   static boolean is_same_word(String a, String b)
   {
     return WordSearch.normalize(a).replace('ё', 'е')

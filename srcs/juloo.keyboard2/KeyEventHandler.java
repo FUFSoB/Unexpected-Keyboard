@@ -70,6 +70,12 @@ public final class KeyEventHandler
   /** Selection has been updated. */
   public void selection_updated(int oldSelStart, int newSelStart, int newSelEnd)
   {
+    // The cursor was moved, not by typing. Updates might lag behind when typing
+    // fast.
+    int expected = _typedword.cursor();
+    if (newSelStart != newSelEnd || !(newSelStart == expected
+          || (oldSelStart < newSelStart && newSelStart < expected)))
+      _last_action = LastAction.CURSOR_MOVED;
     _autocap.selection_updated(oldSelStart, newSelStart);
     _typedword.selection_updated(oldSelStart, newSelStart, newSelEnd);
   }
@@ -113,7 +119,10 @@ public final class KeyEventHandler
     if (key == null)
       return;
     _next_last_action = LastAction.OTHER;
-    if (key.getKind() != KeyValue.Kind.Modifier)
+    // Switching layer doesn't change the text.
+    KeyValue.Kind kind = key.getKind();
+    if (kind != KeyValue.Kind.Modifier && kind != KeyValue.Kind.Event
+        && kind != KeyValue.Kind.Compose_pending)
     {
       _prev_auto_space_cursor = _auto_space_cursor;
       _auto_space_cursor = -1;
@@ -146,6 +155,9 @@ public final class KeyEventHandler
   @Override
   public void suggestion_entered(String text)
   {
+    // Completion keys without a suggestion.
+    if (text.isEmpty())
+      return;
     // Don't add a space in the middle of the text.
     char after = _typedword.char_after();
     boolean add_space = _config.suggestions_add_space
@@ -320,6 +332,7 @@ public final class KeyEventHandler
     conn.beginBatchEdit();
     conn.deleteSurroundingText(remove_before, remove_after);
     conn.commitText(new_text, 1);
+    _autocap.replaced(remove_before, new_text);
     _typedword.remove_surrounding_text(remove_before, remove_after);
     _typedword.typed(new_text);
     conn.endBatchEdit();
@@ -640,18 +653,36 @@ public final class KeyEventHandler
   {
     if (!_config.space_bar_auto_complete
         || !_config.editor_config.autocorrect_allowed
+        || _suggestions_hidden
         || _suggestions.count == 0
         || _typedword.is_selection_not_empty()
         || _typedword.cursor_relative() != 0
         || last_action != LastAction.OTHER)
       return null;
     String typed = _typedword.get();
+    // Quotes and possessives like "students'" are not typos.
+    if (typed.isEmpty() || is_apostrophe(typed.charAt(0))
+        || is_apostrophe(typed.charAt(typed.length() - 1)))
+      return null;
     String w = _suggestions.suggestions[0];
     // Don't replace the typed word if unecessary to avoid flickering
     if (w.equals(typed)
         || _autocorrect_rejected.contains(typed.toLowerCase(Locale.ROOT)))
       return null;
     return w;
+  }
+
+  static boolean is_apostrophe(char c)
+  {
+    return c == '\'' || c == '\u2019';
+  }
+
+  /** The suggestions are not visible, autocorrect shouldn't happen. */
+  boolean _suggestions_hidden = false;
+
+  public void set_suggestions_hidden(boolean hidden)
+  {
+    _suggestions_hidden = hidden;
   }
 
   /** Implement autocorrect when enabled in the settings. */
@@ -673,7 +704,9 @@ public final class KeyEventHandler
   /** The typed word ends, remember it. */
   void learn_typed_word()
   {
-    if (!_typedword.is_selection_not_empty()
+    // A chosen suggestion was already learned.
+    if (_last_action != LastAction.SUGGESTION_ENTERED
+        && !_typedword.is_selection_not_empty()
         && _typedword.cursor_relative() == 0)
       _suggestions.learn(_typedword.get());
   }
@@ -725,7 +758,10 @@ public final class KeyEventHandler
   /** Undo the last autocorrect. */
   void handle_backspace()
   {
+    // A suggestion chosen by the user is not undone, the space after it is
+    // removed instead, eg. to add an apostrophe.
     if (_last_action == LastAction.SUGGESTION_ENTERED
+        && last_replacement_autocorrect
         && last_replaced_word != null
         && last_replacement_cursor == _typedword.cursor()
         && !_typedword.is_selection_not_empty())
@@ -788,6 +824,9 @@ public final class KeyEventHandler
   {
     SUGGESTION_ENTERED,
     SUGGESTION_UNDO,
+    /** The cursor was moved somewhere else, the word under the cursor wasn't
+        just typed. */
+    CURSOR_MOVED,
     OTHER
   }
 }

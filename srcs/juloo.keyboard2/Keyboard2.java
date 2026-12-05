@@ -288,6 +288,8 @@ public class Keyboard2 extends InputMethodService
     _keyboard_layout_view.set_suggestion_keys_hidden(area != null && autofill);
     _candidates_view.setVisibility(
         (candidates && !autofill) ? View.VISIBLE : View.GONE);
+    // Don't autocorrect to words that the user can't see.
+    _keyeventhandler.set_suggestions_hidden(autofill);
   }
 
   /** Move the autofill view above the keyboard or over [area] in the keyboard

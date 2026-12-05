@@ -114,9 +114,27 @@ public final class EditorConfig
     initial_sel_end = info.initialSelEnd;
     /* Suggestions */
     should_show_candidates_view = CandidatesView.should_show(info);
-    autocorrect_allowed = !is_address(info);
+    autocorrect_allowed = !is_address(info) && expects_autocorrect(info);
     personalized_learning =
       (options & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) == 0;
+  }
+
+  /** Same rule as other keyboards: single-line fields like search boxes and
+      user names are not corrected unless asked for, nor are names. */
+  static boolean expects_autocorrect(EditorInfo info)
+  {
+    int t = info.inputType;
+    if ((t & InputType.TYPE_MASK_CLASS) != InputType.TYPE_CLASS_TEXT)
+      return false;
+    switch (t & InputType.TYPE_MASK_VARIATION)
+    {
+      case InputType.TYPE_TEXT_VARIATION_PERSON_NAME:
+      case InputType.TYPE_TEXT_VARIATION_FILTER:
+        return false;
+      default:
+        return (t & (InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
+              | InputType.TYPE_TEXT_FLAG_MULTI_LINE)) != 0;
+    }
   }
 
   /** Addresses are not made of words. */

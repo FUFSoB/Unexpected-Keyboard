@@ -159,12 +159,12 @@ public final class CurrentlyTypedWord
   void type_chars(CharSequence s, int start, int end)
   {
     int insert_start = 0;
-    // Iterate over code points as that's the unit of [_cursor].
+    // [_cursor] counts UTF-16 units like the editor does.
+    _cursor += end - start;
     for (int i = start; i < end;)
     {
       int c = Character.codePointAt(s, i);
       i += Character.charCount(c);
-      _cursor++;
       // [i >= end] might happen when the cursor is in the middle of a
       // surrogate pair
       if (!is_word_char(c) && i <= end)

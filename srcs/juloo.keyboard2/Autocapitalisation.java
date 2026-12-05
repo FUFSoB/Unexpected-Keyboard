@@ -54,6 +54,13 @@ public final class Autocapitalisation
     callback(false);
   }
 
+  /** [n] characters before the cursor were replaced by [c]. */
+  public void replaced(int n, CharSequence c)
+  {
+    _cursor = Math.max(_cursor - n, 0);
+    typed(c);
+  }
+
   public void event_sent(int code, int meta)
   {
     switch (code)

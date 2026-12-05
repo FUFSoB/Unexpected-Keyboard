@@ -17,6 +17,8 @@
 #define COST_DOUBLE 50
 /** Letter missing from the query. */
 #define COST_MISSING 75
+/** Apostrophe or hyphen missing from the query, they are often omitted. */
+#define COST_MISSING_PUNCT 5
 /** Extra letter in the query. */
 #define COST_EXTRA 80
 #define COST_SWAP 55
@@ -25,6 +27,11 @@
 /** How much the frequency of a word, between 0 and 15, weights against the
     costs above. */
 #define FREQ_WEIGHT 10
+
+static int is_word_punct(int32_t cp)
+{
+  return cp == '\'' || cp == 0x2019 || cp == '-';
+}
 
 /** Highest total cost depending on the length of the query. */
 static int max_cost(int length)
@@ -220,7 +227,8 @@ static void search_letter(search_t *s, cursor_t const *c, int32_t cp, int i,
   }
   // Inserting before or after a same letter is equivalent, do only the latter.
   int missing = cost + first
-    + ((i > 0 && cp == q->word[i - 1]) ? COST_DOUBLE : COST_MISSING);
+    + ((i > 0 && is_word_punct(cp)) ? COST_MISSING_PUNCT
+        : (i > 0 && cp == q->word[i - 1]) ? COST_DOUBLE : COST_MISSING);
   if (missing <= s->max_cost && (i == q->length || cp != q->word[i]))
     search(s, c, i, missing);
 }
