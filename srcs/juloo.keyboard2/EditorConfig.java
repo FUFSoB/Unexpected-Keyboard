@@ -181,31 +181,6 @@ public final class EditorConfig
     return info.packageName.startsWith("org.godotengine.editor");
   }
 
-  /** Telegram and the applications based on it. It clips the chat to the top of
-      the keyboard and its window has no background, a transparent keyboard
-      shows the content of old frames, which flickers. Telegram X is not
-      concerned. These are the default of the "opaque_apps" setting. */
-  public static boolean is_telegram(String package_name)
-  {
-    if (package_name == null)
-      return false;
-    if (package_name.startsWith("org.telegram."))
-      return true;
-    switch (package_name)
-    {
-      case "com.exteragram.messenger":
-      case "com.radolyn.ayugram":
-      case "it.octogram.android":
-      case "nekox.messenger":
-      case "tw.nekomimi.nekogram":
-      case "uz.unnarsx.cherrygram":
-      case "xyz.nextalone.nagram":
-        return true;
-      default:
-        return false;
-    }
-  }
-
   /** Whether the caps state should be updated when input starts. [inputType]
       is the field from the editor info object. */
   boolean caps_should_update_state(EditorInfo info)

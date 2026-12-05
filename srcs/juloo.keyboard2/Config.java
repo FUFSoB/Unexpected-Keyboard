@@ -68,6 +68,8 @@ public final class Config
   public float key_horizontal_margin;
   public int labelBrightness; // 0 - 255
   public int keyboardOpacity; // 0 - 255
+  /** Blur what's behind the keyboard. */
+  public boolean background_blur;
   public float customBorderRadius; // 0 - 1
   public float customBorderLineWidth; // dp
   public int keyOpacity; // 0 - 255
@@ -183,8 +185,10 @@ public final class Config
     labelBrightness = _prefs.getInt("label_brightness", 100) * 255 / 100;
     // Keyboard opacity
     keyboardOpacity = _prefs.getInt("keyboard_opacity", 100) * 255 / 100;
-    if (is_opaque_app(_prefs, editor_config.package_name))
+    if (is_app_selected(_prefs, "opaque_apps", editor_config.package_name))
       keyboardOpacity = 255;
+    background_blur = keyboardOpacity < 255
+      && is_app_selected(_prefs, "blur_apps", editor_config.package_name);
     keyOpacity = _prefs.getInt("key_opacity", 100) * 255 / 100;
     keyActivatedOpacity = _prefs.getInt("key_activated_opacity", 100) * 255 / 100;
     // keyboard border settings
@@ -340,15 +344,16 @@ public final class Config
     return _globalConfig;
   }
 
-  /** Applications that don't draw behind the keyboard, which is then seen
-      flickering through a transparent background. Chosen in the settings, the
-      default is Telegram. */
-  public static boolean is_opaque_app(SharedPreferences prefs, String pkg)
+  /** Whether [pkg] is selected in an [AppsPreference]. Some apps change what's
+      drawn behind the keyboard while typing, which flickers through a
+      transparent background. The background can be made opaque or blurred in
+      these apps. */
+  static boolean is_app_selected(SharedPreferences prefs, String key, String pkg)
   {
     if (pkg == null)
       return false;
-    Set<String> apps = prefs.getStringSet("opaque_apps", null);
-    return (apps == null) ? EditorConfig.is_telegram(pkg) : apps.contains(pkg);
+    Set<String> apps = prefs.getStringSet(key, null);
+    return apps != null && apps.contains(pkg);
   }
 
   public static SharedPreferences globalPrefs()

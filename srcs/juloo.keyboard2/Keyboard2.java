@@ -149,6 +149,11 @@ public class Keyboard2 extends InputMethodService
   {
     super.onCreate();
     SharedPreferences prefs = DirectBootAwarePreferences.get_shared_preferences(this);
+    // The application is not hardware accelerated but the background blur
+    // requires it. This can only be set before the window is shown.
+    if (VERSION.SDK_INT >= 31)
+      getWindow().getWindow().addFlags(
+          WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED);
     _handler = new Handler(getMainLooper());
     _foldStateTracker = new FoldStateTracker(this);
     _dictionaries = Dictionaries.instance(this);
@@ -364,9 +369,32 @@ public class Keyboard2 extends InputMethodService
     Drawable bg = _keyboard_container_view.getBackground().mutate();
     bg.setAlpha(_config.keyboardOpacity);
     _keyboard_container_view.setBackground(bg);
+    refresh_window_blur();
     _keyboard_layout_view.reset();
     refresh_candidates_view();
   }
+
+  /** Blur the content behind the keyboard, see [Config.background_blur]. */
+  private void refresh_window_blur()
+  {
+    if (VERSION.SDK_INT < 31)
+      return;
+    Window window = getWindow().getWindow();
+    boolean blur = _config.background_blur
+      && window.getWindowManager().isCrossWindowBlurEnabled();
+    int radius = blur ? (int)(BLUR_RADIUS_DP
+        * getResources().getDisplayMetrics().density) : 0;
+    window.setBackgroundBlurRadius(radius);
+    if (blur != _window_blur)
+    {
+      _window_blur = blur;
+      updateSoftInputWindowLayoutParams();
+    }
+  }
+
+  private boolean _window_blur = false;
+
+  static final float BLUR_RADIUS_DP = 16.f;
 
   private KeyboardData refresh_special_layout()
   {
@@ -437,7 +465,11 @@ public class Keyboard2 extends InputMethodService
       wattrs.setFitInsetsTypes(0);
       window.setDecorFitsSystemWindows(false);
     }
-    updateLayoutHeightOf(window, ViewGroup.LayoutParams.MATCH_PARENT);
+    // The blur covers the whole window, which must then be only as tall as
+    // the keyboard.
+    updateLayoutHeightOf(window, _window_blur
+        ? ViewGroup.LayoutParams.WRAP_CONTENT
+        : ViewGroup.LayoutParams.MATCH_PARENT);
     final View inputArea = window.findViewById(android.R.id.inputArea);
 
     updateLayoutHeightOf(
