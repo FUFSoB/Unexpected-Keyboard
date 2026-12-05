@@ -61,6 +61,12 @@ public class Keyboard2 extends InputMethodService
   {
     if (_currentSpecialLayout != null)
       return _currentSpecialLayout;
+    return current_text_layout();
+  }
+
+  /** Layout selected by the user before it has been modified. */
+  KeyboardData current_text_layout()
+  {
     KeyboardData layout = null;
     int layout_i = _config.get_current_layout();
     if (layout_i >= _config.layouts.size())
@@ -191,10 +197,26 @@ public class Keyboard2 extends InputMethodService
     _config.should_show_dictionary_switch =
       (_config.device_locales.installed.size() > 0);
     String dict_name = _dictionaries.get_selected(_config);
-    if (dict_name == null)
-      dict_name = (_config.device_locales.default_ != null) ?
-        _config.device_locales.default_.dictionary : null;
+    KeyboardData layout = current_text_layout();
+    // The selected dictionary might have been uninstalled.
+    if (dict_name == null || !_dictionaries.get_installed().contains(dict_name))
+      dict_name = default_dictionary(layout);
     _dictionaries.set_current_dictionary(_config, dict_name);
+  }
+
+  private String default_dictionary(KeyboardData layout)
+  {
+    DeviceLocales locales = _config.device_locales;
+    DeviceLocales.Loc loc = locales.default_;
+    List<String> preferred = new ArrayList<String>();
+    for (DeviceLocales.Loc l : locales.installed)
+      if (l.dictionary != null)
+        preferred.add(l.dictionary);
+    return Dictionaries.choose_default(
+        (loc == null) ? null : loc.dictionary,
+        (loc == null) ? null : loc.script,
+        layout.script, preferred, _dictionaries.get_installed(),
+        locales.dictionary_scripts);
   }
 
   /** Remember and apply the dictionary chosen by the user for the current

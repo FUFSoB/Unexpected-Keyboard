@@ -9,9 +9,11 @@ import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import juloo.cdict.Cdict;
 import juloo.keyboard2.Config;
 import juloo.keyboard2.DirectBootAwarePreferences;
@@ -109,6 +111,53 @@ public final class Dictionaries
       if (s.getKey().startsWith(PREF_SELECTION_PREFIX))
         e.putString(s.getKey(), s.getValue());
     e.apply();
+  }
+
+  /** The dictionary to use when the user didn't select one. It's the dictionary
+      for the current locale unless it is not adapted to the layout or not
+      installed. Might return [null] or a dictionary that is not installed.
+      - [locale_dict], [locale_script] The current locale, might be [null].
+      - [layout_script] Script of the current layout, might be [null].
+      - [preferred] Dictionaries for the languages enabled in the system.
+      - [installed] Installed dictionaries.
+      - [scripts] Script of each dictionaries. */
+  public static String choose_default(String locale_dict, String locale_script,
+      String layout_script, List<String> preferred, Set<String> installed,
+      Map<String, String> scripts)
+  {
+    if (layout_script == null || locale_script == null
+        || layout_script.equals(locale_script))
+    {
+      if (locale_dict == null || installed.contains(locale_dict))
+        return locale_dict;
+      // An other variant of the same language, eg. [en_US] for [en_GB].
+      for (String d : new TreeSet<String>(installed))
+        if (language(d).equals(language(locale_dict))
+            && (locale_script == null || locale_script.equals(scripts.get(d))))
+          return d;
+      return locale_dict;
+    }
+    // Typing in an other script than the current locale.
+    for (String d : preferred)
+      if (installed.contains(d) && layout_script.equals(scripts.get(d)))
+        return d;
+    // Do not guess if several languages are possible.
+    String found = null;
+    for (String d : new TreeSet<String>(installed))
+      if (layout_script.equals(scripts.get(d)))
+      {
+        if (found == null)
+          found = d;
+        else if (!language(found).equals(language(d)))
+          return locale_dict;
+      }
+    return (found == null) ? locale_dict : found;
+  }
+
+  static String language(String dict_name)
+  {
+    int i = dict_name.indexOf('_');
+    return (i < 0) ? dict_name : dict_name.substring(0, i);
   }
 
   public void install(String dict_name, byte[] data) throws IOException

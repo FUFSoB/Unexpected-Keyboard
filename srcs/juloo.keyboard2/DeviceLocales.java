@@ -6,19 +6,24 @@ import android.view.inputmethod.InputMethodInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.view.inputmethod.InputMethodSubtype;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public final class DeviceLocales
 {
   public final List<Loc> installed;
   public final Loc default_;
+  /** Script used by each dictionaries. */
+  public final Map<String, String> dictionary_scripts;
 
   public static DeviceLocales load(Context ctx)
   {
     InputMethodManager imm =
       (InputMethodManager)ctx.getSystemService(Context.INPUT_METHOD_SERVICE);
     List<Loc> locs = get_installed_locales(ctx.getPackageName(), imm);
-    return new DeviceLocales(locs, current_locale(imm, locs));
+    return new DeviceLocales(locs, current_locale(imm, locs),
+        get_dictionary_scripts(ctx.getPackageName(), imm));
   }
 
   /** Extra keys required by all the installed locales. */
@@ -51,8 +56,24 @@ public final class DeviceLocales
     }
   }
 
-  private DeviceLocales(List<Loc> locs, Loc def)
-  { installed = locs; default_ = def; }
+  private DeviceLocales(List<Loc> locs, Loc def, Map<String, String> ds)
+  { installed = locs; default_ = def; dictionary_scripts = ds; }
+
+  private static Map<String, String> get_dictionary_scripts(String pkg,
+      InputMethodManager imm)
+  {
+    Map<String, String> scripts = new HashMap<String, String>();
+    for (InputMethodInfo imi : imm.getEnabledInputMethodList())
+      if (imi.getPackageName().equals(pkg))
+        for (int i = 0; i < imi.getSubtypeCount(); i++)
+        {
+          InputMethodSubtype st = imi.getSubtypeAt(i);
+          String dictionary = st.getExtraValueOf("dictionary");
+          if (dictionary != null)
+            scripts.put(dictionary, st.getExtraValueOf("script"));
+        }
+    return scripts;
+  }
 
   private static List<Loc> get_installed_locales(String pkg, InputMethodManager imm)
   {
