@@ -1,6 +1,8 @@
 package juloo.keyboard2.suggestions;
 
 import android.content.Context;
+import android.content.res.TypedArray;
+import android.graphics.drawable.Drawable;
 import android.os.Build.VERSION;
 import android.text.InputType;
 import android.util.AttributeSet;
@@ -42,9 +44,16 @@ public class CandidatesView extends LinearLayout
 
   TextView _lang_name_view;
 
+  /** Color of the background of the items. */
+  int _background_color;
+
   public CandidatesView(Context context, AttributeSet attrs)
   {
     super(context, attrs);
+    TypedArray a = context.obtainStyledAttributes(
+        new int[]{ R.attr.suggestions_background });
+    _background_color = a.getColor(0, 0);
+    a.recycle();
   }
 
   @Override
@@ -135,7 +144,24 @@ public class CandidatesView extends LinearLayout
       else
         v.setAutoSizeTextTypeUniformWithConfiguration(
             (int)(text_size / 2.), (int)text_size, 1, TypedValue.COMPLEX_UNIT_PX);
+      set_item_background(v, config, text_size);
     }
+  }
+
+  /** The background of the items is the same color as the keyboard. When the
+      keyboard is transparent, it would make opaque blocks appear and disappear
+      while typing. Draw an outline around the text instead, which keeps it
+      readable on top of any content. */
+  void set_item_background(TextView v, Config config, float text_size)
+  {
+    boolean opaque = config.keyboardOpacity == 255;
+    Drawable bg = v.getBackground();
+    if (bg != null)
+      bg.mutate().setAlpha(opaque ? 255 : 0);
+    if (opaque)
+      v.setShadowLayer(0, 0, 0, 0);
+    else
+      v.setShadowLayer(text_size / 5.f, 0, 0, _background_color);
   }
 
   void inflate_status_no_dict(Config config)

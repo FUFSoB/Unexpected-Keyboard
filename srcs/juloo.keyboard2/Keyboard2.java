@@ -267,7 +267,11 @@ public class Keyboard2 extends InputMethodService
     _currentSpecialLayout = refresh_special_layout();
     _keyboard_layout_view.setKeyboard(current_layout());
     _keyeventhandler.started();
-    setInputView(_keyboard_container_view);
+    // Avoid detaching the view when it is already visible, which happens when
+    // the editor restarts the input while typing. This can be seen as a flicker
+    // when the keyboard is transparent.
+    if (!_keyboard_container_view.isAttachedToWindow())
+      setInputView(_keyboard_container_view);
     Logs.debug_startup_input_view(info, _config);
   }
 
