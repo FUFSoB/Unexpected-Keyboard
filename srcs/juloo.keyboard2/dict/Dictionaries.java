@@ -8,6 +8,7 @@ import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -76,7 +77,22 @@ public final class Dictionaries
     return dict;
   }
 
-  public Set<String> get_installed() { return _installed_dictionaries; }
+  /** Installed and bundled dictionaries. */
+  public Set<String> get_installed()
+  {
+    if (_bundled.isEmpty())
+      return _installed_dictionaries;
+    Set<String> s = new TreeSet<String>(_installed_dictionaries);
+    s.addAll(_bundled);
+    return s;
+  }
+
+  /** The dictionary is part of the app and can't be uninstalled. */
+  public boolean is_bundled_only(String dict_name)
+  {
+    return _bundled.contains(dict_name)
+      && !_installed_dictionaries.contains(dict_name);
+  }
 
   /** The selected dictionary for the current layout. */
   public String get_selected(Config config)
@@ -202,10 +218,14 @@ public final class Dictionaries
   Set<String> _installed_dictionaries;
   SharedPreferences _shared_prefs;
   Map<String, Cdict[]> _loaded_dictionaries;
+  /** Dictionaries in the app's assets, see [BUNDLED_DIR]. */
+  Set<String> _bundled;
 
   static Dictionaries _instance = null;
 
   static final String PREF_INSTALLED_DICTS = "installed";
+  /** Dictionaries can be bundled into the app, see [build.gradle.kts]. */
+  static final String BUNDLED_DIR = "dictionaries";
   static final String PREF_SELECTION_PREFIX = "selection:";
 
   Dictionaries(Context ctx, SharedPreferences prefs)
@@ -217,15 +237,51 @@ public final class Dictionaries
     Set<String> installed = prefs.getStringSet(PREF_INSTALLED_DICTS, null);
     if (installed != null)
       _installed_dictionaries.addAll(installed);
+    _bundled = list_bundled(ctx);
+  }
+
+  static Set<String> list_bundled(Context ctx)
+  {
+    Set<String> s = new TreeSet<String>();
+    try
+    {
+      String[] files = ctx.getAssets().list(BUNDLED_DIR);
+      if (files != null)
+        for (String f : files)
+          if (f.endsWith(".dict"))
+            s.add(f.substring(0, f.length() - 5));
+    }
+    catch (IOException e) {}
+    return s;
+  }
+
+  /** A dictionary installed from a file after the app was updated replaces
+      the bundled one. */
+  boolean should_load_bundled(String dict_name)
+  {
+    if (!_bundled.contains(dict_name))
+      return false;
+    if (!_installed_dictionaries.contains(dict_name))
+      return true;
+    try
+    {
+      long app_updated = _context.getPackageManager()
+        .getPackageInfo(_context.getPackageName(), 0).lastUpdateTime;
+      return get_install_location(dict_name).lastModified() < app_updated;
+    }
+    catch (Exception e) { return true; }
   }
 
   Cdict[] load_uncached(String dict_name)
   {
-    if (!_installed_dictionaries.contains(dict_name))
+    boolean bundled = should_load_bundled(dict_name);
+    if (!bundled && !_installed_dictionaries.contains(dict_name))
       return null;
     try
     {
-      FileInputStream inp = _context.openFileInput(dict_file_name(dict_name));
+      InputStream inp = bundled ?
+        _context.getAssets().open(BUNDLED_DIR + "/" + dict_file_name(dict_name))
+        : _context.openFileInput(dict_file_name(dict_name));
       byte[] data = Utils.read_all_bytes(inp);
       inp.close();
       return Cdict.of_bytes(data);

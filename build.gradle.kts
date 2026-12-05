@@ -32,6 +32,9 @@ android {
       java.srcDirs("srcs/juloo.keyboard2", "vendor/cdict/java/juloo.cdict")
       res.srcDirs("res", "build/generated-resources")
       assets.srcDirs("assets")
+      // Bundle dictionaries into the app: a directory containing
+      // "dictionaries/<name>.dict" files.
+      System.getenv("BUNDLED_DICTIONARIES")?.let { assets.srcDir(it) }
     }
 
     named("test") {

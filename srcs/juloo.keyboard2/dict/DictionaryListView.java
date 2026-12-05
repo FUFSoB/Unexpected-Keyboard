@@ -156,7 +156,7 @@ public class DictionaryListView extends LinearLayout
     public void refresh(Set<String> installed)
     {
       int res =
-        _pending.contains(dict_name) ? 0 :
+        (_pending.contains(dict_name) || _dictionaries.is_bundled_only(dict_name)) ? 0 :
         installed.contains(dict_name) ? R.drawable.ic_delete :
         R.drawable.ic_download;
       download_button.setImageResource(res);
@@ -165,6 +165,8 @@ public class DictionaryListView extends LinearLayout
     @Override
     public void onClick(View v)
     {
+      if (_dictionaries.is_bundled_only(dict_name))
+        return;
       toggle_installed(dict_name);
     }
   }
