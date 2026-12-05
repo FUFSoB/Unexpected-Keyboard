@@ -88,6 +88,16 @@ public final class LayoutModifier
     // Avoid adding extra keys to the number row
     if (added_number_row != null)
       kw = kw.insert_row(added_number_row, 0);
+    if (kw.standard_height)
+    {
+      // As high as a usual layout would be with the same settings, so that
+      // the keyboard doesn't change height when switching layout.
+      float h = 3f + bottom_row.height;
+      if (globalConfig.add_number_row && !globalConfig.show_numpad)
+        h += (globalConfig.number_row_symbols ? number_row_symbols
+            : number_row_no_symbols).height;
+      kw = kw.with_height(h);
+    }
     return kw;
   }
 

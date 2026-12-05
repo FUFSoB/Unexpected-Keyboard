@@ -14,11 +14,14 @@ Modifiers like Ctrl are left out, they are not useful with kana.
 The corners of the kana keys are "removed" so that diagonal flicks select the
 nearest kana and no extra key is placed there.
 
+Its rows are scaled to be as high as the other layouts, so that the keyboard
+doesn't change height when switching layout, like on Gboard.
+
 The layout is made for one hand, it's not split on wide screens. It's replaced
 by the romaji layout on wide screens unless disabled in the settings. -->
 <keyboard name="日本語 フリック (Japanese flick)" script="kana" ime="ja"
   bottom_row="false" embedded_number_row="true" locale_extra_keys="false"
-  split="false" wide_layout="jpan_qwerty_romaji">
+  split="false" wide_layout="jpan_qwerty_romaji" standard_height="true">
   <row>
     <key role="action" c="switch_clipboard" n="config" s="loc change_method"/>
     <key width="1.2" c="あ" w="い" n="う" e="え" s="お" nw="removed" ne="removed" sw="removed" se="removed"/>

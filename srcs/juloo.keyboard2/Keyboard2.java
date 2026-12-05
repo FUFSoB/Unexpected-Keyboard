@@ -21,6 +21,7 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InlineSuggestionsRequest;
 import android.view.inputmethod.InlineSuggestionsResponse;
 import android.view.inputmethod.InputConnection;
+import android.view.inputmethod.InputMethodInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.view.inputmethod.InputMethodSubtype;
 import android.widget.FrameLayout;
@@ -211,6 +212,7 @@ public class Keyboard2 extends InputMethodService
     refresh_candidates_view();
     _keyboard_layout_view.setKeyboard(current_layout());
     _keyeventhandler.refresh_ime();
+    report_subtype();
   }
 
   void incrTextLayout(int delta)
@@ -328,18 +330,58 @@ public class Keyboard2 extends InputMethodService
   private void refreshSubtypeImm()
   {
     _config.shouldOfferVoiceTyping = true;
-    KeyboardData default_layout = null;
     _config.device_locales = DeviceLocales.load(this);
-    if (_config.device_locales.default_ != null)
-    {
-      String layout_name = _config.device_locales.default_.default_layout;
-      if (layout_name != null)
-        default_layout = LayoutsPreference.layout_of_string(getResources(), layout_name);
-    }
     _config.extra_keys_subtype = _config.device_locales.extra_keys();
-    if (default_layout == null)
-      default_layout = loadLayout(R.xml.latn_qwerty_us);
-    _localeTextLayout = default_layout;
+    refresh_system_layout();
+  }
+
+  /** The "system" layout is the layout of one of the languages enabled in the
+      system that is not already in the list of layouts, in the order of the
+      system languages. It doesn't follow the current subtype, which is
+      changed by [report_subtype()] to match the current layout. */
+  private void refresh_system_layout()
+  {
+    if (_config.device_locales == null)
+      return;
+    Set<String> listed = new HashSet<String>();
+    for (KeyboardData l : _config.layouts)
+      if (l != null)
+        listed.add(l.name);
+    if (_chosen_system_layout != null
+        && !listed.contains(_chosen_system_layout.name))
+    {
+      _localeTextLayout = _chosen_system_layout;
+      return;
+    }
+    List<DeviceLocales.Loc> locs = new ArrayList<DeviceLocales.Loc>();
+    if (VERSION.SDK_INT >= 24)
+    {
+      android.os.LocaleList system = android.os.LocaleList.getDefault();
+      for (int i = 0; i < system.size(); i++)
+        for (DeviceLocales.Loc l : _config.device_locales.installed)
+          if (l.lang_tag.equals(system.get(i).toLanguageTag())
+              && !locs.contains(l))
+            locs.add(l);
+    }
+    for (DeviceLocales.Loc l : _config.device_locales.installed)
+      if (!locs.contains(l))
+        locs.add(l);
+    KeyboardData first = null;
+    for (DeviceLocales.Loc l : locs)
+    {
+      KeyboardData kb = builtin_layout(l.default_layout);
+      if (kb == null)
+        continue;
+      if (!listed.contains(kb.name))
+      {
+        _localeTextLayout = kb;
+        return;
+      }
+      if (first == null)
+        first = kb;
+    }
+    _localeTextLayout = (first != null) ? first
+      : loadLayout(R.xml.latn_qwerty_us);
   }
 
   private void refresh_current_dictionary()
@@ -352,8 +394,130 @@ public class Keyboard2 extends InputMethodService
     if (dict_name == null || !_dictionaries.get_installed().contains(dict_name))
       dict_name = default_dictionary(layout);
     _dictionaries.set_current_dictionary(_config, dict_name);
+    _config.current_layout_ime = layout.ime;
     _config.key_neighbors = KeyNeighbors.of_layout(layout);
   }
+
+  /** Tell the system which language is being typed, like Gboard does, so that
+      it shows the right one, for example in the input method switcher. The
+      enabled subtype that fits the current layout best is chosen. */
+  void report_subtype()
+  {
+    if (VERSION.SDK_INT < 28)
+      return;
+    try
+    {
+      InputMethodManager imm = get_imm();
+      InputMethodInfo imi = null;
+      for (InputMethodInfo i : imm.getEnabledInputMethodList())
+        if (i.getPackageName().equals(getPackageName()))
+          imi = i;
+      if (imi == null)
+        return;
+      KeyboardData layout = current_text_layout();
+      InputMethodSubtype best = null;
+      int best_score = 0;
+      for (InputMethodSubtype st :
+          imm.getEnabledInputMethodSubtypeList(imi, true))
+      {
+        int s = subtype_score(st, layout);
+        if (s > best_score)
+        {
+          best = st;
+          best_score = s;
+        }
+      }
+      InputMethodSubtype current = imm.getCurrentInputMethodSubtype();
+      Logs.debug("report_subtype: layout=" + layout.name + " current="
+          + ((current == null) ? null : current.getLocale()) + " best="
+          + ((best == null) ? null : best.getLocale()) + " score=" + best_score);
+      if (best == null || (current != null
+            && subtype_score(current, layout) >= best_score))
+        return;
+      _reported_subtype = best;
+      switchInputMethod(imi.getId(), best);
+    }
+    catch (Exception e)
+    {
+      Logs.exn("report_subtype", e);
+    }
+  }
+
+  /** How well [st] describes the language typed on [layout], 0 if not at
+      all. */
+  int subtype_score(InputMethodSubtype st, KeyboardData layout)
+  {
+    String lang = (VERSION.SDK_INT >= 24) ? st.getLanguageTag() : st.getLocale();
+    boolean ja_subtype = lang != null && lang.startsWith("ja");
+    boolean ja_layout = "ja".equals(layout.ime);
+    if (ja_subtype || ja_layout)
+      return (ja_subtype && ja_layout) ? 3 : 0;
+    int score = 0;
+    KeyboardData st_layout = builtin_layout(st.getExtraValueOf("default_layout"));
+    if (st_layout != null && st_layout.name.equals(layout.name))
+      score += 2;
+    String dict = st.getExtraValueOf("dictionary");
+    if (dict != null && dict.equals(_config.current_dictionary_name))
+      score += 1;
+    return score;
+  }
+
+  /** Built-in layouts by resource name, loaded once. */
+  final HashMap<String, KeyboardData> _builtin_layouts =
+    new HashMap<String, KeyboardData>();
+
+  KeyboardData builtin_layout(String layout_id)
+  {
+    if (layout_id == null)
+      return null;
+    if (!_builtin_layouts.containsKey(layout_id))
+      _builtin_layouts.put(layout_id,
+          LayoutsPreference.layout_of_string(getResources(), layout_id));
+    return _builtin_layouts.get(layout_id);
+  }
+
+  /** The subtype last passed to [switchInputMethod()]. */
+  InputMethodSubtype _reported_subtype = null;
+
+  /** The user chose a language in the system's switcher: switch to the layout
+      that fits it best, if it's not the current one. */
+  void follow_subtype(InputMethodSubtype st)
+  {
+    if (st == null || st.equals(_reported_subtype))
+      return;
+    int current = _config.get_current_layout();
+    int best = -1;
+    int best_score = subtype_score(st, current_text_layout());
+    for (int l = 0; l < _config.layouts.size(); l++)
+    {
+      KeyboardData kb = _config.layouts.get(l);
+      int s = subtype_score(st, (kb == null) ? _localeTextLayout : kb);
+      if (l != current && s > best_score)
+      {
+        best = l;
+        best_score = s;
+      }
+    }
+    if (best >= 0)
+    {
+      setTextLayout(best);
+      return;
+    }
+    // The language is not in the list of layouts, the "system" layout becomes
+    // the layout of that language.
+    KeyboardData kb = builtin_layout(st.getExtraValueOf("default_layout"));
+    if (kb == null || kb.name.equals(current_text_layout().name))
+      return;
+    _chosen_system_layout = kb;
+    refresh_system_layout();
+    int system_l = _config.layouts.indexOf(null);
+    if (system_l >= 0)
+      setTextLayout(system_l);
+  }
+
+  /** Layout of the language chosen in the system's switcher, used as the
+      "system" layout. */
+  KeyboardData _chosen_system_layout = null;
 
   private String default_dictionary(KeyboardData layout)
   {
@@ -377,6 +541,28 @@ public class Keyboard2 extends InputMethodService
     _dictionaries.set_selected(_config, dict_name);
     refresh_current_dictionary();
     refresh_candidates_view();
+    report_subtype();
+  }
+
+  /** The most recently typed on of the layouts that are Japanese or not, or
+      -1. */
+  int recent_layout(boolean japanese)
+  {
+    List<Integer> order = new ArrayList<Integer>(_config.recent_layouts()._recent);
+    for (int l = 0; l < _config.layouts.size(); l++)
+      if (!order.contains(l))
+        order.add(l);
+    for (int l : order)
+    {
+      if (l >= _config.layouts.size())
+        continue;
+      KeyboardData kb = _config.layouts.get(l);
+      if (kb == null)
+        kb = _localeTextLayout;
+      if ("ja".equals(kb.ime) == japanese)
+        return l;
+    }
+    return -1;
   }
 
   /** Whether suggestions are shown in the current editor, either above the
@@ -508,6 +694,8 @@ public class Keyboard2 extends InputMethodService
   {
     int prev_theme = _config.theme;
     _config.refresh(getResources(), _foldStateTracker.isUnfolded(), _dictionaries);
+    // The list of layouts might have changed.
+    refresh_system_layout();
     refresh_current_dictionary();
     // Refreshing the theme config requires re-creating the views
     if (prev_theme != _config.theme)
@@ -581,6 +769,7 @@ public class Keyboard2 extends InputMethodService
     _currentSpecialLayout = refresh_special_layout();
     _keyboard_layout_view.setKeyboard(current_layout());
     _keyeventhandler.started();
+    report_subtype();
     // Avoid detaching the view when it is already visible, which happens when
     // the editor restarts the input while typing. This can be seen as a flicker
     // when the keyboard is transparent.
@@ -677,6 +866,7 @@ public class Keyboard2 extends InputMethodService
   public void onCurrentInputMethodSubtypeChanged(InputMethodSubtype subtype)
   {
     refreshSubtypeImm();
+    follow_subtype(subtype);
     refresh_current_dictionary();
     refresh_candidates_view();
     _keyboard_layout_view.setKeyboard(current_layout());
@@ -942,7 +1132,28 @@ public class Keyboard2 extends InputMethodService
 
     public void on_change_dictionary(String dict_name)
     {
+      // The dictionaries are not used by the Japanese layouts.
+      if ("ja".equals(current_text_layout().ime))
+      {
+        int l = recent_layout(false);
+        if (l >= 0)
+          setTextLayout(l);
+      }
       select_dictionary(dict_name);
+    }
+
+    public boolean has_japanese_layout() { return recent_layout(true) >= 0; }
+
+    public boolean is_japanese_layout()
+    {
+      return "ja".equals(current_text_layout().ime);
+    }
+
+    public void switch_to_japanese()
+    {
+      int l = recent_layout(true);
+      if (l >= 0 && l != _config.get_current_layout())
+        setTextLayout(l);
     }
 
     public void launch_dictionaries_activity()

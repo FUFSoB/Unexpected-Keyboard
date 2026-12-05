@@ -18,6 +18,7 @@ import juloo.keyboard2.Config;
 import juloo.keyboard2.KeyValue;
 import juloo.keyboard2.Pointers;
 import juloo.keyboard2.R;
+import juloo.keyboard2.dict.DictionarySwitcher;
 import juloo.keyboard2.dict.SupportedDictionaries;
 
 public class CandidatesView extends LinearLayout
@@ -226,7 +227,9 @@ public class CandidatesView extends LinearLayout
     should_show_dictionary_switch = config.should_show_dictionary_switch;
     set_sizes(config);
     SupportedDictionaries sd = SupportedDictionaries.get(getResources());
-    if (config.current_dictionary_name == null)
+    if ("ja".equals(config.current_layout_ime))
+      _lang_name_view.setText(DictionarySwitcher.JAPANESE_NAME);
+    else if (config.current_dictionary_name == null)
       _lang_name_view.setText(R.string.dictionary_switcher_title);
     else
       _lang_name_view.setText(

@@ -58,6 +58,7 @@ LOCALES = [
   loc("hy", "armenian", "armenian_ph_am"),
   loc("ig_NG", "latin", "latn_qwerty_us", extra_keys="₦|ṅ|ọ|ụ"),
   loc("is_IS", "latin", "latn_qwerty_is", extra_keys="ð|þ|æ|accent_trema:ö@o|accent_aigu:á:é:í:ó:ú:ý@d|accent_circonflexe|accent_ring|accent_grave"),
+  loc("ja_JP", "kana", "jpan_flick"),
   loc("it_IT", "latin", "latn_qwerty_us", extra_keys="accent_grave:à:è:ì:ò:ù@f|accent_aigu:é:ó@d|accent_circonflexe:î@f|€|ə"),
   loc("ka_GE", "latin", "georgian_mes"),
   loc("kk_KZ", "cyrillic", "cyrl_jcuken_kk"),

@@ -44,6 +44,10 @@ public final class KeyboardData
   /** The [wide_layout] attribute: name of a built-in layout to use instead
       of this one on wide screens. Might be null. */
   public final String wide_layout;
+  /** The [standard_height] attribute: whether the rows are scaled so that the
+      layout is as high as the usual layouts, which have 3 rows, the bottom
+      row and possibly the number row. */
+  public final boolean standard_height;
   /** Position of every keys on the layout, see [getKeys()]. */
   private Map<KeyValue, KeyPos> _key_pos = null;
 
@@ -260,6 +264,7 @@ public final class KeyboardData
     String ime = parser.getAttributeValue(null, "ime");
     boolean splittable = attribute_bool(parser, "split", true);
     String wide_layout = parser.getAttributeValue(null, "wide_layout");
+    boolean standard_height = attribute_bool(parser, "standard_height", false);
     ArrayList<Row> rows = new ArrayList<Row>();
     Modmap modmap = null;
     while (next_tag(parser))
@@ -279,7 +284,7 @@ public final class KeyboardData
       }
     }
     float kw = (specified_kw != 0f) ? specified_kw : compute_max_width(rows);
-    return new KeyboardData(rows, kw, modmap, script, numpad_script, name, bottom_row, embedded_number_row, locale_extra_keys, ime, splittable, wide_layout);
+    return new KeyboardData(rows, kw, modmap, script, numpad_script, name, bottom_row, embedded_number_row, locale_extra_keys, ime, splittable, wide_layout, standard_height);
   }
 
   private static float compute_max_width(List<Row> rows)
@@ -299,7 +304,8 @@ public final class KeyboardData
 
   protected KeyboardData(List<Row> rows_, float kw, Modmap mm, String sc,
       String npsc, String name_, boolean bottom_row_, boolean embedded_number_row_, boolean locale_extra_keys_,
-      String ime_, boolean splittable_, String wide_layout_)
+      String ime_, boolean splittable_, String wide_layout_,
+      boolean standard_height_)
   {
     float kh = 0.f;
     for (Row r : rows_)
@@ -317,6 +323,7 @@ public final class KeyboardData
     ime = ime_;
     splittable = splittable_;
     wide_layout = wide_layout_;
+    standard_height = standard_height_;
   }
 
   /** Copies the fields of a keyboard, with rows changed. */
@@ -324,7 +331,19 @@ public final class KeyboardData
   {
     return new KeyboardData(rows_, compute_max_width(rows_), modmap, script,
         numpad_script, name, bottom_row, embedded_number_row,
-        locale_extra_keys, ime, splittable, wide_layout);
+        locale_extra_keys, ime, splittable, wide_layout, standard_height);
+  }
+
+  /** Scale the height of the rows so that the layout is [h] units high. */
+  public KeyboardData with_height(float h)
+  {
+    if (keysHeight <= 0f)
+      return this;
+    float f = h / keysHeight;
+    ArrayList<Row> rows_ = new ArrayList<Row>();
+    for (Row r : rows)
+      rows_.add(new Row(r.keys, r.height * f, r.shift * f));
+    return with_rows(rows_);
   }
 
   public static class Row

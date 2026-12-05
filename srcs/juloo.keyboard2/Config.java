@@ -104,6 +104,8 @@ public final class Config
   public KeyNeighbors key_neighbors = KeyNeighbors.EMPTY;
   /** Whether to show the dictionary switching button in the candidates view. */
   public boolean should_show_dictionary_switch = false;
+  /** The [ime] attribute of the current text layout, for example "ja". */
+  public String current_layout_ime = null;
   public IKeyEventHandler handler;
   public boolean orientation_landscape = false;
   public boolean foldable_unfolded = false;
@@ -250,7 +252,7 @@ public final class Config
             ? current_layout_wide : current_layout_narrow;
   }
 
-  RecentLayouts recent_layouts()
+  public RecentLayouts recent_layouts()
   {
     return (wide_screen) ? recent_layouts_wide : recent_layouts_narrow;
   }
