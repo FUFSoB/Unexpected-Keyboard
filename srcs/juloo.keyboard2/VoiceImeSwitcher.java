@@ -57,8 +57,10 @@ class VoiceImeSwitcher
       final SharedPreferences prefs, final List<IME> imes)
   {
     List<String> ime_display_names = get_ime_display_names(ims, imes);
-    ArrayAdapter layouts = new ArrayAdapter(ims, android.R.layout.simple_list_item_1, ime_display_names);
-    AlertDialog dialog = new AlertDialog.Builder(ims)
+    AlertDialog.Builder builder = Utils.ime_dialog_builder(ims);
+    // The items must be styled like the dialog.
+    ArrayAdapter layouts = new ArrayAdapter(builder.getContext(), android.R.layout.simple_list_item_1, ime_display_names);
+    AlertDialog dialog = builder
       .setAdapter(layouts, new DialogInterface.OnClickListener(){
         public void onClick(DialogInterface _dialog, int which)
         {

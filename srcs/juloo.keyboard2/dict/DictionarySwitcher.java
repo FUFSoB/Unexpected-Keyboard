@@ -30,9 +30,11 @@ public final class DictionarySwitcher
     List<String> labels = new ArrayList<String>();
     for (String name : dict_names)
       labels.add(_sd.get_display_name(name));
-    ArrayAdapter adapter =
-      new ArrayAdapter(_ims, android.R.layout.simple_list_item_1, labels);
-    AlertDialog dialog = new AlertDialog.Builder(_ims)
+    AlertDialog.Builder builder = Utils.ime_dialog_builder(_ims);
+    // The items must be styled like the dialog.
+    ArrayAdapter adapter = new ArrayAdapter(builder.getContext(),
+        android.R.layout.simple_list_item_1, labels);
+    AlertDialog dialog = builder
       .setTitle(R.string.dictionary_switcher_title)
       .setAdapter(adapter, new DialogInterface.OnClickListener(){
         public void onClick(DialogInterface _d, int which)

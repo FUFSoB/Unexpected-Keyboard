@@ -65,7 +65,7 @@ public final class ClipboardHistoryView extends NonScrollListView
       ClipboardHistoryService.get_service(v.getContext());
     if (service == null)
       return;
-    AlertDialog d = new AlertDialog.Builder(v.getContext())
+    AlertDialog d = Utils.ime_dialog_builder(v.getContext())
       .setTitle(R.string.clipboard_clear_history_confirm)
       .setPositiveButton(R.string.clipboard_remove_confirmed,
           new DialogInterface.OnClickListener(){

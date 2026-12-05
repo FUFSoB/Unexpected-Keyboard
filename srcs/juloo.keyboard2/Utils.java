@@ -1,11 +1,15 @@
 package juloo.keyboard2;
 
 import android.app.AlertDialog;
+import android.content.Context;
 import android.content.res.Resources;
+import android.content.res.TypedArray;
+import android.graphics.Color;
 import android.graphics.Insets;
 import android.inputmethodservice.InputMethodService;
 import android.os.Build.VERSION;
 import android.os.IBinder;
+import android.view.ContextThemeWrapper;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
@@ -26,6 +30,32 @@ public final class Utils
     // Make sure not to cut a code point in half
     int i = s.offsetByCodePoints(0, 1);
     return s.substring(0, i).toUpperCase(Locale.getDefault()) + s.substring(i);
+  }
+
+  /** A builder for dialogs shown by the keyboard. They are dark or light
+      like the keyboard's theme rather than like the default theme. */
+  public static AlertDialog.Builder ime_dialog_builder(Context ctx)
+  {
+    boolean light = false;
+    try
+    {
+      Context themed = new ContextThemeWrapper(ctx, Config.globalConfig().theme);
+      TypedArray a = themed.getTheme().obtainStyledAttributes(null,
+          R.styleable.keyboard, 0, 0);
+      int bg = a.getColor(R.styleable.keyboard_colorKeyboard, Color.BLACK);
+      a.recycle();
+      light = (Color.red(bg) * 299 + Color.green(bg) * 587
+          + Color.blue(bg) * 114) / 1000 >= 128;
+    }
+    catch (Exception _e) {}
+    int style;
+    if (VERSION.SDK_INT >= 22)
+      style = light ? android.R.style.Theme_DeviceDefault_Light_Dialog_Alert
+        : android.R.style.Theme_DeviceDefault_Dialog_Alert;
+    else
+      style = light ? android.R.style.Theme_Material_Light_Dialog_Alert
+        : android.R.style.Theme_Material_Dialog_Alert;
+    return new AlertDialog.Builder(ctx, style);
   }
 
   /** Like [dialog.show()] but properly configure layout params when called
