@@ -273,10 +273,11 @@ public final class Suggestions
       is suggested, it takes the first place. */
   void predict(List<String> context)
   {
-    if (context.isEmpty())
+    // Nothing is predicted before the first word: at the start of the text or
+    // of a sentence, there is no context to predict from.
+    if (context.isEmpty()
+        || context.get(context.size() - 1).equals(NextWords.START))
       return;
-    boolean sentence_start = context.get(context.size() - 1)
-      .equals(NextWords.START);
     List<String> words = new ArrayList<String>();
     List<String> emojis = new ArrayList<String>();
     for (NextWords.Prediction p :
@@ -291,9 +292,8 @@ public final class Suggestions
       }
       else if (p.count >= 2 || is_known(p.word))
       {
-        String w = sentence_start ? WordSearch.capitalize(p.word) : p.word;
-        if (!words.contains(w))
-          words.add(w);
+        if (!words.contains(p.word))
+          words.add(p.word);
       }
     }
     // Leave room for the clipboard suggestion.

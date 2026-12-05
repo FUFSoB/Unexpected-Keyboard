@@ -34,6 +34,9 @@ public class SuggestionsGrid extends ScrollView
   int _width = 0;
   int _row_height = 0;
   float _text_size = 0.f;
+  /** The [Config.keyboardOpacity] the items are styled for. The config is
+      modified in place, it can't be compared to detect changes. */
+  int _opacity = -1;
   /** Last suggestions shown, packed again when the size changes. */
   Suggestions _suggestions = null;
   boolean _highlight_first = false;
@@ -54,6 +57,8 @@ public class SuggestionsGrid extends ScrollView
     setClickable(true);
     _rows_layout = new LinearLayout(ctx);
     _rows_layout.setOrientation(LinearLayout.VERTICAL);
+    // The cloud behind the text of the items overflows them.
+    _rows_layout.setClipChildren(false);
     addView(_rows_layout, new ScrollView.LayoutParams(
           ViewGroup.LayoutParams.MATCH_PARENT,
           ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -65,9 +70,10 @@ public class SuggestionsGrid extends ScrollView
   {
     float text_size = CandidatesView.text_size(config);
     if (config == _config && width == _width && row_height == _row_height
-        && text_size == _text_size)
+        && text_size == _text_size && config.keyboardOpacity == _opacity)
       return;
     _config = config;
+    _opacity = config.keyboardOpacity;
     _width = width;
     _row_height = row_height;
     _text_size = text_size;
@@ -155,6 +161,7 @@ public class SuggestionsGrid extends ScrollView
     {
       LinearLayout r = new LinearLayout(getContext());
       r.setOrientation(LinearLayout.HORIZONTAL);
+      r.setClipChildren(false);
       _rows_layout.addView(r, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, _row_height));
       _rows.add(r);

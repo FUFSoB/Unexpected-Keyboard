@@ -1,10 +1,13 @@
 package juloo.keyboard2.suggestions;
 
 import android.content.Context;
+import android.graphics.BlurMaskFilter;
+import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.os.Build.VERSION;
+import android.text.Layout;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.TextPaint;
@@ -24,7 +27,7 @@ final class SuggestionItem
 
   static TextView create(Context ctx)
   {
-    TextView v = new TextView(ctx, null, 0, R.style.candidates_item);
+    TextView v = new Item(ctx);
     v.setOnClickListener(ON_CLICK);
     v.setOnLongClickListener(ON_LONG_CLICK);
     return v;
@@ -44,9 +47,10 @@ final class SuggestionItem
 
   /** The background of the items is the same color as the keyboard. When the
       keyboard is transparent, it would make opaque blocks appear and disappear
-      while typing. Draw an outline around the text instead, which keeps it
-      readable on top of any content. [autosize] is whether the text is made
-      smaller to fit in the width of the view, which must then be fixed. */
+      while typing. Draw a cloud of the color of the keyboard behind the text
+      instead, see [Item], which keeps it readable on top of any content,
+      including text. [autosize] is whether the text is made smaller to fit in
+      the width of the view, which must then be fixed. */
   static void set_style(TextView v, Config config, float text_size,
       int background_color, boolean autosize)
   {
@@ -64,10 +68,90 @@ final class SuggestionItem
     Drawable bg = v.getBackground();
     if (bg != null)
       bg.mutate().setAlpha(opaque ? 255 : 0);
-    if (opaque)
+    // Blurring is not hardware accelerated before Android 9 and software
+    // layers would cut the cloud.
+    if (v instanceof Item && VERSION.SDK_INT >= 28)
+      ((Item)v).set_cloud(opaque ? 0 : (background_color | 0xFF000000));
+    else if (opaque)
       v.setShadowLayer(0, 0, 0, 0);
     else
       v.setShadowLayer(text_size / 5.f, 0, 0, background_color);
+  }
+
+  /** A suggestion that can draw a cloud behind its text: the text thickened
+      and blurred. Unlike an outline or a shadow, it hides the content behind
+      the text evenly, unlike a background, it stays close to the text. The
+      cloud overflows the view, its parent must not clip its children. */
+  static final class Item extends TextView
+  {
+    /** Sizes of the cloud, relative to the text size. The text is thickened
+        by half of [CLOUD_STROKE] on each side. */
+    static final float CLOUD_STROKE = 0.4f;
+    static final float CLOUD_BLUR = 0.5f;
+    /** The cloud is drawn several times to make it denser. */
+    static final int CLOUD_PASSES = 3;
+
+    /** Color of the cloud, [0] for no cloud. */
+    int _cloud_color = 0;
+    BlurMaskFilter _blur = null;
+    float _blur_text_size = 0.f;
+
+    Item(Context ctx)
+    {
+      super(ctx, null, 0, R.style.candidates_item);
+    }
+
+    void set_cloud(int color)
+    {
+      if (color == _cloud_color)
+        return;
+      _cloud_color = color;
+      invalidate();
+    }
+
+    @Override
+    protected void onDraw(Canvas canvas)
+    {
+      if (_cloud_color != 0)
+        draw_cloud(canvas);
+      super.onDraw(canvas);
+    }
+
+    /** Draw the layout of the text with a modified paint. [TextView.onDraw]
+        clips the text to the padding, which would cut the cloud. */
+    void draw_cloud(Canvas canvas)
+    {
+      Layout layout = getLayout();
+      if (layout == null)
+        return;
+      TextPaint p = getPaint();
+      float text_size = p.getTextSize();
+      if (_blur == null || text_size != _blur_text_size)
+      {
+        _blur = new BlurMaskFilter(Math.max(text_size * CLOUD_BLUR, 1.f),
+            BlurMaskFilter.Blur.NORMAL);
+        _blur_text_size = text_size;
+      }
+      int color = p.getColor();
+      p.setColor(_cloud_color);
+      p.setStyle(Paint.Style.FILL_AND_STROKE);
+      p.setStrokeJoin(Paint.Join.ROUND);
+      p.setStrokeWidth(text_size * CLOUD_STROKE);
+      p.setMaskFilter(_blur);
+      // Same position as in [TextView.onDraw], vertically centered.
+      int top = getExtendedPaddingTop();
+      int box_height = getHeight() - top - getExtendedPaddingBottom();
+      float voffset = Math.max((box_height - layout.getHeight()) / 2.f, 0.f);
+      canvas.save();
+      canvas.translate(getCompoundPaddingLeft(), top + voffset);
+      for (int i = 0; i < CLOUD_PASSES; i++)
+        layout.draw(canvas);
+      canvas.restore();
+      p.setMaskFilter(null);
+      p.setStrokeWidth(0.f);
+      p.setStyle(Paint.Style.FILL);
+      p.setColor(color);
+    }
   }
 
   /** The clipboard icon of the clipboard suggestion is in the key font. */

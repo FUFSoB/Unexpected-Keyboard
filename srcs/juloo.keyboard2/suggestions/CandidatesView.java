@@ -64,6 +64,8 @@ public class CandidatesView extends LinearLayout
     super.onFinishInflate();
     _scroll = (HorizontalScrollView)findViewById(R.id.candidates_scroll);
     _items_layout = (LinearLayout)findViewById(R.id.candidates_items);
+    // The cloud behind the text of the items overflows them.
+    _items_layout.setClipChildren(false);
     _emoji_view = (TextView)findViewById(R.id.candidates_emoji);
     _emoji_view.setOnClickListener(SuggestionItem.ON_CLICK);
     _emoji_view.setVisibility(View.GONE);
