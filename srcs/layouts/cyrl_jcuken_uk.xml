@@ -1,5 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
 <keyboard name="ЙЦУКЕН (Українська)" script="cyrillic">
+  <!-- Latin keys at the same position, for Ctrl, Alt and Meta shortcuts. -->
+  <modmap>
+    <ctrl a="й" b="q"/>
+    <ctrl a="ц" b="w"/>
+    <ctrl a="у" b="e"/>
+    <ctrl a="к" b="r"/>
+    <ctrl a="е" b="t"/>
+    <ctrl a="н" b="y"/>
+    <ctrl a="г" b="u"/>
+    <ctrl a="ш" b="i"/>
+    <ctrl a="щ" b="o"/>
+    <ctrl a="з" b="p"/>
+    <ctrl a="х" b="["/>
+    <ctrl a="ф" b="a"/>
+    <ctrl a="і" b="s"/>
+    <ctrl a="в" b="d"/>
+    <ctrl a="а" b="f"/>
+    <ctrl a="п" b="g"/>
+    <ctrl a="р" b="h"/>
+    <ctrl a="о" b="j"/>
+    <ctrl a="л" b="k"/>
+    <ctrl a="д" b="l"/>
+    <ctrl a="ж" b=";"/>
+    <ctrl a="є" b="&apos;"/>
+    <ctrl a="я" b="z"/>
+    <ctrl a="ч" b="x"/>
+    <ctrl a="с" b="c"/>
+    <ctrl a="м" b="v"/>
+    <ctrl a="и" b="b"/>
+    <ctrl a="т" b="n"/>
+    <ctrl a="ь" b="m"/>
+    <ctrl a="б" b=","/>
+    <ctrl a="ю" b="."/>
+    <ctrl a="ї" b="]"/>
+  </modmap>
   <row>
     <key shift="0.1 " key0="й" key2="1" key4="loc esc"/>
     <key key0="ц" key1="~" key2="2" key3="\@"/>

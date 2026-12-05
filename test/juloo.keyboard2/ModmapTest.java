@@ -30,6 +30,24 @@ public class ModmapTest
     Utils.apply(mm, "љ", KeyValue.Modifier.CTRL, key("љ").withKeyevent(45));
   }
 
+  @Test
+  public void latin_shortcuts()
+  {
+    Modmap mm = new Modmap();
+    mm.add(Modmap.M.Ctrl, key("й"), key("q"));
+    mm.add(Modmap.M.Ctrl, key("б"), key(","));
+    KeyValue q = key("q").withKeyevent(KeyEvent.KEYCODE_Q);
+    Utils.apply(mm, "й", KeyValue.Modifier.CTRL, q);
+    Utils.apply(mm, "й", KeyValue.Modifier.ALT, q);
+    Utils.apply(mm, "й", KeyValue.Modifier.META, q);
+    // Caps Lock
+    Utils.apply(mm, "Й", KeyValue.Modifier.CTRL, q);
+    Utils.apply(mm, "б", KeyValue.Modifier.CTRL,
+        key(",").withKeyevent(KeyEvent.KEYCODE_COMMA));
+    // Not in the modmap
+    Utils.apply(mm, "ж", KeyValue.Modifier.CTRL, "ж");
+  }
+
   static class Utils
   {
     static void apply(Modmap mm, String a, KeyValue.Modifier mod, String expected)

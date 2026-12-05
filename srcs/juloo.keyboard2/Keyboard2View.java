@@ -389,6 +389,8 @@ public class Keyboard2View extends View
           if (k.keys[i] != null)
             drawSubLabel(canvas, k.keys[i], x, y, keyW, keyH, i, isKeyDown, tc_key);
         }
+        if (_config.latin_hints)
+          drawLatinHint(canvas, k, x, y, keyW, keyH, tc_key);
         drawIndication(canvas, k, x, y, keyW, keyH, _tc);
         x += _keyWidth * k.width;
       }
@@ -575,6 +577,50 @@ public class Keyboard2View extends View
     if (label_len > 3 && kv.getKind() == KeyValue.Kind.String)
       label_len = 3;
     canvas.drawText(label, 0, label_len, x, y, p);
+  }
+
+  /** Show the Latin key that the main symbol of [k] sends with Ctrl, Alt or
+      Meta, as defined by the [<ctrl>] modmap of the layout. It is drawn at the
+      bottom or at the top of the key, if that place is free. */
+  private void drawLatinHint(Canvas canvas, KeyboardData.Key k, float x,
+      float y, float keyW, float keyH, Theme.Computed.Key tc)
+  {
+    String hint = latin_hint(k);
+    if (hint == null)
+      return;
+    // The main label might already show the Latin key, for example while Ctrl
+    // is on.
+    KeyValue main = modifyKey(k.keys[0], _mods);
+    if (main != null && hint.equals(main.getString()))
+      return;
+    boolean bottom;
+    if (k.keys[8] == null && (k.indication == null || k.indication.isEmpty()))
+      bottom = true;
+    else if (k.keys[7] == null)
+      bottom = false;
+    else
+      return;
+    Paint p = tc.sublabel_paint(false, _theme.greyedLabelColor,
+        _subLabelSize * 0.85f, Paint.Align.CENTER);
+    float pad = _config.keyPadding;
+    float ty = bottom ? y + keyH - pad - p.descent() : y + pad - p.ascent();
+    canvas.drawText(hint, x + keyW / 2f, ty, p);
+  }
+
+  /** The Latin key that the main symbol of [k] is mapped to by the [<ctrl>]
+      modmap of the layout, or [null]. */
+  private String latin_hint(KeyboardData.Key k)
+  {
+    if (_keyboard.modmap == null || k.keys[0] == null
+        || k.keys[0].getKind() != KeyValue.Kind.Char)
+      return null;
+    KeyValue mapped = _keyboard.modmap.get(Modmap.M.Ctrl, k.keys[0]);
+    if (mapped == null || mapped.getKind() != KeyValue.Kind.Char)
+      return null;
+    char c = mapped.getChar();
+    if (c >= 128 || c == k.keys[0].getChar())
+      return null;
+    return String.valueOf(c);
   }
 
   private void drawIndication(Canvas canvas, KeyboardData.Key k, float x,

@@ -62,9 +62,9 @@ public final class KeyModifier
   {
     switch (mod)
     {
-      case CTRL: return apply_ctrl(k);
+      case CTRL:
       case ALT:
-      case META: return turn_into_keyevent(k);
+      case META: return apply_ctrl(k);
       case FN: return apply_fn(k);
       case GESTURE: return apply_gesture(k);
       case SHIFT: return apply_shift(k);
@@ -306,17 +306,35 @@ public final class KeyModifier
     }
   }
 
+  /** Used for Ctrl, Alt and Meta. The [<ctrl>] modmap of the layout maps keys
+      to the Latin key at the same position, which allows sending shortcuts
+      from a non-Latin layout. */
   private static KeyValue apply_ctrl(KeyValue k)
   {
-    if (_modmap != null)
-    {
-      KeyValue mapped = _modmap.get(Modmap.M.Ctrl, k);
-      // Do not return the modified character right away, first turn it into a
-      // key event.
-      if (mapped != null)
-        k = mapped;
-    }
+    KeyValue mapped = shortcut_mapping(k);
+    // Do not return the modified character right away, first turn it into a
+    // key event.
+    if (mapped != null)
+      k = mapped;
     return turn_into_keyevent(k);
+  }
+
+  /** The key that [k] is mapped to by the [<ctrl>] modmap of the current
+      layout, or [null]. Upper case characters, for example when Caps Lock is
+      on, are looked up in lower case. */
+  public static KeyValue shortcut_mapping(KeyValue k)
+  {
+    if (_modmap == null)
+      return null;
+    KeyValue mapped = _modmap.get(Modmap.M.Ctrl, k);
+    if (mapped == null && k.getKind() == KeyValue.Kind.Char)
+    {
+      char c = k.getChar();
+      char lc = Character.toLowerCase(c);
+      if (lc != c)
+        mapped = _modmap.get(Modmap.M.Ctrl, KeyValue.makeCharKey(lc));
+    }
+    return mapped;
   }
 
   private static KeyValue turn_into_keyevent(KeyValue k)

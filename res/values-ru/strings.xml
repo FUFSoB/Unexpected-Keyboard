@@ -74,6 +74,8 @@
     <string name="pref_key_horizontal_space">Горизонтальное расстояние между клавишами</string>
     <string name="pref_key_vertical_space">Расстояние по вертикали между клавишами</string>
     <string name="pref_border_config_title">Настройка рамки</string>
+    <string name="pref_latin_hints_title">Латинские подсказки</string>
+    <string name="pref_latin_hints_summary">На нелатинских раскладках показывать латинскую букву, которая отправляется с Ctrl, Alt или Meta</string>
     <string name="pref_border_width_title">Ширина рамки</string>
     <string name="pref_corners_radius_title">Радиус скругления</string>
     <string name="pref_circle_sensitivity_title">Чувствительность круговых жестов</string>

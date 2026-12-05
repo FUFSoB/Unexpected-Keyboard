@@ -108,6 +108,8 @@
     <string name="pref_key_horizontal_space">Horizontal spacing between the keys</string>
     <string name="pref_key_vertical_space">Vertical spacing between the keys</string>
     <string name="pref_border_config_title">Customize borders</string>
+    <string name="pref_latin_hints_title">Latin hints</string>
+    <string name="pref_latin_hints_summary">On non-Latin layouts, show the Latin letter that is sent with Ctrl, Alt or Meta</string>
     <string name="pref_border_width_title">Border Width</string>
     <string name="pref_corners_radius_title">Corner radius</string>
     <string name="pref_circle_sensitivity_title">Circle gesture sensitivity</string>

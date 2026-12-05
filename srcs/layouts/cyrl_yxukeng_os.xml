@@ -1,5 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
 <keyboard name="Old Church Slavonic (Црькъвьнословѣньскъ ѩзыкъ)" script="cyrillic">
+  <!-- Latin keys at the same position, for Ctrl, Alt and Meta shortcuts. -->
+  <modmap>
+    <ctrl a="й" b="q"/>
+    <ctrl a="ѯ" b="w"/>
+    <ctrl a="у" b="e"/>
+    <ctrl a="к" b="r"/>
+    <ctrl a="е" b="t"/>
+    <ctrl a="н" b="y"/>
+    <ctrl a="г" b="u"/>
+    <ctrl a="ш" b="i"/>
+    <ctrl a="ѳ" b="o"/>
+    <ctrl a="з" b="p"/>
+    <ctrl a="х" b="["/>
+    <ctrl a="ф" b="a"/>
+    <ctrl a="ꙉ" b="s"/>
+    <ctrl a="в" b="d"/>
+    <ctrl a="а" b="f"/>
+    <ctrl a="п" b="g"/>
+    <ctrl a="р" b="h"/>
+    <ctrl a="о" b="j"/>
+    <ctrl a="л" b="k"/>
+    <ctrl a="д" b="l"/>
+    <ctrl a="ж" b=";"/>
+    <ctrl a="э" b="&apos;"/>
+    <ctrl a="ꙗ" b="z"/>
+    <ctrl a="ч" b="x"/>
+    <ctrl a="с" b="c"/>
+    <ctrl a="м" b="v"/>
+    <ctrl a="и" b="b"/>
+    <ctrl a="т" b="n"/>
+    <ctrl a="ц" b="m"/>
+    <ctrl a="б" b=","/>
+    <ctrl a="ю" b="."/>
+  </modmap>
   <row>
     <key key0="й" key7="esc" key4="delete" />
     <key key0="ѯ" key7="=" key8="+" />
