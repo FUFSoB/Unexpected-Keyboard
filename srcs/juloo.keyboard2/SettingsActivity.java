@@ -1,14 +1,25 @@
 package juloo.keyboard2;
 
-import android.content.SharedPreferences;
-import android.content.res.Configuration;
-import android.os.Build;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
+import android.preference.Preference;
 import android.preference.PreferenceActivity;
-import android.preference.PreferenceManager;
+import android.widget.Toast;
+import java.io.InputStream;
+import java.io.OutputStream;
 
 public class SettingsActivity extends PreferenceActivity
 {
+  static final int REQUEST_EXPORT = 1;
+  static final int REQUEST_IMPORT = 2;
+  /** Avoid loading a big unrelated file selected by mistake. */
+  static final int MAX_IMPORT_LENGTH = 8000000;
+
   @Override
   public void onCreate(Bundle savedInstanceState)
   {
@@ -31,6 +42,99 @@ public class SettingsActivity extends PreferenceActivity
     findPreference("horizontal_margin_landscape_unfolded").setEnabled(foldableDevice);
     findPreference("keyboard_height_unfolded").setEnabled(foldableDevice);
     findPreference("keyboard_height_landscape_unfolded").setEnabled(foldableDevice);
+
+    start_activity_on_click("export_settings", REQUEST_EXPORT,
+        new Intent(Intent.ACTION_CREATE_DOCUMENT)
+        .setType("application/json")
+        .putExtra(Intent.EXTRA_TITLE, "unexpected-keyboard-settings.json"));
+    // Not all file managers know about the JSON type.
+    start_activity_on_click("import_settings", REQUEST_IMPORT,
+        new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*"));
+  }
+
+  void start_activity_on_click(String pref_key, final int request,
+      final Intent intent)
+  {
+    intent.addCategory(Intent.CATEGORY_OPENABLE);
+    findPreference(pref_key).setOnPreferenceClickListener(
+        new Preference.OnPreferenceClickListener()
+        {
+          @Override
+          public boolean onPreferenceClick(Preference _p)
+          {
+            try { startActivityForResult(intent, request); }
+            catch (ActivityNotFoundException e) { show_error(request, e); }
+            return true;
+          }
+        });
+  }
+
+  @Override
+  protected void onActivityResult(int request, int result, Intent data)
+  {
+    super.onActivityResult(request, result, data);
+    if (result != Activity.RESULT_OK || data == null || data.getData() == null
+        || getPreferenceScreen() == null)
+      return;
+    try
+    {
+      if (request == REQUEST_EXPORT)
+        export_settings(data.getData());
+      else if (request == REQUEST_IMPORT)
+        import_settings(data.getData());
+    }
+    catch (Exception e) { show_error(request, e); }
+  }
+
+  void export_settings(Uri uri) throws Exception
+  {
+    String text = SettingsBackup.export(this, getPreferenceScreen());
+    // Truncate the file if it exists
+    try (OutputStream out = getContentResolver().openOutputStream(uri, "wt"))
+    {
+      out.write(text.getBytes("UTF-8"));
+    }
+    show_toast(getString(R.string.export_settings_success));
+  }
+
+  void import_settings(Uri uri) throws Exception
+  {
+    String text;
+    try (InputStream inp = getContentResolver().openInputStream(uri))
+    {
+      text = Utils.read_all_utf8(inp, MAX_IMPORT_LENGTH);
+    }
+    final SettingsBackup backup =
+      SettingsBackup.parse(this, getPreferenceScreen(), text);
+    new AlertDialog.Builder(this)
+      .setTitle(R.string.pref_import_settings_title)
+      .setMessage(R.string.import_settings_confirm)
+      .setPositiveButton(android.R.string.ok, new DialogInterface.OnClickListener(){
+        public void onClick(DialogInterface _dialog, int _which)
+        {
+          backup.apply(SettingsActivity.this,
+              getPreferenceManager().getSharedPreferences());
+          show_toast(getString(R.string.import_settings_success));
+          // Show the new values. The margins are wrong after [recreate()].
+          finish();
+          startActivity(new Intent(SettingsActivity.this, SettingsActivity.class));
+        }
+      })
+      .setNegativeButton(android.R.string.cancel, null)
+      .show();
+  }
+
+  void show_error(int request, Exception e)
+  {
+    Logs.exn("Settings backup", e);
+    show_toast(getString((request == REQUEST_EXPORT) ?
+          R.string.export_settings_failed : R.string.import_settings_failed)
+        + " (" + e.getMessage() + ")");
+  }
+
+  void show_toast(String msg)
+  {
+    Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
   }
 
   void fallbackEncrypted()

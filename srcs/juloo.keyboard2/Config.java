@@ -342,7 +342,7 @@ public final class Config
 
   /** Config migrations. */
 
-  private static int CONFIG_VERSION = 4;
+  static final int CONFIG_VERSION = 4;
 
   public static void migrate(SharedPreferences prefs)
   {

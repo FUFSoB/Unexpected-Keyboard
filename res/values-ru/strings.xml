@@ -173,4 +173,14 @@
     <string name="pref_suggestions_add_space_title">Автодобавление пробела</string>
     <string name="pref_suggestions_add_space_summary">Добавить пробел после выбранного слова</string>
     <string name="pref_theme_e_gradientpurplepink">Фиолетово-розовый градиент</string>
+    <string name="pref_category_backup">Резервная копия</string>
+    <string name="pref_export_settings_title">Экспорт настроек</string>
+    <string name="pref_export_settings_summary">Сохранить настройки и свои раскладки в файл</string>
+    <string name="pref_import_settings_title">Импорт настроек</string>
+    <string name="pref_import_settings_summary">Восстановить настройки из файла</string>
+    <string name="import_settings_confirm">Заменить текущие настройки и раскладки?</string>
+    <string name="export_settings_success">Настройки сохранены</string>
+    <string name="import_settings_success">Настройки восстановлены</string>
+    <string name="export_settings_failed">Не удалось сохранить настройки</string>
+    <string name="import_settings_failed">Не удалось восстановить настройки</string>
 </resources>

@@ -73,7 +73,25 @@ public final class DirectBootAwarePreferences
   static void copy_shared_preferences(SharedPreferences src, SharedPreferences dst)
   {
     SharedPreferences.Editor e = dst.edit();
-    Map<String, ?> entries = src.getAll();
+    put_all(e, src.getAll());
+    e.apply();
+  }
+
+  /** Make [dst] contain exactly [entries]. Do not use [clear()] to avoid
+      notifying the listeners for values that didn't change. */
+  static void replace_shared_preferences(Map<String, ?> entries,
+      SharedPreferences dst)
+  {
+    SharedPreferences.Editor e = dst.edit();
+    for (String k : dst.getAll().keySet())
+      if (!entries.containsKey(k))
+        e.remove(k);
+    put_all(e, entries);
+    e.apply();
+  }
+
+  static void put_all(SharedPreferences.Editor e, Map<String, ?> entries)
+  {
     for (String k : entries.keySet())
     {
       Object v = entries.get(k);
@@ -90,6 +108,5 @@ public final class DirectBootAwarePreferences
       else if (v instanceof Set)
         e.putStringSet(k, (Set<String>)v);
     }
-    e.apply();
   }
 }

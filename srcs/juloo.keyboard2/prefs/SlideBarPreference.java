@@ -55,6 +55,12 @@ public class SlideBarPreference extends DialogPreference
     _layout.addView(_seekBar);
   }
 
+  /** The closest value that can be selected. */
+  public float clamp(float v)
+  {
+    return Math.max(_min, Math.min(_max, v));
+  }
+
   @Override
   public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser)
   {

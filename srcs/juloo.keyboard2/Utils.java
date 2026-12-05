@@ -50,13 +50,24 @@ public final class Utils
 
   public static String read_all_utf8(InputStream inp) throws Exception
   {
+    return read_all_utf8(inp, Integer.MAX_VALUE);
+  }
+
+  /** Throws an exception if the content is longer than [max_length]. */
+  public static String read_all_utf8(InputStream inp, int max_length)
+    throws Exception
+  {
     InputStreamReader reader = new InputStreamReader(inp, "UTF-8");
     StringBuilder out = new StringBuilder();
     int buff_length = 8000;
     char[] buff = new char[buff_length];
     int l;
     while ((l = reader.read(buff, 0, buff_length)) != -1)
+    {
+      if (l > max_length - out.length())
+        throw new IOException("File too large");
       out.append(buff, 0, l);
+    }
     return out.toString();
   }
 

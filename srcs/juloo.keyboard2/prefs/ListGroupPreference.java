@@ -118,6 +118,20 @@ public abstract class ListGroupPreference<E> extends PreferenceGroup
     return (new JSONArray(serialized_items)).toString();
   }
 
+  /** Check a value that doesn't come from this preference. Returns the value to
+      save or [null] if it is invalid or empty. */
+  public String check_saved_value(String saved)
+  {
+    try
+    {
+      List<E> items = load_from_string(saved, get_serializer());
+      return (items == null || items.isEmpty()) ? null :
+        save_to_string(items, get_serializer());
+    }
+    // Items have an unexpected type
+    catch (ClassCastException e) { return null; }
+  }
+
   /** Protected API */
 
   /** Set the values. If [persist] is [true], persist into the store. */

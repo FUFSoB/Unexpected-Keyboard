@@ -87,6 +87,30 @@ public final class Dictionaries
       .apply();
   }
 
+  /** The dictionaries selected by the user for every layouts. The keys are
+      opaque and can be passed to [set_selections]. */
+  public Map<String, String> get_selections()
+  {
+    Map<String, String> selections = new TreeMap<String, String>();
+    for (Map.Entry<String, ?> e : _shared_prefs.getAll().entrySet())
+      if (e.getKey().startsWith(PREF_SELECTION_PREFIX)
+          && e.getValue() instanceof String)
+        selections.put(e.getKey(), (String)e.getValue());
+    return selections;
+  }
+
+  /** Replace every selections. */
+  public void set_selections(Map<String, String> selections)
+  {
+    SharedPreferences.Editor e = _shared_prefs.edit();
+    for (String k : get_selections().keySet())
+      e.remove(k);
+    for (Map.Entry<String, String> s : selections.entrySet())
+      if (s.getKey().startsWith(PREF_SELECTION_PREFIX))
+        e.putString(s.getKey(), s.getValue());
+    e.apply();
+  }
+
   public void install(String dict_name, byte[] data) throws IOException
   {
     FileOutputStream outp = _context.openFileOutput(dict_file_name(dict_name),
@@ -130,6 +154,7 @@ public final class Dictionaries
   static Dictionaries _instance = null;
 
   static final String PREF_INSTALLED_DICTS = "installed";
+  static final String PREF_SELECTION_PREFIX = "selection:";
 
   Dictionaries(Context ctx, SharedPreferences prefs)
   {
@@ -173,6 +198,6 @@ public final class Dictionaries
   {
     String lang_tag = (config.device_locales.default_ != null) ?
       config.device_locales.default_.lang_tag : "";
-    return "selection:" + lang_tag + "-" + config.get_current_layout();
+    return PREF_SELECTION_PREFIX + lang_tag + "-" + config.get_current_layout();
   }
 }
