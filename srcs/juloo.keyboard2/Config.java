@@ -13,6 +13,7 @@ import juloo.keyboard2.dict.Dictionaries;
 import juloo.keyboard2.prefs.CustomExtraKeysPreference;
 import juloo.keyboard2.prefs.ExtraKeysPreference;
 import juloo.keyboard2.prefs.LayoutsPreference;
+import juloo.keyboard2.suggestions.KeyNeighbors;
 
 public final class Config
 {
@@ -89,6 +90,8 @@ public final class Config
   public Cdict current_dictionary = null; // Might be 'null'.
   public Cdict emoji_dictionary = null; // Might be 'null'.
   public String current_dictionary_name = null; // Internal name for the current dictionary
+  /** Neighboring letters on the current layout. Used for suggestions. */
+  public KeyNeighbors key_neighbors = KeyNeighbors.EMPTY;
   /** Whether to show the dictionary switching button in the candidates view. */
   public boolean should_show_dictionary_switch = false;
   public IKeyEventHandler handler;
@@ -338,6 +341,9 @@ public final class Config
     public void key_up(KeyValue value, Pointers.Modifiers mods);
     public void mods_changed(Pointers.Modifiers mods);
     public void suggestion_entered(String text);
+    /** Whether the first suggestion will replace the typed word if the space bar
+        is pressed next. */
+    public boolean will_autocorrect();
   }
 
   /** Config migrations. */

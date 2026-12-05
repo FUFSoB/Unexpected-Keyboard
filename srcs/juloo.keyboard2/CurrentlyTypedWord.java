@@ -34,6 +34,13 @@ public final class CurrentlyTypedWord
   /** The cursor position within the current word relative to the end of the
       word in chars. Equal to [0] when the cursor is at the end of the word. */
   int _w_cursor;
+  /** The character that follows the current word. ['\0'] at the end of the text
+      or if it's not known. */
+  char _char_after = '\0';
+
+  /** Number of characters queried on each side of the cursor. Longer words would
+      be truncated and partially replaced by suggestions. */
+  public static final int CONTEXT_LENGTH = 64;
 
   public CurrentlyTypedWord(Handler h, Callback cb)
   {
@@ -57,6 +64,17 @@ public final class CurrentlyTypedWord
     return _w_cursor;
   }
 
+  /** The estimated cursor position in the editor. */
+  public int cursor()
+  {
+    return _cursor;
+  }
+
+  public char char_after()
+  {
+    return _char_after;
+  }
+
   public void started(Config conf, InputConnection ic)
   {
     _ic = ic;
@@ -64,13 +82,10 @@ public final class CurrentlyTypedWord
     EditorConfig e = conf.editor_config;
     _has_selection = e.initial_sel_start != e.initial_sel_end;
     _cursor = e.initial_sel_start;
-    _w_cursor = 0;
-    if (!_has_selection)
-    {
-      set_current_word(e.initial_text_before_cursor);
-      _w_cursor = (e.initial_text_after_cursor == null) ? 0 :
-        -append_chars(e.initial_text_after_cursor); 
-    }
+    if (_has_selection)
+      set_current_word(null, null);
+    else
+      set_current_word(e.initial_text_before_cursor, e.initial_text_after_cursor);
   }
 
   public void typed(String s)
@@ -130,7 +145,7 @@ public final class CurrentlyTypedWord
     int c = len + _w_cursor;
     _w.delete(Math.max(c - remove_before, 0), Math.max(Math.min(c + remove_after, len), 0));
     _cursor -= remove_before;
-    _w_cursor -= remove_after;
+    _w_cursor = Math.min(_w_cursor + remove_after, 0);
     callback();
   }
 
@@ -155,9 +170,14 @@ public final class CurrentlyTypedWord
       if (!is_word_char(c) && i <= end)
         insert_start = i;
     }
+    int word_pos = Math.max(_w.length() + _w_cursor, 0);
     if (insert_start > 0)
-      _w.setLength(0);
-    _w.insert(Math.max(_w.length() + _w_cursor, 0), s, insert_start, end);
+    {
+      // Keep the part of the word that is after the cursor.
+      _w.delete(0, word_pos);
+      word_pos = 0;
+    }
+    _w.insert(word_pos, s, insert_start, end);
   }
 
   void type_chars(CharSequence s)
@@ -181,49 +201,52 @@ public final class CurrentlyTypedWord
     return i - start;
   }
 
-  int append_chars(CharSequence s)
-  {
-    return append_chars(s, 0, s.length());
-  }
-
   /** Refresh the current word by immediately querying the editor. */
   void refresh_current_word()
   {
     Logs.debug("Refresh current word");
     _refresh_pending = false;
-    _w_cursor = 0;
     if (_has_selection)
-      set_current_word("");
+      set_current_word(null, null);
     else if (VERSION.SDK_INT >= 31)
-      set_current_word(_ic.getSurroundingText(20, 20, 0));
+    {
+      SurroundingText st =
+        _ic.getSurroundingText(CONTEXT_LENGTH, CONTEXT_LENGTH, 0);
+      if (st == null)
+        set_current_word(null, null);
+      else
+      {
+        CharSequence text = st.getText();
+        int sel = st.getSelectionStart();
+        set_current_word(text.subSequence(0, sel),
+            text.subSequence(sel, text.length()));
+      }
+    }
     else
-      set_current_word(_ic.getTextBeforeCursor(20, 0));
+      set_current_word(_ic.getTextBeforeCursor(CONTEXT_LENGTH, 0),
+          _ic.getTextAfterCursor(CONTEXT_LENGTH, 0));
   }
 
-  /** Refresh the current word by immediately querying the editor. */
-  void set_current_word(CharSequence text_before_cursor)
+  /** Set the current word from the text surrounding the cursor. Arguments are
+      [null] if the text is not known. */
+  void set_current_word(CharSequence before, CharSequence after)
   {
     _w.setLength(0);
-    if (text_before_cursor == null)
-      return;
-    int saved_cursor = _cursor;
-    type_chars(text_before_cursor.toString());
-    _cursor = saved_cursor;
-    callback();
-  }
-
-  /** Like above but take the text after the cursor into account. */
-  void set_current_word(SurroundingText st)
-  {
-    _w.setLength(0);
-    if (st == null)
-      return;
-    int saved_cursor = _cursor;
-    int st_sel = st.getSelectionStart();
-    CharSequence st_text = st.getText();
-    type_chars(st_text, 0, st_sel);
-    _w_cursor = -append_chars(st_text, st_sel, st_text.length());
-    _cursor = saved_cursor;
+    _w_cursor = 0;
+    _char_after = '\0';
+    if (before != null)
+    {
+      int saved_cursor = _cursor;
+      type_chars(before);
+      _cursor = saved_cursor;
+      if (after != null)
+      {
+        int len = append_chars(after, 0, after.length());
+        _w_cursor = -len;
+        if (len < after.length())
+          _char_after = after.charAt(len);
+      }
+    }
     callback();
   }
 

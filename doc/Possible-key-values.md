@@ -199,7 +199,7 @@ Value           | Meaning
 :----           | :------
 `complete_first`  | Enter the best suggestion (the one in the middle)
 `complete_second` | Enter the second best suggestion (the right one)
-`complete_third`  | Enter the third best suggestion (the left one)
+`complete_third`  | Enter the third best suggestion (the left one). When the typed word is unknown, add it to the personal dictionary
 `complete_emoji`  | Enter the emoji suggestion
 
 ## Unused

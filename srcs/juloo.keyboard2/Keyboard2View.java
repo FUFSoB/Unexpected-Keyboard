@@ -457,6 +457,12 @@ public class Keyboard2View extends View
       return;
     float textSize = scaleTextSize(kv, true);
     Paint p = tc.label_paint(kv.hasFlagsAny(KeyValue.FLAG_KEY_FONT), labelColor(kv, isKeyDown, false), textSize);
+    // Show which suggestion will be entered by the space bar.
+    boolean highlight = kv.getKind() == KeyValue.Kind.Stateful
+      && kv.getStateful() == KeyValue.Stateful.Complete_first
+      && _config.handler.will_autocorrect();
+    p.setFakeBoldText(highlight);
+    p.setUnderlineText(highlight);
     canvas.drawText(kv.getString(), x, (keyH - p.ascent() - p.descent()) / 2f + y, p);
   }
 

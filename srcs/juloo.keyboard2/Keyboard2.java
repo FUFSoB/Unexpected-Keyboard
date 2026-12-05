@@ -29,8 +29,10 @@ import juloo.cdict.Cdict;
 import juloo.keyboard2.dict.Dictionaries;
 import juloo.keyboard2.dict.DictionariesActivity;
 import juloo.keyboard2.dict.DictionarySwitcher;
+import juloo.keyboard2.dict.PersonalDictionary;
 import juloo.keyboard2.prefs.LayoutsPreference;
 import juloo.keyboard2.suggestions.CandidatesView;
+import juloo.keyboard2.suggestions.KeyNeighbors;
 import juloo.keyboard2.suggestions.Suggestions;
 
 public class Keyboard2 extends InputMethodService
@@ -48,6 +50,7 @@ public class Keyboard2 extends InputMethodService
   private KeyboardData _localeTextLayout;
   /** Installed and current locales. */
   private Dictionaries _dictionaries;
+  private PersonalDictionary _personal_dictionary;
   private ViewGroup _emojiPane = null;
   private ViewGroup _clipboard_pane = null;
   private Handler _handler;
@@ -144,7 +147,8 @@ public class Keyboard2 extends InputMethodService
         _foldStateTracker.isUnfolded(), _dictionaries);
     _config = Config.globalConfig();
     Receiver recvr = this.new Receiver();
-    _suggestions = new Suggestions(recvr, _config);
+    _personal_dictionary = new PersonalDictionary(this, _handler);
+    _suggestions = new Suggestions(recvr, _config, _personal_dictionary);
     _keyeventhandler = new KeyEventHandler(_config, recvr, _suggestions);
     KeyValue.Stateful._handler = recvr;
     _config.handler = _keyeventhandler;
@@ -161,6 +165,7 @@ public class Keyboard2 extends InputMethodService
     super.onDestroy();
 
     _foldStateTracker.close();
+    _personal_dictionary.stop();
   }
 
   private void create_keyboard_view()
@@ -202,6 +207,7 @@ public class Keyboard2 extends InputMethodService
     if (dict_name == null || !_dictionaries.get_installed().contains(dict_name))
       dict_name = default_dictionary(layout);
     _dictionaries.set_current_dictionary(_config, dict_name);
+    _config.key_neighbors = KeyNeighbors.of_layout(layout);
   }
 
   private String default_dictionary(KeyboardData layout)
@@ -576,7 +582,8 @@ public class Keyboard2 extends InputMethodService
 
     public void set_suggestions(Suggestions suggestions)
     {
-      _candidates_view.set_candidates(suggestions);
+      _candidates_view.set_candidates(suggestions,
+          _keyeventhandler.will_autocorrect());
     }
 
     public String provide_stateful_key_symbol(KeyValue.Stateful q)

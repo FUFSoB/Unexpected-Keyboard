@@ -2,6 +2,8 @@ package juloo.keyboard2.suggestions;
 
 import android.content.Context;
 import android.content.res.TypedArray;
+import android.graphics.Paint;
+import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.os.Build.VERSION;
 import android.text.InputType;
@@ -68,14 +70,16 @@ public class CandidatesView extends LinearLayout
     _lang_name_view = (TextView)findViewById(R.id.candidates_lang_name);
   }
 
-  public void set_candidates(Suggestions s)
+  /** [highlight_first] is whether the first suggestion will be entered by the
+      space bar. */
+  public void set_candidates(Suggestions s, boolean highlight_first)
   {
-    int s_count = s.count;
+    set_highlighted(_item_views[0], highlight_first);
     for (int i = 0; i < Suggestions.MAX_COUNT; i++)
-      _items[i] = (i < s_count) ? s.suggestions[i] : null;
+      _items[i] = s.suggestions[i];
     _items[3] = s.emoji_suggestion;
     // Hide the status message when showing candidates.
-    if (s_count != 0 && _status_no_dict != null)
+    if (!s.is_empty() && _status_no_dict != null)
       _status_no_dict.setVisibility(View.GONE);
     for (int i = 0; i < _item_views.length; i++)
     {
@@ -91,9 +95,17 @@ public class CandidatesView extends LinearLayout
       }
     }
     int dict_vis =
-      (should_show_dictionary_switch && s.count == 0) ? View.VISIBLE : View.GONE;
+      (should_show_dictionary_switch && s.is_empty()) ? View.VISIBLE : View.GONE;
     _dictionary_switch_button.setVisibility(dict_vis);
     _lang_name_view.setVisibility(dict_vis);
+  }
+
+  static void set_highlighted(TextView v, boolean highlighted)
+  {
+    v.setTypeface(highlighted ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+    int flags = v.getPaintFlags();
+    v.setPaintFlags(highlighted ? flags | Paint.UNDERLINE_TEXT_FLAG
+        : flags & ~Paint.UNDERLINE_TEXT_FLAG);
   }
 
   void clear_candidates()

@@ -42,6 +42,10 @@ public final class EditorConfig
   /** Suggestions. */
   // Doesn't override [_config.suggestions_enabled].
   public boolean should_show_candidates_view;
+  // Whether words can be replaced without being selected by the user.
+  public boolean autocorrect_allowed = true;
+  // Whether typed words are allowed to be remembered.
+  public boolean personalized_learning = true;
 
   public EditorConfig() {}
 
@@ -98,13 +102,34 @@ public final class EditorConfig
     /* CurrentlyTypedWord */
     if (VERSION.SDK_INT >= 30)
     {
-      initial_text_before_cursor = info.getInitialTextBeforeCursor(20, 0);
-      initial_text_after_cursor = info.getInitialTextAfterCursor(20, 0);
+      initial_text_before_cursor = info.getInitialTextBeforeCursor(
+          CurrentlyTypedWord.CONTEXT_LENGTH, 0);
+      initial_text_after_cursor = info.getInitialTextAfterCursor(
+          CurrentlyTypedWord.CONTEXT_LENGTH, 0);
     }
     initial_sel_start = info.initialSelStart;
     initial_sel_end = info.initialSelEnd;
     /* Suggestions */
     should_show_candidates_view = CandidatesView.should_show(info);
+    autocorrect_allowed = !is_address(info);
+    personalized_learning =
+      (options & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) == 0;
+  }
+
+  /** Addresses are not made of words. */
+  static boolean is_address(EditorInfo info)
+  {
+    if ((info.inputType & InputType.TYPE_MASK_CLASS) != InputType.TYPE_CLASS_TEXT)
+      return false;
+    switch (info.inputType & InputType.TYPE_MASK_VARIATION)
+    {
+      case InputType.TYPE_TEXT_VARIATION_URI:
+      case InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS:
+      case InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS:
+        return true;
+      default:
+        return false;
+    }
   }
 
   String actionLabel_of_imeAction(int action, Resources res)

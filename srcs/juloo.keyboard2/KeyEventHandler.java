@@ -10,7 +10,10 @@ import android.view.KeyEvent;
 import android.view.inputmethod.ExtractedText;
 import android.view.inputmethod.ExtractedTextRequest;
 import android.view.inputmethod.InputConnection;
+import java.util.HashSet;
 import java.util.Iterator;
+import java.util.Locale;
+import java.util.Set;
 import juloo.keyboard2.suggestions.Suggestions;
 
 public final class KeyEventHandler
@@ -54,11 +57,14 @@ public final class KeyEventHandler
   {
     InputConnection ic = _recv.getCurrentInputConnection();
     _autocap.started(_config, ic);
-    _typedword.started(_config, ic);
+    _last_action = null;
+    _next_last_action = null;
+    _auto_space_cursor = -1;
+    // Before [_typedword], which queries the suggestions for the initial word.
     _suggestions.started();
+    _typedword.started(_config, ic);
     _move_cursor_force_fallback =
       _config.editor_config.should_move_cursor_force_fallback;
-    _last_action = null;
   }
 
   /** Selection has been updated. */
@@ -107,11 +113,16 @@ public final class KeyEventHandler
     if (key == null)
       return;
     _next_last_action = LastAction.OTHER;
+    if (key.getKind() != KeyValue.Kind.Modifier)
+    {
+      _prev_auto_space_cursor = _auto_space_cursor;
+      _auto_space_cursor = -1;
+    }
     Pointers.Modifiers old_mods = _mods;
     update_meta_state(mods);
     switch (key.getKind())
     {
-      case Char: send_text(String.valueOf(key.getChar())); break;
+      case Char: handle_char(key.getChar()); break;
       case String: send_text(key.getString()); break;
       case Event: _recv.handle_event_key(key.getEvent()); break;
       case Keyevent: send_key_down_up(key.getKeyevent()); break;
@@ -135,19 +146,38 @@ public final class KeyEventHandler
   @Override
   public void suggestion_entered(String text)
   {
-    suggestion_entered(text, _config.suggestions_add_space);
+    // Don't add a space in the middle of the text.
+    char after = _typedword.char_after();
+    boolean add_space = _config.suggestions_add_space
+      && (after == '\0' || after == '\n');
+    String word_to_add = _suggestions.word_to_add(text);
+    if (word_to_add != null)
+    {
+      _suggestions.add_to_personal_dictionary(word_to_add);
+      text = word_to_add;
+    }
+    replace_typed_word(text, add_space ? " " : "", false);
+    if (add_space)
+      _auto_space_cursor = _typedword.cursor();
+    // The candidates view doesn't go through [key_up].
+    _last_action = LastAction.SUGGESTION_ENTERED;
   }
 
-  public void suggestion_entered(String text, boolean add_space_after)
+  /** Replace the typed word and insert [suffix] after it. [autocorrect] is
+      [false] if the word was chosen by the user. */
+  void replace_typed_word(String word, String suffix, boolean autocorrect)
   {
-    if (add_space_after)
-      text = text + " ";
     String old = _typedword.get();
     int cur_rel = _typedword.cursor_relative();
-    replace_surrounding_text(old.length() + cur_rel, -cur_rel, text);
-    last_replaced_word = old;
-    last_replacement_word_len = text.length();
+    String text = word + suffix;
     _next_last_action = LastAction.SUGGESTION_ENTERED;
+    replace_surrounding_text(old.length() + cur_rel, -cur_rel, text);
+    // There's nothing to undo if the word didn't change.
+    last_replaced_word = old.equals(word) ? null : old;
+    last_replacement_word_len = text.length();
+    last_replacement_suffix = suffix;
+    last_replacement_cursor = _typedword.cursor();
+    last_replacement_autocorrect = autocorrect;
   }
 
   @Override
@@ -570,35 +600,123 @@ public final class KeyEventHandler
   /** Length of the text before the cursor that should be replaced by
       backspace. */
   int last_replacement_word_len = 0;
+  /** Text inserted after the word. */
+  String last_replacement_suffix = "";
+  /** Cursor position after the replacement. The replacement can't be undone if
+      the cursor moved since. */
+  int last_replacement_cursor = -1;
+  boolean last_replacement_autocorrect = false;
+  /** Words for which autocorrect was undone, in lower case. These are not
+      corrected again. This is not persisted. */
+  final Set<String> _autocorrect_rejected = new HashSet<String>();
+
+  /** Cursor position after a suggestion was entered and a space was added
+      automatically. [-1] if the last key did something else. */
+  int _auto_space_cursor = -1;
+  /** Value of [_auto_space_cursor] before the current key. */
+  int _prev_auto_space_cursor = -1;
+
+  /** The word that should replace the typed word when it ends. Returns [null] if
+      it shouldn't be replaced. */
+  String autocorrection()
+  {
+    return autocorrection(_last_action);
+  }
+
+  @Override
+  public boolean will_autocorrect()
+  {
+    // This is called while a key is being handled, [_last_action] is not
+    // updated yet.
+    return autocorrection(_next_last_action) != null;
+  }
+
+  String autocorrection(LastAction last_action)
+  {
+    if (!_config.space_bar_auto_complete
+        || !_config.editor_config.autocorrect_allowed
+        || _suggestions.count == 0
+        || _typedword.is_selection_not_empty()
+        || _typedword.cursor_relative() != 0
+        || last_action != LastAction.OTHER)
+      return null;
+    String typed = _typedword.get();
+    String w = _suggestions.suggestions[0];
+    // Don't replace the typed word if unecessary to avoid flickering
+    if (w.equals(typed)
+        || _autocorrect_rejected.contains(typed.toLowerCase(Locale.ROOT)))
+      return null;
+    return w;
+  }
 
   /** Implement autocorrect when enabled in the settings. */
   void handle_space_bar()
   {
-    if (_config.space_bar_auto_complete && _suggestions.count > 0
-        && !_typedword.is_selection_not_empty()
-        && _typedword.cursor_relative() == 0
-        && _last_action == LastAction.OTHER)
+    String w = autocorrection();
+    if (w != null)
+      replace_typed_word(w, " ", true);
+    else
+      send_text(" ");
+  }
+
+  /** Punctuation ends a word like the space bar does. */
+  void handle_char(char c)
+  {
+    String s = String.valueOf(c);
+    if (is_punctuation(c))
     {
-      // Don't replace the typed word if unecessary to avoid flickering
-      String w = _suggestions.suggestions[0];
-      if (!w.equals(_typedword.get()))
+      if (_prev_auto_space_cursor >= 0
+          && _prev_auto_space_cursor == _typedword.cursor()
+          && !_typedword.is_selection_not_empty()
+          && !is_space_allowed_before(c))
       {
-        suggestion_entered(w, true);
+        // Remove the space that was added automatically.
+        replace_surrounding_text(1, 0, s);
+        return;
+      }
+      String w = _suggestions.is_safe_correction() ? autocorrection() : null;
+      if (w != null)
+      {
+        replace_typed_word(w, s, true);
         return;
       }
     }
-    send_text(" ");
+    send_text(s);
+  }
+
+  static boolean is_punctuation(char c)
+  {
+    switch (c)
+    {
+      case '.': case ',': case ';': case ':': case '!': case '?': return true;
+      default: return false;
+    }
+  }
+
+  /** In French, a space is expected before some punctuation characters. */
+  boolean is_space_allowed_before(char c)
+  {
+    String dict = _config.current_dictionary_name;
+    return c != '.' && c != ',' && dict != null && dict.startsWith("fr");
   }
 
   /** Undo the last autocorrect. */
   void handle_backspace()
   {
     if (_last_action == LastAction.SUGGESTION_ENTERED
-        && last_replaced_word != null)
+        && last_replaced_word != null
+        && last_replacement_cursor == _typedword.cursor()
+        && !_typedword.is_selection_not_empty())
     {
-      replace_surrounding_text(last_replacement_word_len, 0, last_replaced_word + " ");
-      last_replaced_word = null;
+      if (last_replacement_autocorrect)
+        _autocorrect_rejected.add(last_replaced_word.toLowerCase(Locale.ROOT));
       _next_last_action = LastAction.SUGGESTION_UNDO;
+      // Restore what was typed. The space that follows a suggestion chosen by
+      // the user was not.
+      replace_surrounding_text(last_replacement_word_len, 0,
+          last_replacement_autocorrect ?
+          last_replaced_word + last_replacement_suffix : last_replaced_word);
+      last_replaced_word = null;
     }
     else
     {
