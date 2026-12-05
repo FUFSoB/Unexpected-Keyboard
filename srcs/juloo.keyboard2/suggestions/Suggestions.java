@@ -29,6 +29,10 @@ public final class Suggestions
   public String emoji_suggestion = null;
   /** Number of suggestions in [suggestions]. */
   public static final int MAX_COUNT = 3;
+  /** More words, after the ones in [suggestions], shown when there's space or
+      by scrolling. */
+  public final List<String> more = new ArrayList<String>();
+  public static final int MAX_MORE = 12;
 
   /** Unknown word that can be added to the personal dictionary. [null] if the
       current word is known or might be incomplete. */
@@ -169,9 +173,13 @@ public final class Suggestions
     for (int i = 0; i < count; i++)
       if (!suggestions[i].equals(word))
         words.add(suggestions[i]);
+    more.remove(word);
     count = Math.min(words.size(), last);
     for (int i = 0; i < count; i++)
       suggestions[i] = words.get(i);
+    // The word that doesn't fit anymore.
+    if (words.size() > count)
+      more.add(0, words.get(count));
     _safe_correction = false;
   }
 
@@ -208,6 +216,7 @@ public final class Suggestions
     for (int i = 0; i < MAX_COUNT; i++)
       suggestions[i] = null;
     emoji_suggestion = null;
+    more.clear();
     _unknown_word = null;
     _clipboard_label = null;
     _safe_correction = false;
@@ -216,7 +225,8 @@ public final class Suggestions
   void query_suggestions(String word)
   {
     WordSearch s = WordSearch.search(_config.current_dictionary,
-        _personal.words(), history(), _config.key_neighbors, word, MAX_COUNT);
+        _personal.words(), history(), _config.key_neighbors, word,
+        MAX_COUNT + MAX_MORE);
     List<String> results = s.results;
     if (!s.known && !s.is_prefix && can_add(word))
       _unknown_word = word;
@@ -229,6 +239,8 @@ public final class Suggestions
         (_unknown_word == null) ? MAX_COUNT : MAX_COUNT - 1);
     for (int i = 0; i < count; i++)
       suggestions[i] = results.get(i);
+    for (int i = count; i < results.size(); i++)
+      more.add(results.get(i));
     if (_unknown_word != null)
       suggestions[MAX_COUNT - 1] = ADD_WORD_PREFIX + _unknown_word;
     emoji_suggestion = query_emoji(WordSearch.normalize(word));

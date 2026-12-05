@@ -42,6 +42,7 @@ import juloo.keyboard2.suggestions.CandidatesView;
 import juloo.keyboard2.suggestions.ClipboardSuggestion;
 import juloo.keyboard2.suggestions.KeyNeighbors;
 import juloo.keyboard2.suggestions.Suggestions;
+import juloo.keyboard2.suggestions.SuggestionsGrid;
 
 public class Keyboard2 extends InputMethodService
   implements SharedPreferences.OnSharedPreferenceChangeListener
@@ -51,6 +52,8 @@ public class Keyboard2 extends InputMethodService
   private Keyboard2View _keyboard_layout_view;
   private CandidatesView _candidates_view;
   private AutofillView _autofill_view;
+  /** Suggestions in place of the suggestion keys of the split layout. */
+  private SuggestionsGrid _suggestions_grid;
   private Suggestions _suggestions;
   private KeyEventHandler _keyeventhandler;
   /** If not 'null', the layout to use instead of [_config.current_layout]. */
@@ -194,6 +197,8 @@ public class Keyboard2 extends InputMethodService
     _candidates_view = (CandidatesView)_keyboard_container_view.findViewById(R.id.candidates_view);
     _autofill_view = (AutofillView)_keyboard_container_view.findViewById(R.id.autofill_view);
     _autofill_view.set_on_change(() -> { refresh_top_bar(); });
+    _suggestions_grid = new SuggestionsGrid(_keyboard_container_view.getContext());
+    _suggestions_grid.setVisibility(View.GONE);
     // The position of the autofill suggestions depends on the layout.
     // Views can't be moved during the layout pass.
     _keyboard_layout_view.addOnLayoutChangeListener(
@@ -259,21 +264,26 @@ public class Keyboard2 extends InputMethodService
     refresh_candidates_view();
   }
 
-  private boolean should_show_candidates_view()
+  /** Whether suggestions are shown in the current editor, either above the
+      keyboard or in the split layout. */
+  private boolean should_show_suggestions()
   {
     return _config.suggestions_enabled
-      && _config.editor_config.should_show_candidates_view
-      && !_config.split_layout;
+      && _config.editor_config.should_show_candidates_view;
+  }
+
+  private boolean should_show_candidates_view()
+  {
+    return should_show_suggestions() && !_config.split_layout;
   }
 
   private void refresh_candidates_view()
   {
     if (should_show_candidates_view())
-    {
       _candidates_view.refresh_config(_config);
-      _keyeventhandler.dictionary_changed();
-    }
     refresh_top_bar();
+    if (should_show_suggestions())
+      _keyeventhandler.dictionary_changed();
   }
 
   /** The autofill suggestions take the place of the candidates view while there
@@ -286,13 +296,28 @@ public class Keyboard2 extends InputMethodService
     boolean autofill = !_autofill_view.is_empty();
     RectF area = _config.split_layout ?
       _keyboard_layout_view.suggestion_keys_area() : null;
-    place_autofill_view(area);
+    place_view(_autofill_view, area);
     if (area != null)
       _autofill_view.refresh_vertical(autofill,
           (int)_keyboard_layout_view.row_height(), (int)area.width());
     else
       _autofill_view.refresh(_config, autofill, candidates);
-    _keyboard_layout_view.set_suggestion_keys_hidden(area != null && autofill);
+    boolean grid = area != null && !autofill && should_show_suggestions();
+    if (grid)
+    {
+      place_view(_suggestions_grid, area);
+      boolean was_visible = _suggestions_grid.getVisibility() == View.VISIBLE;
+      _suggestions_grid.configure(_config, (int)area.width(),
+          (int)_keyboard_layout_view.row_height());
+      _suggestions_grid.setVisibility(View.VISIBLE);
+      if (!was_visible)
+        _suggestions_grid.set_candidates(_suggestions,
+            _keyeventhandler.will_autocorrect());
+    }
+    else
+      _suggestions_grid.setVisibility(View.GONE);
+    _keyboard_layout_view.set_suggestion_keys_hidden(area != null
+        && (autofill || grid));
     _candidates_view.setVisibility(
         (candidates && !autofill) ? View.VISIBLE : View.GONE);
     // Don't autocorrect to words that the user can't see.
@@ -301,14 +326,15 @@ public class Keyboard2 extends InputMethodService
 
   /** Move the autofill view above the keyboard or over [area] in the keyboard
       view if it's not [null]. */
-  private void place_autofill_view(RectF area)
+  /** Place [view] above the keyboard or over [area] in the keyboard. */
+  private void place_view(View view, RectF area)
   {
     ViewGroup parent = (area == null) ? _keyboard_container_view
       : (ViewGroup)_keyboard_container_view.findViewById(R.id.keyboard_frame);
     ViewGroup.LayoutParams params;
     if (area == null)
       params = new LinearLayout.LayoutParams(
-          ViewGroup.LayoutParams.MATCH_PARENT, _autofill_view.getHeight());
+          ViewGroup.LayoutParams.MATCH_PARENT, view.getHeight());
     else
     {
       FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(
@@ -317,14 +343,15 @@ public class Keyboard2 extends InputMethodService
       p.topMargin = (int)area.top;
       params = p;
     }
-    if (_autofill_view.getParent() != parent)
+    if (view.getParent() != parent)
     {
-      ((ViewGroup)_autofill_view.getParent()).removeView(_autofill_view);
-      parent.addView(_autofill_view, (area == null) ? 0 : -1, params);
+      if (view.getParent() != null)
+        ((ViewGroup)view.getParent()).removeView(view);
+      parent.addView(view, (area == null) ? 0 : -1, params);
     }
     else if (area != null && !same_frame_params(
-          _autofill_view.getLayoutParams(), (FrameLayout.LayoutParams)params))
-      _autofill_view.setLayoutParams(params);
+          view.getLayoutParams(), (FrameLayout.LayoutParams)params))
+      view.setLayoutParams(params);
   }
 
   static boolean same_frame_params(ViewGroup.LayoutParams a,
@@ -715,14 +742,19 @@ public class Keyboard2 extends InputMethodService
 
     public void show_message(String forgotten_word)
     {
-      _candidates_view.show_message(
-          getString(R.string.learned_word_forgotten, forgotten_word));
+      String msg = getString(R.string.learned_word_forgotten, forgotten_word);
+      _candidates_view.show_message(msg);
+      if (_suggestions_grid.getVisibility() == View.VISIBLE)
+        _suggestions_grid.show_message(msg);
     }
 
     public void set_suggestions(Suggestions suggestions)
     {
       _candidates_view.set_candidates(suggestions,
           _keyeventhandler.will_autocorrect());
+      if (_suggestions_grid.getVisibility() == View.VISIBLE)
+        _suggestions_grid.set_candidates(suggestions,
+            _keyeventhandler.will_autocorrect());
       refresh_top_bar();
     }
 

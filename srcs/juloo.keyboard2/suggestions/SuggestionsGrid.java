@@ -1,0 +1,183 @@
+package juloo.keyboard2.suggestions;
+
+import android.content.Context;
+import android.content.res.TypedArray;
+import android.graphics.Paint;
+import android.graphics.Typeface;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import java.util.ArrayList;
+import java.util.List;
+import juloo.keyboard2.Config;
+import juloo.keyboard2.R;
+
+/** The suggestions in the middle of the split layout, in place of the
+    suggestion keys. The suggestions are packed in rows as tall as the rows of
+    keys, short words side by side. There are more suggestions than fit, the
+    rest is seen by scrolling. */
+public class SuggestionsGrid extends ScrollView
+{
+  /** At most that many suggestions per row. */
+  static final int MAX_PER_ROW = 3;
+
+  LinearLayout _rows_layout;
+  final List<LinearLayout> _rows = new ArrayList<LinearLayout>();
+  final List<TextView> _items = new ArrayList<TextView>();
+  final Paint _paint = new Paint();
+  int _background_color;
+  int _gap;
+  int _padding;
+  Config _config = null;
+  int _width = 0;
+  int _row_height = 0;
+  float _text_size = 0.f;
+  /** Last suggestions shown, packed again when the size changes. */
+  Suggestions _suggestions = null;
+  boolean _highlight_first = false;
+
+  public SuggestionsGrid(Context ctx)
+  {
+    super(ctx);
+    TypedArray a = ctx.obtainStyledAttributes(
+        new int[]{ R.attr.suggestions_background });
+    _background_color = a.getColor(0, 0);
+    a.recycle();
+    _gap = getResources().getDimensionPixelSize(R.dimen.candidates_gap);
+    _padding = getResources().getDimensionPixelSize(
+        R.dimen.candidates_suggestions_padding);
+    setVerticalScrollBarEnabled(false);
+    setOverScrollMode(View.OVER_SCROLL_NEVER);
+    // Touches must not reach the suggestion keys under this view.
+    setClickable(true);
+    _rows_layout = new LinearLayout(ctx);
+    _rows_layout.setOrientation(LinearLayout.VERTICAL);
+    addView(_rows_layout, new ScrollView.LayoutParams(
+          ViewGroup.LayoutParams.MATCH_PARENT,
+          ViewGroup.LayoutParams.WRAP_CONTENT));
+  }
+
+  /** [width] is the width of the area and [row_height] the height of a row of
+      keys. */
+  public void configure(Config config, int width, int row_height)
+  {
+    float text_size = CandidatesView.text_size(config);
+    if (config == _config && width == _width && row_height == _row_height
+        && text_size == _text_size)
+      return;
+    _config = config;
+    _width = width;
+    _row_height = row_height;
+    _text_size = text_size;
+    _paint.setTextSize(_text_size);
+    _paint.setTypeface(Typeface.DEFAULT_BOLD);
+    for (LinearLayout r : _rows)
+    {
+      r.getLayoutParams().height = row_height;
+      r.requestLayout();
+    }
+    for (TextView v : _items)
+      SuggestionItem.set_style(v, config, _text_size, _background_color, true);
+    if (_suggestions != null)
+      set_candidates(_suggestions, _highlight_first);
+  }
+
+  /** [highlight_first] is whether the first suggestion will be entered by the
+      space bar. */
+  public void set_candidates(Suggestions s, boolean highlight_first)
+  {
+    _suggestions = s;
+    _highlight_first = highlight_first;
+    List<String> words = new ArrayList<String>();
+    for (int i = 0; i < Suggestions.MAX_COUNT; i++)
+      if (s.suggestions[i] != null)
+        words.add(s.suggestions[i]);
+    // The emoji is visible without scrolling.
+    if (s.emoji_suggestion != null)
+      words.add(Math.min(words.size(), MAX_PER_ROW), s.emoji_suggestion);
+    words.addAll(s.more);
+    for (LinearLayout r : _rows)
+      r.removeAllViews();
+    int row = 0;
+    int row_width = 0;
+    int row_count = 0;
+    int min_width = _width / MAX_PER_ROW;
+    for (int i = 0; i < words.size(); i++)
+    {
+      String w = words.get(i);
+      int item_width = Math.min(_width, Math.max(min_width,
+            (int)_paint.measureText(w) + 2 * _padding + _gap));
+      if (row_count > 0 && (row_width + item_width > _width
+            || row_count >= MAX_PER_ROW))
+      {
+        row++;
+        row_width = 0;
+        row_count = 0;
+      }
+      TextView v = item(i);
+      SuggestionItem.bind(v, w, i == 0 && highlight_first);
+      // The items of a row share its width according to their length.
+      LinearLayout.LayoutParams p = (LinearLayout.LayoutParams)v.getLayoutParams();
+      p.weight = item_width;
+      row(row).addView(v, p);
+      row_width += item_width;
+      row_count++;
+    }
+    int used_rows = words.isEmpty() ? 0 : row + 1;
+    for (int i = 0; i < _rows.size(); i++)
+      _rows.get(i).setVisibility(i < used_rows ? View.VISIBLE : View.GONE);
+    scrollTo(0, 0);
+  }
+
+  /** Show a message in place of the suggestions until they change. */
+  public void show_message(String msg)
+  {
+    _suggestions = null;
+    for (LinearLayout r : _rows)
+      r.removeAllViews();
+    TextView v = item(0);
+    SuggestionItem.bind(v, msg, false);
+    // Not a suggestion, clicking does nothing.
+    v.setTag(null);
+    LinearLayout.LayoutParams p = (LinearLayout.LayoutParams)v.getLayoutParams();
+    p.weight = 1.f;
+    row(0).addView(v, p);
+    for (int i = 0; i < _rows.size(); i++)
+      _rows.get(i).setVisibility(i == 0 ? View.VISIBLE : View.GONE);
+    scrollTo(0, 0);
+  }
+
+  LinearLayout row(int i)
+  {
+    while (_rows.size() <= i)
+    {
+      LinearLayout r = new LinearLayout(getContext());
+      r.setOrientation(LinearLayout.HORIZONTAL);
+      _rows_layout.addView(r, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, _row_height));
+      _rows.add(r);
+    }
+    return _rows.get(i);
+  }
+
+  TextView item(int i)
+  {
+    while (_items.size() <= i)
+    {
+      TextView v = SuggestionItem.create(getContext());
+      LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0,
+          ViewGroup.LayoutParams.MATCH_PARENT, 1.f);
+      int margin_v = getResources().getDimensionPixelSize(
+          R.dimen.candidates_margin_vertical);
+      p.setMargins(_gap / 2, margin_v, _gap / 2, margin_v);
+      v.setLayoutParams(p);
+      if (_config != null)
+        SuggestionItem.set_style(v, _config, _text_size, _background_color,
+            true);
+      _items.add(v);
+    }
+    return _items.get(i);
+  }
+}
