@@ -137,6 +137,13 @@ public class CandidatesView extends LinearLayout
   }
 
   /** Set the height of the suggestion row and the text size. */
+  /** About as high as a keyboard row. */
+  public static int height(Config config)
+  {
+    return (int)(config.keyboard_rows_height_pixels
+        * (1 - config.key_vertical_margin));
+  }
+
   void set_sizes(Config config)
   {
     // Make the candidates view about as high as a keyboard row.

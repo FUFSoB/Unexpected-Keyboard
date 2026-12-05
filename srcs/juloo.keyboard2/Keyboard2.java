@@ -1,5 +1,6 @@
 package juloo.keyboard2;
 
+import android.annotation.TargetApi;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -7,6 +8,7 @@ import android.content.res.Configuration;
 import android.graphics.drawable.Drawable;
 import android.inputmethodservice.InputMethodService;
 import android.os.Build.VERSION;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.text.InputType;
@@ -14,6 +16,8 @@ import android.util.Log;
 import android.util.LogPrinter;
 import android.view.*;
 import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InlineSuggestionsRequest;
+import android.view.inputmethod.InlineSuggestionsResponse;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodManager;
 import android.view.inputmethod.InputMethodSubtype;
@@ -31,6 +35,7 @@ import juloo.keyboard2.dict.DictionariesActivity;
 import juloo.keyboard2.dict.DictionarySwitcher;
 import juloo.keyboard2.dict.PersonalDictionary;
 import juloo.keyboard2.prefs.LayoutsPreference;
+import juloo.keyboard2.suggestions.AutofillView;
 import juloo.keyboard2.suggestions.CandidatesView;
 import juloo.keyboard2.suggestions.KeyNeighbors;
 import juloo.keyboard2.suggestions.Suggestions;
@@ -42,6 +47,7 @@ public class Keyboard2 extends InputMethodService
   private ViewGroup _keyboard_container_view;
   private Keyboard2View _keyboard_layout_view;
   private CandidatesView _candidates_view;
+  private AutofillView _autofill_view;
   private Suggestions _suggestions;
   private KeyEventHandler _keyeventhandler;
   /** If not 'null', the layout to use instead of [_config.current_layout]. */
@@ -173,6 +179,8 @@ public class Keyboard2 extends InputMethodService
     _keyboard_container_view = (ViewGroup)inflate_view(R.layout.keyboard);
     _keyboard_layout_view = (Keyboard2View)_keyboard_container_view.findViewById(R.id.keyboard_view);
     _candidates_view = (CandidatesView)_keyboard_container_view.findViewById(R.id.candidates_view);
+    _autofill_view = (AutofillView)_keyboard_container_view.findViewById(R.id.autofill_view);
+    _autofill_view.set_on_change(() -> { refresh_top_bar(); });
   }
 
   InputMethodManager get_imm()
@@ -234,18 +242,48 @@ public class Keyboard2 extends InputMethodService
     refresh_candidates_view();
   }
 
-  private void refresh_candidates_view()
+  private boolean should_show_candidates_view()
   {
-    boolean should_show =
-      _config.suggestions_enabled
+    return _config.suggestions_enabled
       && _config.editor_config.should_show_candidates_view
       && !_config.split_layout;
-    if (should_show)
+  }
+
+  private void refresh_candidates_view()
+  {
+    if (should_show_candidates_view())
     {
       _candidates_view.refresh_config(_config);
       _keyeventhandler.dictionary_changed();
     }
-    _candidates_view.setVisibility(should_show ? View.VISIBLE : View.GONE);
+    refresh_top_bar();
+  }
+
+  /** The autofill suggestions take the place of the candidates view until a word
+      is being typed. They are always visible if there is no candidates view. */
+  private void refresh_top_bar()
+  {
+    boolean candidates = should_show_candidates_view();
+    boolean autofill = !_autofill_view.is_empty()
+      && (!candidates || _suggestions.is_empty());
+    _autofill_view.refresh(_config, autofill, candidates);
+    _candidates_view.setVisibility(
+        (candidates && !autofill) ? View.VISIBLE : View.GONE);
+  }
+
+  @Override
+  @TargetApi(30)
+  public InlineSuggestionsRequest onCreateInlineSuggestionsRequest(Bundle _ui_extras)
+  {
+    return _autofill_view.create_request(_config);
+  }
+
+  @Override
+  @TargetApi(30)
+  public boolean onInlineSuggestionsResponse(InlineSuggestionsResponse response)
+  {
+    _autofill_view.set_response(response);
+    return true;
   }
 
   /** Might re-create the keyboard view. [_keyboard_layout_view.setKeyboard()] and
@@ -584,6 +622,7 @@ public class Keyboard2 extends InputMethodService
     {
       _candidates_view.set_candidates(suggestions,
           _keyeventhandler.will_autocorrect());
+      refresh_top_bar();
     }
 
     public String provide_stateful_key_symbol(KeyValue.Stateful q)
