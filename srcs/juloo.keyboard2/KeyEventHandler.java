@@ -301,17 +301,27 @@ public final class KeyEventHandler
     conn.performContextMenuAction(id);
   }
 
+  void paste(int context_menu_action)
+  {
+    String text = _config.editor_config.should_paste_as_text ?
+      ClipboardHistoryService.get_current_text() : null;
+    if (text != null)
+      send_text(text);
+    else
+      send_context_menu_action(context_menu_action);
+  }
+
   @SuppressLint("InlinedApi")
   void handle_editing_key(KeyValue.Editing ev)
   {
     switch (ev)
     {
       case COPY: if(_typedword.is_selection_not_empty()) send_context_menu_action(android.R.id.copy); break;
-      case PASTE: send_context_menu_action(android.R.id.paste); break;
+      case PASTE: paste(android.R.id.paste); break;
       case CUT: if(_typedword.is_selection_not_empty()) send_context_menu_action(android.R.id.cut); break;
       case SELECT_ALL: send_context_menu_action(android.R.id.selectAll); break;
       case SHARE: send_context_menu_action(android.R.id.shareText); break;
-      case PASTE_PLAIN: send_context_menu_action(android.R.id.pasteAsPlainText); break;
+      case PASTE_PLAIN: paste(android.R.id.pasteAsPlainText); break;
       case UNDO: send_context_menu_action(android.R.id.undo); break;
       case REDO: send_context_menu_action(android.R.id.redo); break;
       case REPLACE: send_context_menu_action(android.R.id.replaceText); break;

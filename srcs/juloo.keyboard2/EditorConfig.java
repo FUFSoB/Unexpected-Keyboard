@@ -22,6 +22,9 @@ public final class EditorConfig
   /** Workaround some apps which answers to [getExtractedText] but do not react
       to [setSelection] while returning [true]. */
   public boolean should_move_cursor_force_fallback = false;
+  /** Whether to insert the content of the clipboard instead of sending the paste
+      action, which is ignored by terminals. */
+  public boolean should_paste_as_text = false;
 
   /** Autocapitalisation. */
   public int caps_mode; // Argument for [getCursorCapsMode()]
@@ -49,6 +52,7 @@ public final class EditorConfig
     /* Selection mode.
        Editors with [TYPE_NULL] are for example Termux and Emacs. */
     selection_mode_enabled = inputType != InputType.TYPE_NULL;
+    should_paste_as_text = inputType == InputType.TYPE_NULL;
     enter_key_replacement = null;
     /* Action key. Looks at [info.actionLabel] first. */
     if (info.actionLabel != null)
