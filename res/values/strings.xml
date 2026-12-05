@@ -171,6 +171,10 @@
     <string name="pref_clipboard_history_duration_stop">Until the app stops</string>
     <string name="pref_dialog_edit_text">Custom definition</string>
     <string name="dictionaries_from_internet">Download a dictionary from the Internet</string>
+    <string name="dictionaries_install_file">Install from a file…</string>
+    <string name="dictionaries_file_installed">Installed: %s</string>
+    <string name="dictionaries_file_failed">The dictionary couldn\'t be installed: %s</string>
+    <string name="dictionaries_file_bad_name">The file must be a dictionary named after its language, for example ru.dict</string>
     <string name="dictionaries_download_success">Dictionary installed</string>
     <string name="dictionaries_download_failed">Download failed: Please allow internet access</string>
     <string name="candidates_status_click_to_install">Click to install a dictionary for %s</string>

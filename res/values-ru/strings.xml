@@ -159,6 +159,10 @@
     <string name="pref_clipboard_history_duration_30">Не более 30 минут</string>
     <string name="pref_clipboard_history_duration_stop">До остановки приложения</string>
     <string name="dictionaries_from_internet">Загрузить словарь из Интернета</string>
+    <string name="dictionaries_install_file">Установить из файла…</string>
+    <string name="dictionaries_file_installed">Установлен словарь: %s</string>
+    <string name="dictionaries_file_failed">Не удалось установить словарь: %s</string>
+    <string name="dictionaries_file_bad_name">Нужен файл словаря с названием языка, например ru.dict</string>
     <string name="dictionaries_download_success">Словарь установлен</string>
     <string name="pref_dialog_edit_text">Собственное определение</string>
     <string name="candidates_status_click_to_install">Нажмите, чтобы установить словарь для %s</string>
