@@ -4,6 +4,7 @@ import android.annotation.TargetApi;
 import android.content.Context;
 import android.content.res.TypedArray;
 import android.graphics.drawable.Icon;
+import android.os.Build.VERSION;
 import android.os.Bundle;
 import android.util.AttributeSet;
 import android.util.Size;
@@ -14,13 +15,16 @@ import android.view.ViewGroup;
 import android.view.inputmethod.InlineSuggestion;
 import android.view.inputmethod.InlineSuggestionsRequest;
 import android.view.inputmethod.InlineSuggestionsResponse;
+import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.inline.InlinePresentationSpec;
 import androidx.autofill.inline.UiVersions;
 import androidx.autofill.inline.common.TextViewStyle;
 import androidx.autofill.inline.common.ViewStyle;
 import androidx.autofill.inline.v1.InlineSuggestionUi;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import juloo.keyboard2.Config;
@@ -31,12 +35,30 @@ import juloo.keyboard2.R;
     manager. The suggestions are drawn and handled by an other process, the
     keyboard doesn't know their content. Supported since Android 11, this view
     stays empty on older versions. */
-public class AutofillView extends HorizontalScrollView
+public class AutofillView extends FrameLayout
 {
   static final int CHIP_HEIGHT_DP = 40;
   static final int MARGIN_DP = 4;
+  /** Time given to new suggestions to be drawn before the old ones are
+      removed. Otherwise, the suggestions disappear for a frame on every typed
+      character. */
+  static final int SWAP_DELAY_MS = 200;
 
-  LinearLayout _items;
+  /** Contains the suggestions currently shown. [null] if there are none.
+      Previous layers might still be shown until the current is drawn. */
+  ViewGroup _layer = null;
+  /** The last suggestions received. Inflated again when the size changes. */
+  List<InlineSuggestion> _suggestions = Collections.emptyList();
+  /** The suggestions in [_layer]. */
+  final List<View> _views = new ArrayList<View>();
+  /** Whether the suggestions are stacked vertically instead of horizontally. */
+  boolean _vertical = false;
+  /** In vertical mode, the height of a keyboard row. The suggestions are
+      aligned with the rows. */
+  int _row_height = 0;
+  /** Maximum width of the suggestions in vertical mode. */
+  int _max_width = 0;
+  boolean _visible = false;
   /** Called when [is_empty()] might have changed. */
   Runnable _on_change = null;
   /** Identify the last response. Suggestions are inflated asynchronously and an
@@ -46,17 +68,11 @@ public class AutofillView extends HorizontalScrollView
   public AutofillView(Context ctx, AttributeSet attrs)
   {
     super(ctx, attrs);
-    setHorizontalScrollBarEnabled(false);
-    setFillViewport(true);
-    _items = new LinearLayout(ctx);
-    _items.setGravity(Gravity.CENTER);
-    addView(_items, new LayoutParams(LayoutParams.WRAP_CONTENT,
-          LayoutParams.MATCH_PARENT));
   }
 
   public void set_on_change(Runnable r) { _on_change = r; }
 
-  public boolean is_empty() { return _items.getChildCount() == 0; }
+  public boolean is_empty() { return _views.isEmpty(); }
 
   /** Must be called instead of [setVisibility]. The suggestions are drawn on
       separate surfaces that are not hidden with their parent.
@@ -66,18 +82,54 @@ public class AutofillView extends HorizontalScrollView
   public void refresh(Config config, boolean visible,
       boolean replace_candidates)
   {
-    int vis = visible ? View.VISIBLE : View.GONE;
-    setVisibility(vis);
-    for (int i = 0; i < _items.getChildCount(); i++)
-      _items.getChildAt(i).setVisibility(vis);
-    int height = replace_candidates ?
-      CandidatesView.height(config) : dp(CHIP_HEIGHT_DP + 2 * MARGIN_DP);
+    set_vertical(false, 0, 0);
+    set_height(replace_candidates ?
+        CandidatesView.height(config) : dp(CHIP_HEIGHT_DP + 2 * MARGIN_DP));
+    set_visible(visible);
+  }
+
+  /** Stack the suggestions vertically, each aligned with a row of the
+      keyboard. The size and position of the view are set by the caller. */
+  public void refresh_vertical(boolean visible, int row_height, int width)
+  {
+    set_vertical(true, row_height, width);
+    set_visible(visible);
+  }
+
+  void set_height(int height)
+  {
     ViewGroup.LayoutParams p = getLayoutParams();
-    if (p.height != height)
+    if (p != null && p.height != height)
     {
       p.height = height;
       setLayoutParams(p);
     }
+  }
+
+  void set_visible(boolean visible)
+  {
+    _visible = visible;
+    int vis = visible ? View.VISIBLE : View.GONE;
+    setVisibility(vis);
+    for (int i = 0; i < getChildCount(); i++)
+    {
+      ViewGroup items = items_of_layer((ViewGroup)getChildAt(i));
+      for (int j = 0; j < items.getChildCount(); j++)
+        items.getChildAt(j).setVisibility(vis);
+    }
+  }
+
+  void set_vertical(boolean vertical, int row_height, int max_width)
+  {
+    if (vertical == _vertical && row_height == _row_height
+        && max_width == _max_width)
+      return;
+    _vertical = vertical;
+    _row_height = row_height;
+    _max_width = max_width;
+    // The size of the suggestions changes.
+    if (VERSION.SDK_INT >= 30)
+      inflate_suggestions();
   }
 
   /** Describe the size and the style of the suggestions. */
@@ -86,6 +138,8 @@ public class AutofillView extends HorizontalScrollView
   {
     // The candidates view might be small.
     int height = Math.min(dp(CHIP_HEIGHT_DP), CandidatesView.height(config));
+    // Smaller sizes are chosen when inflating, the request is made before the
+    // keyboard layout is known.
     int max_width = getResources().getDisplayMetrics().widthPixels;
     InlinePresentationSpec spec = new InlinePresentationSpec.Builder(
         new Size(0, height), new Size(max_width, height))
@@ -132,8 +186,16 @@ public class AutofillView extends HorizontalScrollView
   @TargetApi(30)
   public void set_response(InlineSuggestionsResponse response)
   {
+    _suggestions = response.getInlineSuggestions();
+    inflate_suggestions();
+  }
+
+  /** Inflate [_suggestions] at the size suited to the current mode. */
+  @TargetApi(30)
+  void inflate_suggestions()
+  {
     final int response_id = ++_response_id;
-    List<InlineSuggestion> suggestions = response.getInlineSuggestions();
+    List<InlineSuggestion> suggestions = _suggestions;
     final View[] views = new View[suggestions.size()];
     if (views.length == 0)
     {
@@ -146,10 +208,16 @@ public class AutofillView extends HorizontalScrollView
     {
       final int index = i;
       InlineSuggestion s = suggestions.get(i);
-      int height = s.getInfo().getInlinePresentationSpec().getMaxSize().getHeight();
+      Size max = s.getInfo().getInlinePresentationSpec().getMaxSize();
+      int height = Math.min(max.getHeight(), (_vertical && _row_height > 0) ?
+          _row_height - dp(2 * MARGIN_DP) : max.getHeight());
+      // Fill the width of the column in vertical mode.
+      int width = (_vertical && _max_width > 0) ?
+        Math.min(max.getWidth(), _max_width - dp(2 * MARGIN_DP))
+        : LayoutParams.WRAP_CONTENT;
       try
       {
-        s.inflate(getContext(), new Size(LayoutParams.WRAP_CONTENT, height),
+        s.inflate(getContext(), new Size(width, height),
             getContext().getMainExecutor(), (view) -> {
               if (response_id != _response_id)
                 return;
@@ -167,24 +235,82 @@ public class AutofillView extends HorizontalScrollView
     }
   }
 
-  /** Elements might be [null]. */
+  /** Elements might be [null]. The new suggestions are drawn over the old
+      ones, which are removed once the new ones are visible. */
   void set_views(View[] views)
   {
-    _items.removeAllViews();
+    _views.clear();
+    for (View v : views)
+      if (v != null)
+        _views.add(v);
+    final ViewGroup old_layer = _layer;
+    _layer = null;
+    if (!_views.isEmpty())
+    {
+      _layer = create_layer(_views);
+      addView(_layer);
+      set_visible(_visible);
+    }
+    if (old_layer != null)
+    {
+      if (_layer == null || !_visible)
+        removeView(old_layer);
+      else
+        postDelayed(() -> { removeView(old_layer); }, SWAP_DELAY_MS);
+    }
+    if (_on_change != null)
+      _on_change.run();
+  }
+
+  ViewGroup create_layer(List<View> views)
+  {
+    Context ctx = getContext();
+    LinearLayout items = new LinearLayout(ctx);
+    FrameLayout scroll;
+    if (_vertical)
+    {
+      items.setOrientation(LinearLayout.VERTICAL);
+      items.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.TOP);
+      ScrollView s = new ScrollView(ctx);
+      s.setVerticalScrollBarEnabled(false);
+      s.addView(items, new LayoutParams(LayoutParams.MATCH_PARENT,
+            LayoutParams.WRAP_CONTENT));
+      scroll = s;
+    }
+    else
+    {
+      items.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+      HorizontalScrollView s = new HorizontalScrollView(ctx);
+      s.setHorizontalScrollBarEnabled(false);
+      s.setFillViewport(true);
+      s.addView(items, new LayoutParams(LayoutParams.WRAP_CONTENT,
+            LayoutParams.MATCH_PARENT));
+      scroll = s;
+    }
     int margin = dp(MARGIN_DP);
     for (View v : views)
     {
-      if (v == null)
-        continue;
       // The size is already set and can't be measured.
       LinearLayout.LayoutParams p =
         new LinearLayout.LayoutParams(v.getLayoutParams());
-      p.setMargins(margin, 0, margin, 0);
-      _items.addView(v, p);
+      if (_vertical)
+      {
+        // Centered on a keyboard row.
+        int m = Math.max(0, (_row_height - p.height) / 2);
+        p.setMargins(0, m, 0, _row_height - p.height - m);
+      }
+      else
+        p.setMargins(margin, 0, margin, 0);
+      items.addView(v, p);
     }
-    scrollTo(0, 0);
-    if (_on_change != null)
-      _on_change.run();
+    scroll.setLayoutParams(new LayoutParams(LayoutParams.MATCH_PARENT,
+          LayoutParams.MATCH_PARENT));
+    return scroll;
+  }
+
+  static ViewGroup items_of_layer(ViewGroup layer)
+  {
+    return (ViewGroup)layer.getChildAt(0);
   }
 
   int dp(int v)

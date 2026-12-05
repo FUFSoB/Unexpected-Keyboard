@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
+import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.inputmethodservice.InputMethodService;
 import android.os.Build.VERSION;
@@ -186,6 +187,10 @@ public class Keyboard2 extends InputMethodService
     _candidates_view = (CandidatesView)_keyboard_container_view.findViewById(R.id.candidates_view);
     _autofill_view = (AutofillView)_keyboard_container_view.findViewById(R.id.autofill_view);
     _autofill_view.set_on_change(() -> { refresh_top_bar(); });
+    // The position of the autofill suggestions depends on the layout.
+    // Views can't be moved during the layout pass.
+    _keyboard_layout_view.addOnLayoutChangeListener(
+        (v, l, t, r, b, ol, ot, or, ob) -> { v.post(this::refresh_top_bar); });
   }
 
   InputMethodManager get_imm()
@@ -264,16 +269,63 @@ public class Keyboard2 extends InputMethodService
     refresh_top_bar();
   }
 
-  /** The autofill suggestions take the place of the candidates view until a word
-      is being typed. They are always visible if there is no candidates view. */
+  /** The autofill suggestions take the place of the candidates view while there
+      are some. They stay while typing, the autofill service filters them. On
+      the split layout, they are shown in the middle of the keyboard, in place of
+      the suggestion keys. */
   private void refresh_top_bar()
   {
     boolean candidates = should_show_candidates_view();
-    boolean autofill = !_autofill_view.is_empty()
-      && (!candidates || _suggestions.is_empty());
-    _autofill_view.refresh(_config, autofill, candidates);
+    boolean autofill = !_autofill_view.is_empty();
+    RectF area = _config.split_layout ?
+      _keyboard_layout_view.suggestion_keys_area() : null;
+    place_autofill_view(area);
+    if (area != null)
+      _autofill_view.refresh_vertical(autofill,
+          (int)_keyboard_layout_view.row_height(), (int)area.width());
+    else
+      _autofill_view.refresh(_config, autofill, candidates);
+    _keyboard_layout_view.set_suggestion_keys_hidden(area != null && autofill);
     _candidates_view.setVisibility(
         (candidates && !autofill) ? View.VISIBLE : View.GONE);
+  }
+
+  /** Move the autofill view above the keyboard or over [area] in the keyboard
+      view if it's not [null]. */
+  private void place_autofill_view(RectF area)
+  {
+    ViewGroup parent = (area == null) ? _keyboard_container_view
+      : (ViewGroup)_keyboard_container_view.findViewById(R.id.keyboard_frame);
+    ViewGroup.LayoutParams params;
+    if (area == null)
+      params = new LinearLayout.LayoutParams(
+          ViewGroup.LayoutParams.MATCH_PARENT, _autofill_view.getHeight());
+    else
+    {
+      FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(
+          (int)area.width(), (int)area.height());
+      p.leftMargin = (int)area.left;
+      p.topMargin = (int)area.top;
+      params = p;
+    }
+    if (_autofill_view.getParent() != parent)
+    {
+      ((ViewGroup)_autofill_view.getParent()).removeView(_autofill_view);
+      parent.addView(_autofill_view, (area == null) ? 0 : -1, params);
+    }
+    else if (area != null && !same_frame_params(
+          _autofill_view.getLayoutParams(), (FrameLayout.LayoutParams)params))
+      _autofill_view.setLayoutParams(params);
+  }
+
+  static boolean same_frame_params(ViewGroup.LayoutParams a,
+      FrameLayout.LayoutParams b)
+  {
+    if (!(a instanceof FrameLayout.LayoutParams))
+      return false;
+    FrameLayout.LayoutParams p = (FrameLayout.LayoutParams)a;
+    return p.width == b.width && p.height == b.height
+      && p.leftMargin == b.leftMargin && p.topMargin == b.topMargin;
   }
 
   @Override

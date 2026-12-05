@@ -362,6 +362,11 @@ public class Keyboard2View extends View
       {
         x += k.shift * _keyWidth;
         float keyW = _keyWidth * k.width - _tc.horizontal_margin;
+        if (_hide_suggestion_keys && k.role == KeyboardData.Key.Role.Suggestion)
+        {
+          x += _keyWidth * k.width;
+          continue;
+        }
         boolean isKeyDown = _pointers.isKeyDown(k);
         Theme.Computed.Key tc_key;
         if (isKeyDown)
@@ -388,6 +393,56 @@ public class Keyboard2View extends View
       }
       y += row.height * _tc.row_height;
     }
+  }
+
+  /** The area covered by the suggestion keys, which are in the middle of the
+      split layout, in this view's coordinates. Includes the margins around the
+      keys. Returns [null] if there are no such keys. */
+  public RectF suggestion_keys_area()
+  {
+    if (_tc == null)
+      return null;
+    RectF area = null;
+    float y = _config.marginTop;
+    for (KeyboardData.Row row : _keyboard.rows)
+    {
+      y += row.shift * _tc.row_height;
+      float x = _marginLeft;
+      float h = row.height * _tc.row_height;
+      for (KeyboardData.Key k : row.keys)
+      {
+        x += k.shift * _keyWidth;
+        float w = _keyWidth * k.width;
+        if (k.role == KeyboardData.Key.Role.Suggestion)
+        {
+          RectF r = new RectF(x, y, x + w, y + h);
+          if (area == null)
+            area = r;
+          else
+            area.union(r);
+        }
+        x += w;
+      }
+      y += h;
+    }
+    return area;
+  }
+
+  /** Whether the suggestion keys are covered by an other view. */
+  boolean _hide_suggestion_keys = false;
+
+  public void set_suggestion_keys_hidden(boolean hidden)
+  {
+    if (hidden == _hide_suggestion_keys)
+      return;
+    _hide_suggestion_keys = hidden;
+    invalidate();
+  }
+
+  /** Height of a row of keys, including the margins. */
+  public float row_height()
+  {
+    return (_tc == null) ? 0.f : _tc.row_height;
   }
 
   @Override
