@@ -34,6 +34,7 @@ import juloo.keyboard2.dict.Dictionaries;
 import juloo.keyboard2.dict.DictionariesActivity;
 import juloo.keyboard2.dict.DictionarySwitcher;
 import juloo.keyboard2.dict.PersonalDictionary;
+import juloo.keyboard2.dict.UserHistory;
 import juloo.keyboard2.prefs.LayoutsPreference;
 import juloo.keyboard2.suggestions.AutofillView;
 import juloo.keyboard2.suggestions.CandidatesView;
@@ -57,6 +58,7 @@ public class Keyboard2 extends InputMethodService
   /** Installed and current locales. */
   private Dictionaries _dictionaries;
   private PersonalDictionary _personal_dictionary;
+  private UserHistory _user_history;
   private ViewGroup _emojiPane = null;
   private ViewGroup _clipboard_pane = null;
   private Handler _handler;
@@ -154,7 +156,9 @@ public class Keyboard2 extends InputMethodService
     _config = Config.globalConfig();
     Receiver recvr = this.new Receiver();
     _personal_dictionary = new PersonalDictionary(this, _handler);
-    _suggestions = new Suggestions(recvr, _config, _personal_dictionary);
+    _user_history = new UserHistory(this, _handler);
+    _suggestions = new Suggestions(recvr, _config, _personal_dictionary,
+        _user_history);
     _keyeventhandler = new KeyEventHandler(_config, recvr, _suggestions);
     KeyValue.Stateful._handler = recvr;
     _config.handler = _keyeventhandler;
@@ -172,6 +176,7 @@ public class Keyboard2 extends InputMethodService
 
     _foldStateTracker.close();
     _personal_dictionary.stop();
+    _user_history.stop();
   }
 
   private void create_keyboard_view()
@@ -329,6 +334,8 @@ public class Keyboard2 extends InputMethodService
   public void onStartInputView(EditorInfo info, boolean restarting)
   {
     _config.editor_config.refresh(info, getResources());
+    // Not available until the device is unlocked, retried every time.
+    EmojiUsage.instance(this);
     refresh_config();
     _currentSpecialLayout = refresh_special_layout();
     _keyboard_layout_view.setKeyboard(current_layout());
@@ -616,6 +623,12 @@ public class Keyboard2 extends InputMethodService
     public Handler getHandler()
     {
       return _handler;
+    }
+
+    public void show_message(String forgotten_word)
+    {
+      _candidates_view.show_message(
+          getString(R.string.learned_word_forgotten, forgotten_word));
     }
 
     public void set_suggestions(Suggestions suggestions)

@@ -1,7 +1,6 @@
 package juloo.keyboard2;
 
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.util.AttributeSet;
 import android.view.ContextThemeWrapper;
 import android.view.View;
@@ -11,22 +10,15 @@ import android.widget.BaseAdapter;
 import android.widget.GridView;
 import android.widget.TextView;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 public class EmojiGridView extends GridView
   implements GridView.OnItemClickListener
 {
   public static final int GROUP_LAST_USE = -1;
 
-  private static final String LAST_USE_PREF = "emoji_last_use";
-
   private List<Emoji> _emojiArray;
-  private HashMap<Emoji, Integer> _lastUsed;
+  private EmojiUsage _usage;
 
   /*
    ** TODO: adapt column width and emoji size
@@ -37,7 +29,7 @@ public class EmojiGridView extends GridView
     super(context, attrs);
     Emoji.init(context.getResources());
     setOnItemClickListener(this);
-    loadLastUsed();
+    _usage = EmojiUsage.instance(context);
   }
 
   @Override
@@ -49,7 +41,7 @@ public class EmojiGridView extends GridView
 
   public int getDefaultEmojiGroup()
   {
-    return (_lastUsed.isEmpty()) ? 0 : GROUP_LAST_USE;
+    return (_usage.is_empty()) ? 0 : GROUP_LAST_USE;
   }
 
   public void setEmojiGroup(int group)
@@ -61,63 +53,21 @@ public class EmojiGridView extends GridView
   public void onItemClick(AdapterView<?> parent, View v, int pos, long id)
   {
     Config config = Config.globalConfig();
-    Integer used = _lastUsed.get(_emojiArray.get(pos));
-    _lastUsed.put(_emojiArray.get(pos), (used == null) ? 1 : used.intValue() + 1);
-    config.handler.key_up(_emojiArray.get(pos).kv(), Pointers.Modifiers.EMPTY);
-    saveLastUsed(); // TODO: opti
+    Emoji emoji = _emojiArray.get(pos);
+    _usage.used(emoji.kv().getString());
+    config.handler.key_up(emoji.kv(), Pointers.Modifiers.EMPTY);
   }
 
   private List<Emoji> getLastEmojis()
   {
-    List<Emoji> list = new ArrayList<>(_lastUsed.keySet());
-    Collections.sort(list, new Comparator<Emoji>()
-        {
-          public int compare(Emoji a, Emoji b)
-          {
-            return _lastUsed.get(b) - _lastUsed.get(a);
-          }
-        });
+    List<Emoji> list = new ArrayList<Emoji>();
+    for (String s : _usage.most_used())
+    {
+      Emoji e = Emoji.getEmojiByString(s);
+      if (e != null)
+        list.add(e);
+    }
     return list;
-  }
-
-  private void saveLastUsed()
-  {
-    SharedPreferences.Editor edit;
-    try { edit = emojiSharedPreferences().edit(); }
-    catch (Exception _e) { return; }
-    HashSet<String> set = new HashSet<String>();
-    for (Emoji emoji : _lastUsed.keySet())
-      set.add(String.valueOf(_lastUsed.get(emoji)) + "-" + emoji.kv().getString());
-    edit.putStringSet(LAST_USE_PREF, set);
-    edit.apply();
-  }
-
-  private void loadLastUsed()
-  {
-    _lastUsed = new HashMap<Emoji, Integer>();
-    SharedPreferences prefs;
-    // Storage might not be available (eg. the device is locked), avoid
-    // crashing.
-    try { prefs = emojiSharedPreferences(); }
-    catch (Exception _e) { return; }
-    Set<String> lastUseSet = prefs.getStringSet(LAST_USE_PREF, null);
-    if (lastUseSet != null)
-      for (String emojiData : lastUseSet)
-      {
-        String[] data = emojiData.split("-", 2);
-        Emoji emoji;
-        if (data.length != 2)
-          continue ;
-        emoji = Emoji.getEmojiByString(data[1]);
-        if (emoji == null)
-          continue ;
-        _lastUsed.put(emoji, Integer.valueOf(data[0]));
-      }
-  }
-
-  SharedPreferences emojiSharedPreferences()
-  {
-    return getContext().getSharedPreferences("emoji_last_use", Context.MODE_PRIVATE);
   }
 
   static class EmojiView extends TextView

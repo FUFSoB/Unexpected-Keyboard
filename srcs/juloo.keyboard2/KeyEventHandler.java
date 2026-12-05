@@ -156,6 +156,8 @@ public final class KeyEventHandler
       _suggestions.add_to_personal_dictionary(word_to_add);
       text = word_to_add;
     }
+    if (!_suggestions.emoji_entered(text))
+      _suggestions.learn(text);
     replace_typed_word(text, add_space ? " " : "", false);
     if (add_space)
       _auto_space_cursor = _typedword.cursor();
@@ -174,6 +176,7 @@ public final class KeyEventHandler
     replace_surrounding_text(old.length() + cur_rel, -cur_rel, text);
     // There's nothing to undo if the word didn't change.
     last_replaced_word = old.equals(word) ? null : old;
+    last_replacement = word;
     last_replacement_word_len = text.length();
     last_replacement_suffix = suffix;
     last_replacement_cursor = _typedword.cursor();
@@ -606,6 +609,8 @@ public final class KeyEventHandler
       the cursor moved since. */
   int last_replacement_cursor = -1;
   boolean last_replacement_autocorrect = false;
+  /** The word that replaced [last_replaced_word]. */
+  String last_replacement = "";
   /** Words for which autocorrect was undone, in lower case. These are not
       corrected again. This is not persisted. */
   final Set<String> _autocorrect_rejected = new HashSet<String>();
@@ -654,9 +659,23 @@ public final class KeyEventHandler
   {
     String w = autocorrection();
     if (w != null)
+    {
+      _suggestions.learn(w);
       replace_typed_word(w, " ", true);
+    }
     else
+    {
+      learn_typed_word();
       send_text(" ");
+    }
+  }
+
+  /** The typed word ends, remember it. */
+  void learn_typed_word()
+  {
+    if (!_typedword.is_selection_not_empty()
+        && _typedword.cursor_relative() == 0)
+      _suggestions.learn(_typedword.get());
   }
 
   /** Punctuation ends a word like the space bar does. */
@@ -677,10 +696,13 @@ public final class KeyEventHandler
       String w = _suggestions.is_safe_correction() ? autocorrection() : null;
       if (w != null)
       {
+        _suggestions.learn(w);
         replace_typed_word(w, s, true);
         return;
       }
     }
+    if (!CurrentlyTypedWord.is_word_char(c) && c != '-')
+      learn_typed_word();
     send_text(s);
   }
 
@@ -710,6 +732,10 @@ public final class KeyEventHandler
     {
       if (last_replacement_autocorrect)
         _autocorrect_rejected.add(last_replaced_word.toLowerCase(Locale.ROOT));
+      // The replacement was not wanted, what was typed probably was.
+      _suggestions.unlearn(last_replacement);
+      if (last_replacement_autocorrect)
+        _suggestions.learn(last_replaced_word);
       _next_last_action = LastAction.SUGGESTION_UNDO;
       // Restore what was typed. The space that follows a suggestion chosen by
       // the user was not.
@@ -724,8 +750,20 @@ public final class KeyEventHandler
     }
   }
 
+  @Override
+  public boolean suggestion_long_pressed(String text)
+  {
+    if (!_suggestions.forget(text))
+      return false;
+    _suggestions.currently_typed_word(_typedword.get());
+    _recv.show_message(text);
+    return true;
+  }
+
   public static interface IReceiver extends Suggestions.Callback
   {
+    /** A learned word was forgotten. */
+    public void show_message(String forgotten_word);
     public void handle_event_key(KeyValue.Event ev);
     public void set_shift_state(boolean state, boolean lock);
     public void set_compose_pending(boolean pending);

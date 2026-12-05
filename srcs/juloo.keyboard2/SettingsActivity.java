@@ -43,6 +43,17 @@ public class SettingsActivity extends PreferenceActivity
     findPreference("keyboard_height_unfolded").setEnabled(foldableDevice);
     findPreference("keyboard_height_landscape_unfolded").setEnabled(foldableDevice);
 
+    findPreference("forget_learned_words").setOnPreferenceClickListener(
+        new Preference.OnPreferenceClickListener()
+        {
+          @Override
+          public boolean onPreferenceClick(Preference _p)
+          {
+            juloo.keyboard2.dict.UserHistory.forget_all(SettingsActivity.this);
+            show_toast(getString(R.string.forget_learned_words_done));
+            return true;
+          }
+        });
     start_activity_on_click("export_settings", REQUEST_EXPORT,
         new Intent(Intent.ACTION_CREATE_DOCUMENT)
         .setType("application/json")

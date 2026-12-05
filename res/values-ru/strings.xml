@@ -170,6 +170,12 @@
     <string name="dictionaries_download_failed">Ошибка загрузки: разрешите доступ к интернету</string>
     <string name="dictionary_switcher_title">Изменить язык</string>
     <string name="pref_theme_e_dracula">Дракула</string>
+    <string name="pref_learn_words_title">Учиться на моём тексте</string>
+    <string name="pref_learn_words_summary">Слова и эмодзи, которые вы часто используете, показываются первыми. Новое слово начинает подсказываться после того, как вы набрали его дважды. Не работает в приватных полях</string>
+    <string name="pref_forget_learned_words_title">Забыть изученные слова</string>
+    <string name="pref_forget_learned_words_summary">Слова в системном личном словаре останутся</string>
+    <string name="learned_word_forgotten">Слово «%s» забыто</string>
+    <string name="forget_learned_words_done">Изученные слова забыты</string>
     <string name="pref_suggestions_add_space_title">Автодобавление пробела</string>
     <string name="pref_suggestions_add_space_summary">Добавить пробел после выбранного слова</string>
     <string name="pref_theme_e_gradientpurplepink">Фиолетово-розовый градиент</string>

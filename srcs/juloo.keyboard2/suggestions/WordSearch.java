@@ -7,6 +7,7 @@ import juloo.cdict.Cdict;
 import juloo.keyboard2.ComposeKey;
 import juloo.keyboard2.ComposeKeyData;
 import juloo.keyboard2.dict.PersonalWords;
+import juloo.keyboard2.dict.UserHistory;
 
 /** Find and rank the suggestions for a word. */
 public final class WordSearch
@@ -32,6 +33,10 @@ public final class WordSearch
   /** Words of one or two letters are common in dictionaries but most of them are
       abbreviations. */
   static final int SPLIT_SHORT_WORD_MIN_FREQ = 11;
+  /** Bonus for the words that the user typed before, for each doubling of the
+      number of times. */
+  static final int HISTORY_BONUS = 10;
+  static final int HISTORY_MAX_BONUS = 50;
   /** Number of words queried from the dictionary before ranking. */
   static final int QUERY_COUNT = 8;
 
@@ -41,9 +46,15 @@ public final class WordSearch
   public static WordSearch search(Cdict dict, PersonalWords personal,
       KeyNeighbors neighbors, String word, int count)
   {
+    return search(dict, personal, UserHistory.EMPTY, neighbors, word, count);
+  }
+
+  public static WordSearch search(Cdict dict, PersonalWords personal,
+      UserHistory history, KeyNeighbors neighbors, String word, int count)
+  {
     String query = normalize(word);
     int query_len = query.length();
-    Ranking ranking = new Ranking(word);
+    Ranking ranking = new Ranking(word, history);
     // The word as it was typed, diacritics included, takes precedence over the
     // words that differ by diacritics only.
     Cdict.Result r_exact = dict.find(word.toLowerCase(Locale.ROOT));
@@ -51,6 +62,9 @@ public final class WordSearch
     // Names are present in the dictionary with a capital letter only.
     Cdict.Result r_name = dict.find(capitalize(query));
     String personal_word = personal.find(query);
+    // Words that are not in the dictionary but the user typed several times.
+    if (personal_word == null)
+      personal_word = history.find(query);
     boolean found = r_exact.found || r.found;
     // Do not change the case of personal words, these might have been added at
     // the beginning of a sentence.
@@ -67,6 +81,7 @@ public final class WordSearch
           dict.freq(r_name.index) * FREQ_WEIGHT : Integer.MAX_VALUE - 1);
     // Words starting with the query
     List<String> personal_suffixes = personal.suffixes(query, QUERY_COUNT);
+    personal_suffixes.addAll(history.suffixes(query, QUERY_COUNT));
     for (String w : personal_suffixes)
       ranking.add(w, completion_score(PERSONAL_WORD_FREQ, w, query_len));
     int[] suffixes = dict.suffixes(r, QUERY_COUNT);
@@ -180,6 +195,15 @@ public final class WordSearch
     return s.substring(0, i).toUpperCase(Locale.ROOT) + s.substring(i);
   }
 
+  /** Grows with the logarithm of the number of uses. */
+  static int history_bonus(int count)
+  {
+    if (count <= 0)
+      return 0;
+    int bits = 32 - Integer.numberOfLeadingZeros(count);
+    return Math.min(bits * HISTORY_BONUS, HISTORY_MAX_BONUS);
+  }
+
   static boolean has_digit(String w)
   {
     for (int i = 0; i < w.length(); i++)
@@ -194,12 +218,19 @@ public final class WordSearch
     final List<String> _words = new ArrayList<String>();
     final List<Integer> _scores = new ArrayList<Integer>();
     final String _typed;
+    final UserHistory _history;
 
-    Ranking(String typed) { _typed = typed; }
+    Ranking(String typed) { this(typed, UserHistory.EMPTY); }
+
+    Ranking(String typed, UserHistory history)
+    { _typed = typed; _history = history; }
 
     /** Keep the highest score if the word was already added. */
     public void add(String word, int score)
     {
+      // The exact matches have the highest scores and must not overflow.
+      if (score < Integer.MAX_VALUE - HISTORY_MAX_BONUS)
+        score += history_bonus(_history.count(word));
       word = match_case(word, _typed);
       int prev = _words.indexOf(word);
       if (prev >= 0)

@@ -38,6 +38,12 @@
     <string name="pref_suggestions_summary">Enable word completion and spell checking</string>
     <string name="pref_space_bar_auto_complete_title">Autocomplete with the space bar</string>
     <string name="pref_space_bar_auto_complete_summary">Space enters the underlined suggestion. Punctuation only corrects typos. Press backspace right after to undo</string>
+    <string name="pref_learn_words_title">Learn from my typing</string>
+    <string name="pref_learn_words_summary">Words and emoji you use often are suggested first. New words are suggested once you have typed them twice. Not in private fields</string>
+    <string name="pref_forget_learned_words_title">Forget learned words</string>
+    <string name="pref_forget_learned_words_summary">Words added to the system\'s personal dictionary are kept</string>
+    <string name="learned_word_forgotten">Forgot \"%s\"</string>
+    <string name="forget_learned_words_done">Learned words forgotten</string>
     <string name="pref_suggestions_add_space_title">Automatically add a space</string>
     <string name="pref_suggestions_add_space_summary">Add a space character after the selected word</string>
     <string name="pref_category_typing">Typing</string>

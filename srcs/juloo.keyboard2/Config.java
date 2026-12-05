@@ -47,6 +47,9 @@ public final class Config
   public float slide_step_px;
   public boolean suggestions_enabled;
   public boolean suggestions_add_space;
+  /** Whether the words typed by the user are remembered to improve the
+      suggestions. */
+  public boolean learn_words;
   // Let the system handle vibration when false.
   public boolean vibrate_custom;
   // Control the vibration if [vibrate_custom] is true.
@@ -153,6 +156,7 @@ public final class Config
     number_row_symbols = number_row.equals("symbols");
     suggestions_enabled = _prefs.getBoolean("suggestions", true);
     suggestions_add_space = _prefs.getBoolean("suggestions_add_space", true);
+    learn_words = _prefs.getBoolean("learn_words", true);
     // The baseline for the swipe distance correspond to approximately the
     // width of a key in portrait mode, as most layouts have 10 columns.
     // Multipled by the DPI ratio because most swipes are made in the diagonals.
@@ -344,6 +348,8 @@ public final class Config
     /** Whether the first suggestion will replace the typed word if the space bar
         is pressed next. */
     public boolean will_autocorrect();
+    /** Forget a learned word. Returns whether it was learned. */
+    public boolean suggestion_long_pressed(String text);
   }
 
   /** Config migrations. */

@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Set;
 import juloo.keyboard2.dict.Dictionaries;
 import juloo.keyboard2.dict.PersonalWords;
+import juloo.keyboard2.dict.UserHistory;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
@@ -63,6 +64,26 @@ public class SuggestionsTest
     r.add("Rosa", 10);
     r.add("rosa", 20);
     assertEquals(Arrays.asList("Rosa"), r.best(3));
+  }
+
+  @Test
+  public void ranking_history()
+  {
+    UserHistory h = UserHistory.in_memory();
+    for (int i = 0; i < 4; i++)
+      h.learn("tea");
+    WordSearch.Ranking r = new WordSearch.Ranking("te", h);
+    r.add("ten", 100);
+    r.add("tea", 80);
+    r.add("tell", 95);
+    assertEquals(Arrays.asList("tea", "ten", "tell"), r.best(3));
+    // Exact matches don't overflow.
+    r.add("tea", Integer.MAX_VALUE);
+    assertEquals("tea", r.best(1).get(0));
+    assertEquals(0, WordSearch.history_bonus(0));
+    assertEquals(10, WordSearch.history_bonus(1));
+    assertEquals(30, WordSearch.history_bonus(4));
+    assertEquals(50, WordSearch.history_bonus(1000));
   }
 
   @Test

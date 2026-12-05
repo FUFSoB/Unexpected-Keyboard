@@ -1,9 +1,12 @@
 package juloo.keyboard2.suggestions;
 
+import java.util.ArrayList;
 import java.util.List;
 import juloo.cdict.Cdict;
 import juloo.keyboard2.Config;
+import juloo.keyboard2.EmojiUsage;
 import juloo.keyboard2.dict.PersonalDictionary;
+import juloo.keyboard2.dict.UserHistory;
 
 /** Keep track of the word being typed and provide suggestions for
     [CandidatesView]. */
@@ -12,6 +15,7 @@ public final class Suggestions
   Callback _callback;
   Config _config;
   PersonalDictionary _personal;
+  UserHistory _history;
   boolean _enabled;
 
   /** Current suggestions. The best suggestion is at index [0]. Elements are
@@ -32,11 +36,16 @@ public final class Suggestions
   boolean _safe_correction = false;
   static final String ADD_WORD_PREFIX = "+ ";
 
-  public Suggestions(Callback c, Config conf, PersonalDictionary personal)
+  /** Number of emoji suggestions considered when choosing the most used. */
+  static final int EMOJI_QUERY_COUNT = 24;
+
+  public Suggestions(Callback c, Config conf, PersonalDictionary personal,
+      UserHistory history)
   {
     _callback = c;
     _config = conf;
     _personal = personal;
+    _history = history;
   }
 
   public void started()
@@ -45,6 +54,59 @@ public final class Suggestions
     clear();
     if (_enabled)
       _personal.start();
+    if (_enabled && _config.learn_words)
+      _history.start();
+  }
+
+  /** Whether the words typed in the current editor should be remembered. Not
+      in password fields and when the editor asks for it, eg. in private tabs. */
+  boolean learning()
+  {
+    return _enabled && _config.learn_words
+      && _config.editor_config.personalized_learning;
+  }
+
+  /** The user typed or chose [word]. It might contain spaces. */
+  public void learn(String word)
+  {
+    if (!learning())
+      return;
+    for (String w : word.split(" "))
+      _history.learn(w);
+  }
+
+  /** [word] was entered by mistake, for example by autocorrect. */
+  public void unlearn(String word)
+  {
+    if (!learning())
+      return;
+    for (String w : word.split(" "))
+      _history.unlearn(w);
+  }
+
+  /** Called when [s] is entered. Returns whether it was the emoji
+      suggestion. */
+  public boolean emoji_entered(String s)
+  {
+    if (s == null || !s.equals(emoji_suggestion))
+      return false;
+    EmojiUsage u = EmojiUsage.get_loaded();
+    if (u != null && learning())
+      u.used(s);
+    return true;
+  }
+
+  /** Forget a learned word, for example when the user long presses it. Returns
+      whether it was known. */
+  public boolean forget(String word)
+  {
+    return _history.forget(word);
+  }
+
+  /** The history that should be used for ranking. */
+  UserHistory history()
+  {
+    return _config.learn_words ? _history : UserHistory.EMPTY;
   }
 
   public void currently_typed_word(String word)
@@ -97,7 +159,7 @@ public final class Suggestions
   void query_suggestions(String word)
   {
     WordSearch s = WordSearch.search(_config.current_dictionary,
-        _personal.words(), _config.key_neighbors, word, MAX_COUNT);
+        _personal.words(), history(), _config.key_neighbors, word, MAX_COUNT);
     List<String> results = s.results;
     if (!s.known && !s.is_prefix && can_add(word))
       _unknown_word = word;
@@ -119,16 +181,41 @@ public final class Suggestions
       && _personal.is_available();
   }
 
+  /** The emoji matching the word or a word that starts with it. When several
+      are possible, the one used the most often. */
   String query_emoji(String word)
   {
     Cdict dict = _config.emoji_dictionary;
     // Disable emoji suggestion for short words
     if (dict == null || word.length() < 3)
       return null;
-    String emoji = query_emoji(dict, word);
+    List<String> candidates = new ArrayList<String>();
+    query_emoji(dict, word, candidates);
     // The name of countries are capitalized in some dictionaries.
-    return (emoji != null) ? emoji :
-      query_emoji(dict, WordSearch.capitalize(word));
+    query_emoji(dict, WordSearch.capitalize(word), candidates);
+    if (candidates.isEmpty())
+      return null;
+    EmojiUsage usage = EmojiUsage.get_loaded();
+    if (usage == null || !_config.learn_words)
+      return candidates.get(0);
+    return most_used_emoji(candidates, usage);
+  }
+
+  /** The first of the most used. */
+  static String most_used_emoji(List<String> candidates, EmojiUsage usage)
+  {
+    String best = candidates.get(0);
+    int best_count = usage.count(best);
+    for (String e : candidates)
+    {
+      int c = usage.count(e);
+      if (c > best_count)
+      {
+        best = e;
+        best_count = c;
+      }
+    }
+    return best;
   }
 
   /** Whether words differ only by the case, the diacritics or by 'ё', which is
@@ -139,13 +226,21 @@ public final class Suggestions
       .equals(WordSearch.normalize(b).replace('ё', 'е'));
   }
 
-  static String query_emoji(Cdict dict, String word)
+  /** Add the emoji for [word] and for the words starting with it, the exact
+      match first. */
+  static void query_emoji(Cdict dict, String word, List<String> dst)
   {
     Cdict.Result r = dict.find(word);
     if (r.found)
-      return dict.word(r.index);
-    int[] s = dict.suffixes(r, 1);
-    return (s.length > 0) ? dict.word(s[0]) : null;
+      add_unique(dst, dict.word(r.index));
+    for (int i : dict.suffixes(r, EMOJI_QUERY_COUNT))
+      add_unique(dst, dict.word(i));
+  }
+
+  static void add_unique(List<String> l, String s)
+  {
+    if (!l.contains(s))
+      l.add(s);
   }
 
   public static interface Callback

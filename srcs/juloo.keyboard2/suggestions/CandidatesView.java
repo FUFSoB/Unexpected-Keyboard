@@ -100,6 +100,19 @@ public class CandidatesView extends LinearLayout
     _lang_name_view.setVisibility(dict_vis);
   }
 
+  /** Show a message in place of the candidates until they change. Toasts are
+      not shown for input methods on recent Android versions. */
+  public void show_message(String msg)
+  {
+    clear_candidates();
+    TextView v = _item_views[0];
+    set_highlighted(v, false);
+    v.setText(msg);
+    v.setVisibility(View.VISIBLE);
+    _dictionary_switch_button.setVisibility(View.GONE);
+    _lang_name_view.setVisibility(View.GONE);
+  }
+
   static void set_highlighted(TextView v, boolean highlighted)
   {
     v.setTypeface(highlighted ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
@@ -212,6 +225,17 @@ public class CandidatesView extends LinearLayout
             String it = _items[item_index];
             if (it != null)
               Config.globalConfig().handler.suggestion_entered(it);
+          }
+        });
+    // Long press forgets a learned word.
+    v.setOnLongClickListener(new View.OnLongClickListener()
+        {
+          @Override
+          public boolean onLongClick(View _v)
+          {
+            String it = _items[item_index];
+            return it != null && item_index < Suggestions.MAX_COUNT
+              && Config.globalConfig().handler.suggestion_long_pressed(it);
           }
         });
     v.setVisibility(View.GONE);
