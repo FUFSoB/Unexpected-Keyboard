@@ -141,6 +141,12 @@
     <string name="clipboard_clear_history">Очистить историю</string>
     <string name="clipboard_clear_history_confirm">Очистить историю буфера обмена?</string>
     <string name="clipboard_image">Изображение</string>
+    <string name="clipboard_history_toggle">Запоминать скопированное</string>
+    <string name="clipboard_history_empty">Здесь появятся скопированные текст и изображения</string>
+    <string name="clipboard_history_off">История буфера обмена выключена</string>
+    <string name="clipboard_pin">Закрепить</string>
+    <string name="clipboard_unpin">Открепить</string>
+    <string name="clipboard_delete">Удалить</string>
     <string name="clipboard_image_not_accepted">Приложение не принимает изображения от клавиатуры. Изображение в буфере обмена, вставьте его средствами приложения.</string>
     <string name="pref_portrait_unfolded">В развернутом портретном режиме</string>
     <string name="pref_landscape_unfolded">В развернутом ландшафтном режиме</string>

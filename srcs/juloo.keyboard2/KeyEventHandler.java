@@ -580,6 +580,7 @@ public final class KeyEventHandler
           _recv.handle_event_key(KeyValue.Event.SWITCH_RECENT);
         break;
       case Ja_space:
+      case Ja_space_named:
         KeyValue space = KeyValue.getKeyByName("space");
         if (!(_ja_active && handle_japanese(space)))
           handle_key(space);
@@ -604,6 +605,8 @@ public final class KeyEventHandler
           : String.valueOf(GLOBE_ICON);
       case Ja_space:
         return composing ? "変換" : String.valueOf(SPACE_ICON);
+      case Ja_space_named:
+        return composing ? "変換" : "日本語";
     }
     return "";
   }

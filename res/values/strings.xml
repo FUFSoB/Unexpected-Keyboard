@@ -183,6 +183,12 @@
     <string name="clipboard_clear_history">Clear the history</string>
     <string name="clipboard_clear_history_confirm">Clear the clipboard history?</string>
     <string name="clipboard_image">Image</string>
+    <string name="clipboard_history_toggle">Remember what is copied</string>
+    <string name="clipboard_history_empty">Copied text and images will appear here</string>
+    <string name="clipboard_history_off">The clipboard history is off</string>
+    <string name="clipboard_pin">Pin</string>
+    <string name="clipboard_unpin">Unpin</string>
+    <string name="clipboard_delete">Delete</string>
     <string name="clipboard_image_not_accepted">This app doesn\'t accept images from the keyboard. The image is in the clipboard, paste it from the app.</string>
     <string name="toast_no_voice_input">No voice typing app installed</string>
     <string name="pref_category_clipboard">Clipboard</string>

@@ -126,8 +126,11 @@ public final class Composer
   {
     if (_raw != null)
     {
-      if (c < 0x80)
-        _raw.append(c);
+      // The layouts show the punctuation as it is typed in Japanese, the
+      // latin candidate uses what it is typed from in romaji.
+      char ascii = (c < 0x80) ? c : Romaji.ascii_of(c);
+      if (ascii != 0)
+        _raw.append(ascii);
       else
         _raw = null;
     }

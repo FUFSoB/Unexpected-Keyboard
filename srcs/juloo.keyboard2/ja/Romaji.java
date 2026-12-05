@@ -65,6 +65,19 @@ public final class Romaji
     return (c >= 'a' && c <= 'z') || PUNCTUATION.indexOf(c) >= 0;
   }
 
+  /** The punctuation typed in romaji that gives [c], for example ',' for
+      '、', or 0. */
+  public static char ascii_of(char c)
+  {
+    for (int i = 0; i < PUNCTUATION.length(); i++)
+    {
+      String k = TABLE.get(String.valueOf(PUNCTUATION.charAt(i)));
+      if (k != null && k.length() == 1 && k.charAt(0) == c)
+        return PUNCTUATION.charAt(i);
+    }
+    return 0;
+  }
+
   static boolean is_vowel(char c)
   {
     return c == 'a' || c == 'i' || c == 'u' || c == 'e' || c == 'o';

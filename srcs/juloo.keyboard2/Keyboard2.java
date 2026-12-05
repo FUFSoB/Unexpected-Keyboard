@@ -934,6 +934,7 @@ public class Keyboard2 extends InputMethodService
         case Complete_emoji: return _suggestions.emoji_suggestion;
         case Ja_modify_or_switch:
         case Ja_space:
+        case Ja_space_named:
           return _keyeventhandler.ja_key_label(q);
       }
       return "";

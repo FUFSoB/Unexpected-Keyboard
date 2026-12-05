@@ -674,6 +674,7 @@ public final class KeyValue implements Comparable<KeyValue>
       case "complete_emoji": return statefulKey(Stateful.Complete_emoji);
       case "ja_modify_or_switch": return statefulKey(Stateful.Ja_modify_or_switch, 0);
       case "ja_space": return statefulKey(Stateful.Ja_space);
+      case "ja_space_named": return statefulKey(Stateful.Ja_space_named);
       case "hide_self": return eventKey("⊻", Event.HIDE_SELF, FLAG_SMALLER_FONT);
       case "change_dictionary": return eventKey(0xE01D, Event.CHANGE_DICTIONARY, 0);
 
@@ -959,7 +960,10 @@ public final class KeyValue implements Comparable<KeyValue>
         the previous layout, like on other Japanese keyboards. */
     Ja_modify_or_switch,
     /** Japanese layouts: the space bar, labelled 変換 while composing. */
-    Ja_space;
+    Ja_space,
+    /** Like [Ja_space] but labelled 日本語 when not composing, on the romaji
+        layout which would otherwise look like the latin ones. */
+    Ja_space_named;
 
     @Override
     public String toString()

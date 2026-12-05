@@ -77,6 +77,7 @@ public final class ClipboardHistoryService
       _service.add_current_clip();
     else
       _service.clear_history();
+    _service.changed();
   }
 
   /** Send the given clip to the editor. */
@@ -154,22 +155,22 @@ public final class ClipboardHistoryService
     if (_dir == null)
       load();
     long ttl = get_history_ttl_ms();
-    if (ttl >= 0)
+    long now = System.currentTimeMillis();
+    boolean changed = false;
+    Iterator<Clip> it = _history.iterator();
+    while (it.hasNext())
     {
-      long now = System.currentTimeMillis();
-      boolean changed = false;
-      Iterator<Clip> it = _history.iterator();
-      while (it.hasNext())
-        if (now - it.next().time > ttl)
-        {
-          it.remove();
-          changed = true;
-        }
-      if (changed)
+      Clip c = it.next();
+      if ((ttl >= 0 && now - c.time > ttl) || !image_exists(c))
       {
-        save_history();
-        collect_files();
+        it.remove();
+        changed = true;
       }
+    }
+    if (changed)
+    {
+      save_history();
+      collect_files();
     }
     return new ArrayList<Clip>(_history);
   }
@@ -177,6 +178,16 @@ public final class ClipboardHistoryService
   public synchronized List<Clip> get_pinned()
   {
     load_pinned();
+    boolean changed = false;
+    Iterator<Clip> it = _pinned.iterator();
+    while (it.hasNext())
+      if (!image_exists(it.next()))
+      {
+        it.remove();
+        changed = true;
+      }
+    if (changed)
+      save_pinned();
     return new ArrayList<Clip>(_pinned);
   }
 
@@ -219,7 +230,19 @@ public final class ClipboardHistoryService
     changed();
   }
 
+  /** Move a pinned clip back to the top of the history. */
   public synchronized void unpin(Clip clip)
+  {
+    load_pinned();
+    _pinned.remove(clip);
+    save_pinned();
+    add_clip(new Clip(clip.text, clip.image, clip.mime,
+          System.currentTimeMillis()));
+    collect_files();
+    changed();
+  }
+
+  public synchronized void delete_pinned(Clip clip)
   {
     load_pinned();
     _pinned.remove(clip);
@@ -365,8 +388,8 @@ public final class ClipboardHistoryService
     _io.execute(new Runnable() {
       public void run()
       {
-        load_thumbnail(clip.image, f);
-        if (on_loaded != null)
+        // Not called if the image can't be loaded, which could loop.
+        if (load_thumbnail(clip.image, f) != null && on_loaded != null)
           _main.post(on_loaded);
       }
     });
@@ -693,37 +716,43 @@ public final class ClipboardHistoryService
     });
   }
 
-  /** Remove the images that are not referenced anymore. */
+  /** Whether the file of an image is there. Text is always there. */
+  boolean image_exists(Clip c)
+  {
+    return !c.is_image() || _dir == null || new File(_dir, c.image).exists();
+  }
+
+  /** Remove the images that are not referenced anymore. What is referenced is
+      looked at when the files are removed, not before, as an image that has
+      just been copied might be referenced in the meantime. */
   void collect_files()
   {
     if (_dir == null)
       return;
-    final Set<String> used = new HashSet<String>();
-    for (Clip c : _history)
-      if (c.is_image()) used.add(c.image);
-    for (Clip c : _pinned)
-      if (c.is_image()) used.add(c.image);
-    if (_current != null && _current.is_image())
-      used.add(_current.image);
     _io.execute(new Runnable() {
       public void run()
       {
         File[] files = _dir.listFiles();
         if (files == null)
           return;
-        for (File f : files)
+        synchronized (ClipboardHistoryService.this)
         {
-          String n = f.getName();
-          if (n.startsWith(HISTORY_FILE) || n.endsWith(".tmp")
-              || used.contains(n))
-            continue;
-          synchronized (ClipboardHistoryService.this)
+          Set<String> used = new HashSet<String>(_pending_files);
+          for (Clip c : _history)
+            if (c.is_image()) used.add(c.image);
+          for (Clip c : _pinned)
+            if (c.is_image()) used.add(c.image);
+          if (_current != null && _current.is_image())
+            used.add(_current.image);
+          for (File f : files)
           {
-            if (_pending_files.contains(n))
+            String n = f.getName();
+            if (n.startsWith(HISTORY_FILE) || n.endsWith(".tmp")
+                || used.contains(n))
               continue;
+            f.delete();
+            _thumbnails.remove(n);
           }
-          f.delete();
-          _thumbnails.remove(n);
         }
       }
     });

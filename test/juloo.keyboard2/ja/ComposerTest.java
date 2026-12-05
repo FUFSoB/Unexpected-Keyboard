@@ -49,6 +49,24 @@ public class ComposerTest
   }
 
   @Test
+  public void japanese_punctuation()
+  {
+    // The romaji layout shows and types the Japanese punctuation directly, it
+    // must give the same reading as the punctuation typed in romaji.
+    assertEquals(romaji("hon,"), romaji("hon、"));
+    assertEquals(romaji("kan."), romaji("kan。"));
+    assertEquals(romaji("[sa]?!~"), romaji("「さ」？！〜"));
+    assertEquals(romaji("a/i"), romaji("a・i"));
+    // The latin candidate keeps what it is typed from.
+    Composer c = new Composer();
+    c.type("hello、");
+    assertEquals("hello,", c._raw.toString());
+    c = new Composer();
+    c.type("aあ");
+    assertNull(c._raw);
+  }
+
+  @Test
   public void text_shows_pending_letters()
   {
     Composer c = new Composer();
