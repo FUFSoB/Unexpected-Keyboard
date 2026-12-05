@@ -52,7 +52,12 @@ public final class UserHistory
   long _clock = 0;
   final Context _context;
   final Handler _handler;
+  /** Shared by every instances so that a file written by a stopped instance
+      is read after the write by a new one. */
+  static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
+  /** [null] when not stored. */
   final ExecutorService _executor;
+  boolean _stopped = false;
   /** Whether the file has been read. Nothing is learned before that, to not
       overwrite the file. */
   boolean _loaded = false;
@@ -83,7 +88,7 @@ public final class UserHistory
   {
     _context = ctx;
     _handler = handler;
-    _executor = Executors.newSingleThreadExecutor();
+    _executor = EXECUTOR;
     _running = this;
   }
 
@@ -100,7 +105,7 @@ public final class UserHistory
   /** Read the file if that's not already done. */
   public void start()
   {
-    if (_loaded || _loading || _executor == null || _executor.isShutdown())
+    if (_loaded || _loading || _executor == null || _stopped)
       return;
     _loading = true;
     final int generation = _generation;
@@ -131,7 +136,7 @@ public final class UserHistory
       return;
     if (_save_pending)
       save_now();
-    _executor.shutdown();
+    _stopped = true;
     if (_running == this)
       _running = null;
   }
@@ -228,7 +233,7 @@ public final class UserHistory
     _words.clear();
     _generation++;
     if (_loaded)
-      schedule_save();
+      save_now();
     else if (_context != null)
       // Not loaded yet, the file must still be deleted.
       _context.deleteFile(FILE_NAME);
@@ -324,7 +329,7 @@ public final class UserHistory
     for (Entry e : _words.values())
       b.append(e.count).append('\t').append(e.last_use).append('\t')
         .append(e.word).append('\n');
-    if (_executor.isShutdown())
+    if (_executor == null)
       return;
     _executor.execute(new Runnable()
         {

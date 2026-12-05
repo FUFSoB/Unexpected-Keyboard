@@ -24,6 +24,18 @@ public class OpaqueAppsPreference extends MultiSelectListPreference
     super(ctx, attrs);
   }
 
+  /** The default selection is shown in the dialog but is saved only if the
+      user confirms, to keep picking the default apps installed later. */
+  boolean _was_unset = false;
+
+  @Override
+  protected void onDialogClosed(boolean positive)
+  {
+    super.onDialogClosed(positive);
+    if (!positive && _was_unset)
+      getSharedPreferences().edit().remove(getKey()).apply();
+  }
+
   @Override
   protected void onClick()
   {
@@ -47,6 +59,7 @@ public class OpaqueAppsPreference extends MultiSelectListPreference
     }
     Set<String> selected = getSharedPreferences()
       .getStringSet(getKey(), null);
+    _was_unset = (selected == null);
     if (selected == null)
     {
       selected = new HashSet<String>();

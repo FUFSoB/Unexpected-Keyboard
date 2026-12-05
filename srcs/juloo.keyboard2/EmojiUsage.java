@@ -1,7 +1,10 @@
 package juloo.keyboard2;
 
+import android.annotation.TargetApi;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Build.VERSION;
+import android.os.UserManager;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -83,6 +86,10 @@ public final class EmojiUsage
   {
     if (_loaded)
       return;
+    // On Android 7, reading while the device is locked doesn't fail but gives
+    // nothing, which would be saved later.
+    if (VERSION.SDK_INT >= 24 && !is_user_unlocked())
+      return;
     Set<String> set;
     // Storage might not be available (eg. the device is locked), avoid
     // crashing.
@@ -108,6 +115,13 @@ public final class EmojiUsage
       set.add(e.getValue() + "-" + e.getKey());
     try { prefs().edit().putStringSet(PREF_KEY, set).apply(); }
     catch (Exception _e) {}
+  }
+
+  @TargetApi(24)
+  boolean is_user_unlocked()
+  {
+    UserManager um = (UserManager)_context.getSystemService(Context.USER_SERVICE);
+    return um == null || um.isUserUnlocked();
   }
 
   SharedPreferences prefs()

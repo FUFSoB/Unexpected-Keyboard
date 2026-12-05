@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The words learned from typing might contain private information. -->
+<data-extraction-rules>
+  <cloud-backup>
+    <exclude domain="file" path="learned_words.txt"/>
+    <exclude domain="file" path="learned_words.txt.tmp"/>
+  </cloud-backup>
+  <device-transfer>
+    <exclude domain="file" path="learned_words.txt.tmp"/>
+  </device-transfer>
+</data-extraction-rules>

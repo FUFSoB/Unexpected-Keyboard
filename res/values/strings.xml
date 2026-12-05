@@ -46,6 +46,7 @@
     <string name="pref_forget_learned_words_title">Forget learned words</string>
     <string name="pref_forget_learned_words_summary">Words added to the system\'s personal dictionary are kept</string>
     <string name="learned_word_forgotten">Forgot \"%s\"</string>
+    <string name="forget_learned_words_confirm">Forget the words and emoji learned from typing?</string>
     <string name="forget_learned_words_done">Learned words forgotten</string>
     <string name="pref_suggestions_add_space_title">Automatically add a space</string>
     <string name="pref_suggestions_add_space_summary">Add a space character after the selected word</string>

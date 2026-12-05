@@ -49,8 +49,7 @@ public class SettingsActivity extends PreferenceActivity
           @Override
           public boolean onPreferenceClick(Preference _p)
           {
-            juloo.keyboard2.dict.UserHistory.forget_all(SettingsActivity.this);
-            show_toast(getString(R.string.forget_learned_words_done));
+            confirm_forget_learned_words();
             return true;
           }
         });
@@ -141,6 +140,23 @@ public class SettingsActivity extends PreferenceActivity
     show_toast(getString((request == REQUEST_EXPORT) ?
           R.string.export_settings_failed : R.string.import_settings_failed)
         + " (" + e.getMessage() + ")");
+  }
+
+  void confirm_forget_learned_words()
+  {
+    new AlertDialog.Builder(this)
+      .setTitle(R.string.pref_forget_learned_words_title)
+      .setMessage(R.string.forget_learned_words_confirm)
+      .setPositiveButton(android.R.string.ok, new DialogInterface.OnClickListener(){
+        public void onClick(DialogInterface _dialog, int _which)
+        {
+          juloo.keyboard2.dict.UserHistory.forget_all(SettingsActivity.this);
+          EmojiUsage.instance(SettingsActivity.this).forget_all();
+          show_toast(getString(R.string.forget_learned_words_done));
+        }
+      })
+      .setNegativeButton(android.R.string.cancel, null)
+      .show();
   }
 
   void show_toast(String msg)

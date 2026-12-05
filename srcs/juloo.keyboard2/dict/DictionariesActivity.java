@@ -10,6 +10,7 @@ import android.provider.OpenableColumns;
 import android.view.View;
 import android.widget.Toast;
 import java.io.BufferedInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.zip.GZIPInputStream;
@@ -47,18 +48,100 @@ public class DictionariesActivity extends Activity
     if (request != REQUEST_INSTALL_FILE || result != Activity.RESULT_OK
         || data == null || data.getData() == null)
       return;
-    try
+    final Uri uri = data.getData();
+    // Reading and checking a large file takes time.
+    new Thread(new Runnable()
+        {
+          public void run()
+          {
+            String name = null;
+            Exception error = null;
+            try { name = install_from_file(uri); }
+            catch (Exception e) { error = e; }
+            final String name_ = name;
+            final Exception error_ = error;
+            runOnUiThread(new Runnable()
+                {
+                  public void run() { installed_from_file(name_, error_); }
+                });
+          }
+        }).start();
+  }
+
+  void installed_from_file(String name, Exception error)
+  {
+    if (isFinishing() || isDestroyed())
+      return;
+    if (error != null)
     {
-      String name = install_from_file(data.getData());
-      show_toast(getString(R.string.dictionaries_file_installed,
-            SupportedDictionaries.get(getResources()).get_display_name(name)));
-      // Show the new state of the list.
-      recreate();
+      Logs.exn("Install dictionary", error);
+      show_toast(getString(R.string.dictionaries_file_failed, error.getMessage()));
+      return;
     }
-    catch (Exception e)
+    show_toast(getString(R.string.dictionaries_file_installed,
+          SupportedDictionaries.get(getResources()).get_display_name(name)));
+    // Show the new state of the list.
+    recreate();
+  }
+
+  /** Larger than every dictionaries. */
+  static final int MAX_DICT_SIZE = 64 << 20;
+
+  static byte[] read_bounded(InputStream inp) throws Exception
+  {
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    byte[] buf = new byte[65536];
+    int n;
+    while ((n = inp.read(buf)) > 0)
     {
-      Logs.exn("Install dictionary", e);
-      show_toast(getString(R.string.dictionaries_file_failed, e.getMessage()));
+      out.write(buf, 0, n);
+      if (out.size() > MAX_DICT_SIZE)
+        throw new Exception("File too large");
+    }
+    return out.toByteArray();
+  }
+
+  /** The native code doesn't check the offsets in the file, a truncated or
+      corrupted file could crash the keyboard every time it's used. */
+  static void check_structure(byte[] b) throws Exception
+  {
+    final int HEADER = 5, DICT_HEADER = 24;
+    if (b.length < HEADER || b.length < HEADER + (b[4] & 0xFF) * DICT_HEADER)
+      throw new Exception("Truncated file");
+    for (int i = 0; i < (b[4] & 0xFF); i++)
+    {
+      int h = HEADER + i * DICT_HEADER;
+      int name = int32(b, h), root = int32(b, h + 4), freq = int32(b, h + 8);
+      int keys = int32(b, h + 16), values = int32(b, h + 20);
+      for (int off : new int[]{ name, root, freq, keys, values })
+        if (off < 0 || off >= b.length)
+          throw new Exception("Truncated file");
+      int end = name;
+      while (end < b.length && b[end] != 0)
+        end++;
+      if (end >= b.length)
+        throw new Exception("Truncated file");
+    }
+  }
+
+  static int int32(byte[] b, int i)
+  {
+    return ((b[i] & 0xFF) << 24) | ((b[i + 1] & 0xFF) << 16)
+      | ((b[i + 2] & 0xFF) << 8) | (b[i + 3] & 0xFF);
+  }
+
+  /** Walk a large part of the dictionary before installing it. A corrupted
+      dictionary crashes the settings rather than the keyboard. */
+  static void smoke_test(Cdict d)
+  {
+    Cdict.Result root = d.find("");
+    for (int i : d.suffixes(root, 5000))
+    {
+      String w = d.word(i);
+      d.freq(i);
+      d.find(w);
+      if (w.length() > 1)
+        d.suffixes(d.find(w.substring(0, w.length() / 2)), 8);
     }
   }
 
@@ -78,12 +161,17 @@ public class DictionariesActivity extends Activity
       inp.mark(2);
       boolean gzip = inp.read() == 0x1f && inp.read() == 0x8b;
       inp.reset();
-      bytes = Utils.read_all_bytes(gzip ? new GZIPInputStream(inp) : inp);
+      bytes = read_bounded(gzip ? new GZIPInputStream(inp) : inp);
     }
     // Throws if the file is not a dictionary.
+    if (bytes.length >= 4 && bytes[0] == 'D' && bytes[1] == 'i'
+        && bytes[2] == 'c')
+      check_structure(bytes);
     Cdict[] dicts = Cdict.of_bytes(bytes);
     if (Dictionaries.find_by_name(dicts, "main") == null)
       throw new Exception(getString(R.string.dictionaries_file_bad_name));
+    for (Cdict d : dicts)
+      smoke_test(d);
     Dictionaries.instance(this).install(name, bytes);
     return name;
   }

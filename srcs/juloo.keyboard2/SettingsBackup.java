@@ -107,11 +107,25 @@ public final class SettingsBackup
     // Already migrated by [parse].
     values.put("version", Config.CONFIG_VERSION);
     values.put("need_migration", false);
-    DirectBootAwarePreferences.replace_shared_preferences(values, prefs);
+    replace(values, prefs);
     if (_clipboard_history != null)
       values.put(PREF_CLIPBOARD_HISTORY, _clipboard_history);
-    DirectBootAwarePreferences.replace_shared_preferences(values,
-        DirectBootAwarePreferences.get_shared_preferences(ctx));
+    replace(values, DirectBootAwarePreferences.get_shared_preferences(ctx));
+  }
+
+  /** State that is not a setting and is not exported. */
+  static final String[] PRESERVED_KEYS = new String[]{
+    VoiceImeSwitcher.PREF_LAST_USED, VoiceImeSwitcher.PREF_KNOWN_IMES
+  };
+
+  static void replace(Map<String, Object> values, SharedPreferences prefs)
+  {
+    Map<String, Object> v = new HashMap<String, Object>(values);
+    Map<String, ?> current = prefs.getAll();
+    for (String k : PRESERVED_KEYS)
+      if (current.containsKey(k))
+        v.put(k, current.get(k));
+    DirectBootAwarePreferences.replace_shared_preferences(v, prefs);
   }
 
   /** Upgrade settings exported by an older version of the app. */
