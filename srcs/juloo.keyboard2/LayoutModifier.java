@@ -4,6 +4,7 @@ import android.content.res.Resources;
 import android.view.KeyEvent;
 import java.util.TreeMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
 
@@ -68,6 +69,16 @@ public final class LayoutModifier
       present.addAll(extra_keys_keyset);
       globalConfig.extra_keys_subtype.compute(extra_keys,
           new ExtraKeys.Query(kw.script, present));
+    }
+    if (!kw.modifiers)
+    {
+      Iterator<KeyValue> it = extra_keys.keySet().iterator();
+      while (it.hasNext())
+      {
+        KeyValue.Kind k = it.next().getKind();
+        if (k == KeyValue.Kind.Modifier || k == KeyValue.Kind.Compose_pending)
+          it.remove();
+      }
     }
     kw = kw.mapKeys(new KeyboardData.MapKeyValues() {
       public KeyValue apply(KeyValue key, boolean localized)

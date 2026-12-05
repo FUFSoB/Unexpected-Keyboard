@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Latin letters mode of the Japanese 12-key layout (srcs/layouts/jpan_flick.xml),
+like Gboard's: tap for the first letter, flick left, up and right for the
+next ones and down for the digit. Typed directly, not converted to kana.
+
+The "あa1" key goes to the numbers mode and has the modifiers in its corners,
+like Ctrl in the usual bottom row. Next to it, the key that changes the case
+of the letter just typed, or switches layout like the globe key. -->
+<keyboard name="ABC" script="latin" ime="direct" bottom_row="false"
+  embedded_number_row="true" locale_extra_keys="false" split="false"
+  standard_height="true">
+  <row>
+    <key role="action" c="switch_clipboard" n="config" s="loc change_method"/>
+    <key width="1.2" c="\@" w="-" n="_" e="/" s="1" nw="removed" ne="removed" sw="removed" se="removed"/>
+    <key width="1.2" c="a" w="b" n="c" s="2" nw="removed" ne="removed" sw="removed" se="removed"/>
+    <key width="1.2" c="d" w="e" n="f" s="3" nw="removed" ne="removed" sw="removed" se="removed"/>
+    <key role="action" c="backspace" w="delete_word" e="delete"/>
+  </row>
+  <row>
+    <key role="action" c="left" n="up" s="down" nw="loc page_up" sw="loc page_down"/>
+    <key width="1.2" c="g" w="h" n="i" s="4" nw="removed" ne="removed" sw="removed" se="removed"/>
+    <key width="1.2" c="j" w="k" n="l" s="5" nw="removed" ne="removed" sw="removed" se="removed"/>
+    <key width="1.2" c="m" w="n" n="o" s="6" nw="removed" ne="removed" sw="removed" se="removed"/>
+    <key role="action" c="right" n="home" s="end"/>
+  </row>
+  <row>
+    <key role="action" c="switch_emoji" n="loc switch_greekmath"/>
+    <key width="1.2" c="p" w="q" n="r" e="s" s="7" nw="removed" ne="removed" sw="removed" se="removed"/>
+    <key width="1.2" c="t" w="u" n="v" s="8" nw="removed" ne="removed" sw="removed" se="removed"/>
+    <key width="1.2" c="w" w="x" n="y" e="z" s="9" nw="removed" ne="removed" sw="removed" se="removed"/>
+    <key role="action" c="space" n="switch_forward" s="switch_backward" w="cursor_left" e="cursor_right"/>
+  </row>
+  <row>
+    <key role="action" c="ja_mode_latin" nw="ctrl" ne="loc meta" sw="loc alt" se="loc compose" n="shift"/>
+    <key width="1.2" c="latin_case_or_switch" nw="removed" ne="removed" sw="removed" se="removed"/>
+    <key width="1.2" c="'" w="&quot;" n="\:" e=";" s="0" nw="removed" ne="removed" sw="removed" se="removed"/>
+    <key width="1.2" c="." w="," n="\?" e="!" nw="removed" ne="removed" sw="removed" se="removed"/>
+    <key role="action" c="enter" n="action" sw="loc voice_typing"/>
+  </row>
+</keyboard>

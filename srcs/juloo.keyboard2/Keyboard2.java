@@ -233,6 +233,8 @@ public class Keyboard2 extends InputMethodService
   {
     _currentSpecialLayout = l;
     _keyboard_layout_view.setKeyboard(l);
+    // The layout might type differently, see [current_ime()].
+    _keyeventhandler.refresh_ime();
   }
 
   KeyboardData loadLayout(int layout_id)
@@ -954,8 +956,20 @@ public class Keyboard2 extends InputMethodService
           break;
 
         case SWITCH_TEXT:
+        case JA_MODE_KANA:
           _currentSpecialLayout = null;
           _keyboard_layout_view.setKeyboard(current_layout());
+          _keyeventhandler.refresh_ime();
+          break;
+
+        case JA_MODE_LATIN:
+          setSpecialLayout(LayoutModifier.modify_layout(
+                loadLayout(R.xml.ja_12key_latin)));
+          break;
+
+        case JA_MODE_NUMBER:
+          setSpecialLayout(LayoutModifier.modify_layout(
+                loadLayout(R.xml.ja_12key_number)));
           break;
 
         case SWITCH_NUMERIC:
@@ -1076,6 +1090,10 @@ public class Keyboard2 extends InputMethodService
 
     public String current_ime()
     {
+      // A special layout can set its own input method, for example the latin
+      // mode of the Japanese 12-key layout types directly.
+      if (_currentSpecialLayout != null && _currentSpecialLayout.ime != null)
+        return _currentSpecialLayout.ime;
       return current_text_layout().ime;
     }
 
@@ -1122,6 +1140,8 @@ public class Keyboard2 extends InputMethodService
         case Complete_second: return _suggestions.suggestions[1];
         case Complete_third: return _suggestions.suggestions[2];
         case Complete_emoji: return _suggestions.emoji_suggestion;
+        case Latin_case_or_switch:
+          return _keyeventhandler.latin_case_label();
         case Ja_modify_or_switch:
         case Ja_space:
         case Ja_space_named:

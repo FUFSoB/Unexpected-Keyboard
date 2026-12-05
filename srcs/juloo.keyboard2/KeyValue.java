@@ -28,6 +28,12 @@ public final class KeyValue implements Comparable<KeyValue>
     CHANGE_DICTIONARY,
     /** Switch to the layout used before the current one. */
     SWITCH_RECENT,
+    /** The modes of the Japanese 12-key layout, like Gboard's "あa1" key:
+        kana, latin letters and numbers. The event names the mode switched
+        to. */
+    JA_MODE_LATIN,
+    JA_MODE_NUMBER,
+    JA_MODE_KANA,
   }
 
   // Must be evaluated in the reverse order of their values.
@@ -653,6 +659,10 @@ public final class KeyValue implements Comparable<KeyValue>
       case "config": return CONFIG;
       case "switch_text": return eventKey("ABC", Event.SWITCH_TEXT, FLAG_SMALLER_FONT);
       case "switch_numeric": return eventKey(0xE01E, Event.SWITCH_NUMERIC, 0);
+      // The "あa1" key, named after the mode of the layout it is on.
+      case "ja_mode_kana": return eventKey("あa1", Event.JA_MODE_LATIN, FLAG_SMALLER_FONT);
+      case "ja_mode_latin": return eventKey("あa1", Event.JA_MODE_NUMBER, FLAG_SMALLER_FONT);
+      case "ja_mode_number": return eventKey("あa1", Event.JA_MODE_KANA, FLAG_SMALLER_FONT);
       case "switch_emoji": return eventKey(0xE001, Event.SWITCH_EMOJI, FLAG_SMALLER_FONT);
       case "switch_back_emoji": return eventKey("ABC", Event.SWITCH_BACK_EMOJI, 0);
       case "switch_clipboard": return eventKey(0xE017, Event.SWITCH_CLIPBOARD, 0);
@@ -675,6 +685,7 @@ public final class KeyValue implements Comparable<KeyValue>
       case "ja_modify_or_switch": return statefulKey(Stateful.Ja_modify_or_switch, 0);
       case "ja_space": return statefulKey(Stateful.Ja_space);
       case "ja_space_named": return statefulKey(Stateful.Ja_space_named);
+      case "latin_case_or_switch": return statefulKey(Stateful.Latin_case_or_switch);
       case "hide_self": return eventKey("⊻", Event.HIDE_SELF, FLAG_SMALLER_FONT);
       case "change_dictionary": return eventKey(0xE01D, Event.CHANGE_DICTIONARY, 0);
 
@@ -963,7 +974,11 @@ public final class KeyValue implements Comparable<KeyValue>
     Ja_space,
     /** Like [Ja_space] but labelled 日本語 when not composing, on the romaji
         layout which would otherwise look like the latin ones. */
-    Ja_space_named;
+    Ja_space_named,
+    /** Latin 12-key layout: changes the case of the letter that was just
+        typed, like Gboard's "a⇔A" key, or switches layout like the globe key
+        when no word is being typed. */
+    Latin_case_or_switch;
 
     @Override
     public String toString()

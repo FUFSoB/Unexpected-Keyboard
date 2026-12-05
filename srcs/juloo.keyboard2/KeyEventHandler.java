@@ -46,6 +46,9 @@ public final class KeyEventHandler
   boolean _move_cursor_force_fallback = false;
   /** Remember the action that was handled. This is used by autocorrect. */
   LastAction _last_action = null;
+  /** The last key typed a letter and the cursor didn't move since, see
+      [Latin_case_or_switch]. */
+  boolean _just_typed_letter = false;
   LastAction _next_last_action = null;
   /** Japanese input, used while the current layout has [ime="ja"]. The text
       being composed is shown in the editor with [setComposingText] and
@@ -80,6 +83,7 @@ public final class KeyEventHandler
     _autocap.started(_config, ic);
     _last_action = null;
     _next_last_action = null;
+    _just_typed_letter = false;
     _auto_space_cursor = -1;
     // Before [_typedword], which queries the suggestions for the initial word.
     _suggestions.started();
@@ -109,7 +113,10 @@ public final class KeyEventHandler
     int expected = _typedword.cursor();
     if (newSelStart != newSelEnd || !(newSelStart == expected
           || (oldSelStart < newSelStart && newSelStart < expected)))
+    {
       _last_action = LastAction.CURSOR_MOVED;
+      _just_typed_letter = false;
+    }
     _autocap.selection_updated(oldSelStart, newSelStart);
     _typedword.selection_updated(oldSelStart, newSelStart, newSelEnd);
   }
@@ -168,6 +175,11 @@ public final class KeyEventHandler
       handle_key(key);
     update_meta_state(old_mods);
     _last_action = _next_last_action;
+    if (kind == KeyValue.Kind.Char)
+      _just_typed_letter = Character.isLetter(key.getChar());
+    else if (kind != KeyValue.Kind.Modifier && !(kind == KeyValue.Kind.Stateful
+          && key.getStateful() == KeyValue.Stateful.Latin_case_or_switch))
+      _just_typed_letter = false;
     // Typing on a layout makes it the first the layout switching key goes
     // back to.
     if (kind == KeyValue.Kind.Char || kind == KeyValue.Kind.String)
@@ -579,6 +591,10 @@ public final class KeyEventHandler
         else if (_config.layouts.size() > 1)
           _recv.handle_event_key(KeyValue.Event.SWITCH_RECENT);
         break;
+      case Latin_case_or_switch:
+        if (!toggle_case_before_cursor() && _config.layouts.size() > 1)
+          _recv.handle_event_key(KeyValue.Event.SWITCH_RECENT);
+        break;
       case Ja_space:
       case Ja_space_named:
         KeyValue space = KeyValue.getKeyByName("space");
@@ -586,6 +602,45 @@ public final class KeyEventHandler
           handle_key(space);
         break;
     }
+  }
+
+  /** Whether a letter was just typed, which the [Latin_case_or_switch] key
+      changes the case of, like Gboard. */
+  boolean can_toggle_case()
+  {
+    return _just_typed_letter && !_typedword.is_selection_not_empty();
+  }
+
+  /** Change the case of the letter before the cursor. Returns [false] if no
+      word is being typed. */
+  boolean toggle_case_before_cursor()
+  {
+    if (!can_toggle_case())
+      return false;
+    InputConnection conn = _recv.getCurrentInputConnection();
+    if (conn == null)
+      return false;
+    CharSequence before = conn.getTextBeforeCursor(1, 0);
+    if (before == null || before.length() != 1
+        || !Character.isLetter(before.charAt(0)))
+      return false;
+    char c = before.charAt(0);
+    char t = Character.isUpperCase(c) ? Character.toLowerCase(c)
+      : Character.toUpperCase(c);
+    if (t == c)
+      return false;
+    conn.beginBatchEdit();
+    conn.deleteSurroundingText(1, 0);
+    conn.commitText(String.valueOf(t), 1);
+    conn.endBatchEdit();
+    return true;
+  }
+
+  /** Label of the [Latin_case_or_switch] key. */
+  public String latin_case_label()
+  {
+    return (can_toggle_case() || _config.layouts.size() <= 1) ? "a⇔A"
+      : String.valueOf(GLOBE_ICON);
   }
 
   /** Whether Japanese text is being composed. */

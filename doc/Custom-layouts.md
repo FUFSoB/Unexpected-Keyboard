@@ -47,6 +47,7 @@ The `<keyboard>`...`</keyboard>` pair follows the declaration tag and encloses t
   + We recommend your layout use the built-in bottom row, because it is still evolving and your layout will incorporate innovations in future versions. However, to define your own, the current definition of the bottom row is in [bottom_row.xml](https://github.com/Julow/Unexpected-Keyboard/blob/master/res/xml/bottom_row.xml). You can copypaste this XML into your custom layout as a starting point.
   + Likewise, the current definition of the top (number) row is in [number_row.xml](https://github.com/Julow/Unexpected-Keyboard/blob/master/res/xml/number_row.xml).
 
+* `modifiers`: Whether the modifiers (Ctrl, Alt, Meta, Compose and the accents) can be added to the layout as extra keys. Set it to `false` on layouts where they are of no use, for example layouts that type kana. It accepts `true` or `false`, and defaults to `true`.
 * `standard_height`: Whether the rows are scaled so that the layout is as high as the usual layouts, which have 3 rows, the bottom row and the number row if it's enabled in the settings. Useful for layouts with a different number of rows, so that the keyboard doesn't change height when switching layout. It accepts `true` or `false`, and defaults to `false`.
 * `embedded_number_row`: Whether the layout has an embedded number row, and thus the "Show number row" setting shouldn't add another one. It accepts `true` or `false`, and defaults to `false`.
 

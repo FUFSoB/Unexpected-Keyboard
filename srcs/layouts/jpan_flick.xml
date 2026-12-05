@@ -9,7 +9,10 @@ being composed, the ゛゜ key shows a globe and goes back to the previous layou
 like the key that replaces Fn in the bottom row of the other layouts. The space
 key is labelled 変換 while composing. Like the space bar of the other layouts,
 swipe it up or down to switch layout, left or right to move the cursor.
-Modifiers like Ctrl are left out, they are not useful with kana.
+Modifiers like Ctrl are left out, they are not useful with kana. Like
+Gboard's "あa1" key, the bottom left key goes through the latin letters and
+the numbers modes (res/xml/ja_12key_latin.xml and ja_12key_number.xml), which
+have the modifiers.
 
 The corners of the kana keys are "removed" so that diagonal flicks select the
 nearest kana and no extra key is placed there.
@@ -21,7 +24,8 @@ The layout is made for one hand, it's not split on wide screens. It's replaced
 by the romaji layout on wide screens unless disabled in the settings. -->
 <keyboard name="日本語 フリック (Japanese flick)" script="kana" ime="ja"
   bottom_row="false" embedded_number_row="true" locale_extra_keys="false"
-  split="false" wide_layout="jpan_qwerty_romaji" standard_height="true">
+  split="false" wide_layout="jpan_qwerty_romaji" standard_height="true"
+  modifiers="false">
   <row>
     <key role="action" c="switch_clipboard" n="config" s="loc change_method"/>
     <key width="1.2" c="あ" w="い" n="う" e="え" s="お" nw="removed" ne="removed" sw="removed" se="removed"/>
@@ -44,7 +48,7 @@ by the romaji layout on wide screens unless disabled in the settings. -->
     <key role="space_bar" c="ja_space" n="switch_forward" s="switch_backward" w="cursor_left" e="cursor_right"/>
   </row>
   <row>
-    <key role="action" c="switch_numeric"/>
+    <key role="action" c="ja_mode_kana" n="switch_numeric"/>
     <key width="1.2" c="ja_modify_or_switch" nw="removed" ne="removed" sw="removed" se="removed"/>
     <key width="1.2" c="わ" w="を" n="ん" e="ー" s="〜" nw="removed" ne="removed" sw="removed" se="removed"/>
     <key width="1.2" c="、" w="。" n="？" e="！" s="…" nw="removed" ne="removed" sw="removed" se="removed"/>

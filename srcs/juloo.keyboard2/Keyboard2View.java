@@ -560,7 +560,57 @@ public class Keyboard2View extends View
       canvas.drawText(text, left + icon_w + text_w / 2f, base, p);
       return;
     }
+    int mode = ja_mode_index(kv);
+    if (mode >= 0)
+    {
+      draw_ja_mode(canvas, label, mode, x, base, keyW, p, textSize);
+      return;
+    }
     canvas.drawText(label, x, base, p);
+  }
+
+  /** The mode of the Japanese 12-key layout that the "あa1" key [kv] is on,
+      or -1 if it's not that key. */
+  static int ja_mode_index(KeyValue kv)
+  {
+    if (kv.getKind() != KeyValue.Kind.Event)
+      return -1;
+    switch (kv.getEvent())
+    {
+      case JA_MODE_LATIN: return 0; // On the kana layout
+      case JA_MODE_NUMBER: return 1;
+      case JA_MODE_KANA: return 2;
+      default: return -1;
+    }
+  }
+
+  /** Draw the "あa1" key like Gboard: the current mode stands out. */
+  void draw_ja_mode(Canvas canvas, String label, int mode, float x,
+      float base, float keyW, Paint p, float textSize)
+  {
+    int color = p.getColor();
+    float max_width = keyW - 2 * _config.keyPadding;
+    float width = p.measureText(label);
+    if (width > max_width)
+      p.setTextSize(textSize * max_width / width);
+    width = p.measureText(label);
+    float left = x - width / 2f;
+    Paint.Align align = p.getTextAlign();
+    p.setTextAlign(Paint.Align.LEFT);
+    for (int i = 0; i < label.length(); i++)
+    {
+      String c = label.substring(i, i + 1);
+      // The other modes are faded.
+      int alpha = (color >>> 24) * ((i == mode) ? 255 : 90) / 255;
+      p.setColor(((i == mode ? _theme.labelColor : color) & 0x00FFFFFF)
+          | (alpha << 24));
+      p.setFakeBoldText(i == mode);
+      canvas.drawText(c, left, base, p);
+      left += p.measureText(c);
+    }
+    p.setTextAlign(align);
+    p.setColor(color);
+    p.setFakeBoldText(false);
   }
 
   private void drawSubLabel(Canvas canvas, KeyValue kv, float x, float y,
