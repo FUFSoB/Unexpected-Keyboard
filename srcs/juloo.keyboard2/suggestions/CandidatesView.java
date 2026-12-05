@@ -149,24 +149,32 @@ public class CandidatesView extends LinearLayout
           sd.get_display_name(config.current_dictionary_name));
   }
 
-  /** Set the height of the suggestion row and the text size. */
-  /** About as high as a keyboard row. */
-  public static int height(Config config)
+  /** Size of the text, a bit smaller than the labels on the keys. */
+  static float text_size(Config config)
   {
-    return (int)(config.keyboard_rows_height_pixels
-        * (1 - config.key_vertical_margin));
+    float row_height = config.keyboard_rows_height_pixels
+      * (1 - config.key_vertical_margin);
+    return row_height * config.characterSize * config.labelTextSize * 0.7f;
   }
 
+  /** A fraction of the height of a keyboard row, set in the settings. Always
+      high enough for the text. */
+  public static int height(Config config)
+  {
+    float row_height = config.keyboard_rows_height_pixels
+      * (1 - config.key_vertical_margin);
+    return (int)Math.max(row_height * config.suggestions_height / 100.f,
+        text_size(config) * 1.7f);
+  }
+
+  /** Set the height of the suggestion row and the text size. */
   void set_sizes(Config config)
   {
-    // Make the candidates view about as high as a keyboard row.
-    float row_height = config.keyboard_rows_height_pixels * (1 - config.key_vertical_margin);
     ViewGroup.MarginLayoutParams p =
       (ViewGroup.MarginLayoutParams)getLayoutParams();
-    p.height = (int)row_height;
+    p.height = height(config);
     setLayoutParams(p);
-    // Match the size of labels on the keyboard.
-    float text_size = row_height * config.characterSize * config.labelTextSize;
+    float text_size = text_size(config);
     for (int i = 0; i < NUM_CANDIDATES; i++)
     {
       TextView v = _item_views[i];

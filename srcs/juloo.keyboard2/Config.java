@@ -47,6 +47,8 @@ public final class Config
   public float slide_step_px;
   public boolean suggestions_enabled;
   public boolean suggestions_add_space;
+  /** Percentage of the height of a keyboard row. */
+  public int suggestions_height;
   /** Whether the words typed by the user are remembered to improve the
       suggestions. */
   public boolean learn_words;
@@ -156,6 +158,7 @@ public final class Config
     number_row_symbols = number_row.equals("symbols");
     suggestions_enabled = _prefs.getBoolean("suggestions", true);
     suggestions_add_space = _prefs.getBoolean("suggestions_add_space", true);
+    suggestions_height = _prefs.getInt("suggestions_height", 60);
     learn_words = _prefs.getBoolean("learn_words", true);
     // The baseline for the swipe distance correspond to approximately the
     // width of a key in portrait mode, as most layouts have 10 columns.
