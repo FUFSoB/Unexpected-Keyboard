@@ -142,4 +142,26 @@ public class SuggestionsTest
     return Dictionaries.choose_default(locale_dict, locale_script,
         layout_script, Arrays.asList(preferred), inst, scripts);
   }
+
+  @Test
+  public void ranking_context()
+  {
+    juloo.keyboard2.dict.NextWords n = juloo.keyboard2.dict.NextWords.in_memory();
+    for (int i = 0; i < 4; i++)
+      n.learn(juloo.keyboard2.dict.NextWords.context("good "), "tea");
+    Map<String, juloo.keyboard2.dict.NextWords.Prediction> f =
+      new HashMap<String, juloo.keyboard2.dict.NextWords.Prediction>();
+    for (juloo.keyboard2.dict.NextWords.Prediction p :
+        n.predict(juloo.keyboard2.dict.NextWords.context("good "), 5))
+      f.put(WordSearch.normalize(p.word), p);
+    WordSearch.Ranking r = new WordSearch.Ranking("te", UserHistory.EMPTY, f);
+    r.add("ten", 100);
+    r.add("tea", 80);
+    r.add("tell", 95);
+    assertEquals(Arrays.asList("tea", "ten", "tell"), r.best(3));
+    // Exact matches don't overflow.
+    r.add("te", Integer.MAX_VALUE);
+    r.add("tea", Integer.MAX_VALUE - 1);
+    assertEquals(Arrays.asList("te", "tea"), r.best(2));
+  }
 }

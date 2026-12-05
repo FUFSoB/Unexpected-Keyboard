@@ -195,7 +195,7 @@
     <string name="pref_theme_e_dracula">Дракула</string>
     <string name="pref_suggestions_height_title">Высота панели подсказок</string>
     <string name="pref_learn_words_title">Учиться на моём тексте</string>
-    <string name="pref_learn_words_summary">Слова и эмодзи, которые вы часто используете, показываются первыми. Новое слово начинает подсказываться после того, как вы набрали его дважды. Не работает в приватных полях</string>
+    <string name="pref_learn_words_summary">Слова и эмодзи, которые вы часто используете, показываются первыми, а следующее слово предсказывается по тому, что вы обычно пишете после предыдущих. Новое слово начинает подсказываться после того, как вы набрали его дважды. Не работает в приватных полях</string>
     <string name="pref_forget_learned_words_title">Забыть изученные слова</string>
     <string name="pref_forget_learned_words_summary">Слова в системном личном словаре останутся</string>
     <string name="learned_word_forgotten">Слово «%s» забыто</string>

@@ -1,11 +1,14 @@
 package juloo.keyboard2.suggestions;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import juloo.cdict.Cdict;
 import juloo.keyboard2.ComposeKey;
 import juloo.keyboard2.ComposeKeyData;
+import juloo.keyboard2.dict.NextWords;
 import juloo.keyboard2.dict.PersonalWords;
 import juloo.keyboard2.dict.UserHistory;
 
@@ -37,6 +40,11 @@ public final class WordSearch
       number of times. */
   static final int HISTORY_BONUS = 10;
   static final int HISTORY_MAX_BONUS = 50;
+  /** Bonus for the words that the user typed after the same words before, for
+      each doubling of the prediction score. */
+  static final int CONTEXT_BONUS = 12;
+  static final int CONTEXT_MAX_BONUS = 60;
+  static final int MAX_BONUS = HISTORY_MAX_BONUS + CONTEXT_MAX_BONUS;
   /** Number of words queried from the dictionary before ranking. */
   static final int QUERY_COUNT = 8;
 
@@ -52,9 +60,20 @@ public final class WordSearch
   public static WordSearch search(Cdict dict, PersonalWords personal,
       UserHistory history, KeyNeighbors neighbors, String word, int count)
   {
+    return search(dict, personal, history,
+        Collections.<String, NextWords.Prediction>emptyMap(), neighbors, word,
+        count);
+  }
+
+  /** [followers] are the words likely to follow the previous words, indexed by
+      [normalize]. They are ranked higher. */
+  public static WordSearch search(Cdict dict, PersonalWords personal,
+      UserHistory history, Map<String, NextWords.Prediction> followers,
+      KeyNeighbors neighbors, String word, int count)
+  {
     String query = normalize(word);
     int query_len = query.length();
-    Ranking ranking = new Ranking(word, history);
+    Ranking ranking = new Ranking(word, history, followers);
     // The word as it was typed, diacritics included, takes precedence over the
     // words that differ by diacritics only.
     Cdict.Result r_exact = dict.find(word.toLowerCase(Locale.ROOT));
@@ -84,6 +103,12 @@ public final class WordSearch
     personal_suffixes.addAll(history.suffixes(query, QUERY_COUNT));
     for (String w : personal_suffixes)
       ranking.add(w, completion_score(PERSONAL_WORD_FREQ, w, query_len));
+    // Words that usually follow the previous words might not be among the
+    // most frequent completions.
+    for (Map.Entry<String, NextWords.Prediction> f : followers.entrySet())
+      if (f.getKey().length() > query_len && f.getKey().startsWith(query))
+        ranking.add(f.getValue().word,
+            completion_score(PERSONAL_WORD_FREQ, f.getValue().word, query_len));
     int[] suffixes = dict.suffixes(r, QUERY_COUNT);
     int[] name_suffixes = dict.suffixes(r_name, QUERY_COUNT);
     add_completions(ranking, dict, suffixes, query_len);
@@ -204,6 +229,15 @@ public final class WordSearch
     return Math.min(bits * HISTORY_BONUS, HISTORY_MAX_BONUS);
   }
 
+  /** Grows with the logarithm of the prediction score. */
+  static int context_bonus(NextWords.Prediction p)
+  {
+    if (p == null || p.score <= 0)
+      return 0;
+    int bits = 32 - Integer.numberOfLeadingZeros(p.score);
+    return Math.min(bits * CONTEXT_BONUS, CONTEXT_MAX_BONUS);
+  }
+
   static boolean has_digit(String w)
   {
     for (int i = 0; i < w.length(); i++)
@@ -219,18 +253,30 @@ public final class WordSearch
     final List<Integer> _scores = new ArrayList<Integer>();
     final String _typed;
     final UserHistory _history;
+    final Map<String, NextWords.Prediction> _followers;
 
     Ranking(String typed) { this(typed, UserHistory.EMPTY); }
 
     Ranking(String typed, UserHistory history)
-    { _typed = typed; _history = history; }
+    {
+      this(typed, history,
+          Collections.<String, NextWords.Prediction>emptyMap());
+    }
+
+    Ranking(String typed, UserHistory history,
+        Map<String, NextWords.Prediction> followers)
+    { _typed = typed; _history = history; _followers = followers; }
 
     /** Keep the highest score if the word was already added. */
     public void add(String word, int score)
     {
       // The exact matches have the highest scores and must not overflow.
-      if (score < Integer.MAX_VALUE - HISTORY_MAX_BONUS)
+      if (score < Integer.MAX_VALUE - MAX_BONUS)
+      {
         score += history_bonus(_history.count(word));
+        if (!_followers.isEmpty())
+          score += context_bonus(_followers.get(normalize(word)));
+      }
       word = match_case(word, _typed);
       int prev = _words.indexOf(word);
       if (prev >= 0)

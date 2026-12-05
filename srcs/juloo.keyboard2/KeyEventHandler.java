@@ -16,6 +16,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import juloo.keyboard2.dict.NextWords;
 import juloo.keyboard2.suggestions.Suggestions;
 
 public final class KeyEventHandler
@@ -134,7 +135,7 @@ public final class KeyEventHandler
     switch (key.getKind())
     {
       case Char: handle_char(key.getChar()); break;
-      case String: send_text(key.getString()); break;
+      case String: handle_string(key.getString()); break;
       case Event: _recv.handle_event_key(key.getEvent()); break;
       case Keyevent: send_key_down_up(key.getKeyevent()); break;
       case Modifier: break;
@@ -180,9 +181,10 @@ public final class KeyEventHandler
     Correction reverted = (_revertable != null
         && text.equals(_revertable.original)) ? _revertable : null;
     if (reverted != null)
-      reject_correction(reverted.original, reverted.word);
-    else if (!_suggestions.emoji_entered(text))
-      _suggestions.learn(text);
+      reject_correction(reverted.original, reverted.word,
+          _typedword.text_before());
+    else if (!_suggestions.emoji_entered(text, _typedword.text_before()))
+      _suggestions.learn(text, _typedword.text_before());
     replace_typed_word(text, add_space ? " " : "", false);
     if (add_space)
       _auto_space_cursor = _typedword.cursor();
@@ -233,13 +235,15 @@ public final class KeyEventHandler
   {
     _revertable = find_correction(word, _typedword.context_before());
     _suggestions.currently_typed_word(word,
-        (_revertable == null) ? null : _revertable.original);
+        (_revertable == null) ? null : _revertable.original,
+        _typedword.text_before());
   }
 
   public void dictionary_changed()
   {
     // Refresh the suggestions immediately after dictionary changed.
-    _suggestions.currently_typed_word(_typedword.get());
+    _suggestions.currently_typed_word(_typedword.get(),
+        _typedword.text_before());
   }
 
   /** Update [_mods] to be consistent with the [mods], sending key events if
@@ -657,12 +661,13 @@ public final class KeyEventHandler
       corrected again. This is not persisted. */
   final Set<String> _autocorrect_rejected = new HashSet<String>();
 
-  /** The autocorrection was not wanted, what was typed probably was. */
-  void reject_correction(String original, String replacement)
+  /** The autocorrection was not wanted, what was typed probably was. [before]
+      is the text before the word. */
+  void reject_correction(String original, String replacement, String before)
   {
     _autocorrect_rejected.add(original.toLowerCase(Locale.ROOT));
-    _suggestions.unlearn(replacement);
-    _suggestions.learn(original);
+    _suggestions.unlearn(replacement, before);
+    _suggestions.learn(original, before);
     Iterator<Correction> it = _corrections.iterator();
     while (it.hasNext())
     {
@@ -795,7 +800,7 @@ public final class KeyEventHandler
     String w = autocorrection();
     if (w != null)
     {
-      _suggestions.learn(w);
+      _suggestions.learn(w, _typedword.text_before());
       replace_typed_word(w, " ", true);
     }
     else
@@ -814,7 +819,15 @@ public final class KeyEventHandler
         && !_typedword.is_selection_not_empty()
         && _typedword.cursor_relative() == 0
         && !CurrentlyTypedWord.ends_with_hyphen(w))
-      _suggestions.learn(w);
+      _suggestions.learn(w, _typedword.text_before());
+  }
+
+  /** Keys that type a string, like emojis. */
+  void handle_string(String s)
+  {
+    if (NextWords.is_emoji(s))
+      _suggestions.emoji_typed(s, _typedword.text_before_cursor());
+    send_text(s);
   }
 
   /** Punctuation ends a word like the space bar does. */
@@ -835,7 +848,7 @@ public final class KeyEventHandler
       String w = _suggestions.is_safe_correction() ? autocorrection() : null;
       if (w != null)
       {
-        _suggestions.learn(w);
+        _suggestions.learn(w, _typedword.text_before());
         replace_typed_word(w, s, true);
         return;
       }
@@ -872,7 +885,10 @@ public final class KeyEventHandler
         && last_replacement_cursor == _typedword.cursor()
         && !_typedword.is_selection_not_empty())
     {
-      reject_correction(last_replaced_word, last_replacement);
+      String before = _typedword.text_before();
+      reject_correction(last_replaced_word, last_replacement,
+          before.substring(0,
+            Math.max(before.length() - last_replacement_word_len, 0)));
       _next_last_action = LastAction.SUGGESTION_UNDO;
       // Restore what was typed. The space that follows a suggestion chosen by
       // the user was not.
@@ -892,7 +908,8 @@ public final class KeyEventHandler
   {
     if (!_suggestions.forget(text))
       return false;
-    _suggestions.currently_typed_word(_typedword.get());
+    _suggestions.currently_typed_word(_typedword.get(),
+        _typedword.text_before());
     _recv.show_message(text);
     return true;
   }

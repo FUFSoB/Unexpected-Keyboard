@@ -2,22 +2,12 @@ package juloo.keyboard2.dict;
 
 import android.content.Context;
 import android.os.Handler;
-import java.io.BufferedReader;
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.InputStreamReader;
-import java.io.OutputStreamWriter;
-import java.io.Writer;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import juloo.keyboard2.Logs;
 import juloo.keyboard2.suggestions.WordSearch;
 
 /** Words typed by the user and how many times. Words that are used often are
@@ -25,7 +15,7 @@ import juloo.keyboard2.suggestions.WordSearch;
     once they have been typed [KNOWN_COUNT] times. Stored in a private file,
     which is not available until the device is unlocked. Must be used from the
     main thread. */
-public final class UserHistory
+public final class UserHistory extends LearnedStore
 {
   public static final UserHistory EMPTY = new UserHistory();
 
@@ -36,7 +26,6 @@ public final class UserHistory
   static final int MAX_WORDS = 4000;
   static final int MAX_COUNT = 1000;
   static final String FILE_NAME = "learned_words.txt";
-  static final long SAVE_DELAY_MS = 5000;
 
   static final class Entry
   {
@@ -50,28 +39,8 @@ public final class UserHistory
   /** Indexed by [WordSearch.normalize]. */
   final TreeMap<String, Entry> _words = new TreeMap<String, Entry>();
   long _clock = 0;
-  final Context _context;
-  final Handler _handler;
-  /** Shared by every instances so that a file written by a stopped instance
-      is read after the write by a new one. */
-  static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
-  /** [null] when not stored. */
-  final ExecutorService _executor;
-  boolean _stopped = false;
-  /** Whether the file has been read. Nothing is learned before that, to not
-      overwrite the file. */
-  boolean _loaded = false;
-  boolean _loading = false;
-  boolean _save_pending = false;
-  /** Incremented by [forget_all], to ignore a file read before. */
-  int _generation = 0;
 
-  UserHistory()
-  {
-    _context = null;
-    _handler = null;
-    _executor = null;
-  }
+  UserHistory() { super(); }
 
   /** Not stored, for testing. */
   public static UserHistory in_memory()
@@ -86,9 +55,7 @@ public final class UserHistory
 
   public UserHistory(Context ctx, Handler handler)
   {
-    _context = ctx;
-    _handler = handler;
-    _executor = EXECUTOR;
+    super(ctx, handler, FILE_NAME);
     _running = this;
   }
 
@@ -102,41 +69,10 @@ public final class UserHistory
       ctx.deleteFile(FILE_NAME);
   }
 
-  /** Read the file if that's not already done. */
-  public void start()
-  {
-    if (_loaded || _loading || _executor == null || _stopped)
-      return;
-    _loading = true;
-    final int generation = _generation;
-    _executor.execute(new Runnable()
-        {
-          public void run()
-          {
-            final List<String> lines = read_file();
-            _handler.post(new Runnable()
-                {
-                  public void run()
-                  {
-                    _loading = false;
-                    if (lines == null)
-                      return;
-                    if (generation == _generation)
-                      parse(lines);
-                    _loaded = true;
-                  }
-                });
-          }
-        });
-  }
-
+  @Override
   public void stop()
   {
-    if (_executor == null)
-      return;
-    if (_save_pending)
-      save_now();
-    _stopped = true;
+    super.stop();
     if (_running == this)
       _running = null;
   }
@@ -228,15 +164,10 @@ public final class UserHistory
     return true;
   }
 
-  public void forget_all()
+  @Override
+  void clear()
   {
     _words.clear();
-    _generation++;
-    if (_loaded)
-      save_now();
-    else if (_context != null)
-      // Not loaded yet, the file must still be deleted.
-      _context.deleteFile(FILE_NAME);
   }
 
   /** Whether a word should be remembered. Excludes numbers, URLs, etc.. */
@@ -286,6 +217,7 @@ public final class UserHistory
       _words.remove(k);
   }
 
+  @Override
   void parse(List<String> lines)
   {
     for (String line : lines)
@@ -307,80 +239,11 @@ public final class UserHistory
     }
   }
 
-  void schedule_save()
+  @Override
+  void serialize(StringBuilder b)
   {
-    if (_save_pending || _handler == null)
-      return;
-    _save_pending = true;
-    _handler.postDelayed(new Runnable()
-        {
-          public void run()
-          {
-            if (_save_pending)
-              save_now();
-          }
-        }, SAVE_DELAY_MS);
-  }
-
-  void save_now()
-  {
-    _save_pending = false;
-    final StringBuilder b = new StringBuilder();
     for (Entry e : _words.values())
       b.append(e.count).append('\t').append(e.last_use).append('\t')
         .append(e.word).append('\n');
-    if (_executor == null)
-      return;
-    _executor.execute(new Runnable()
-        {
-          public void run() { write_file(b.toString()); }
-        });
-  }
-
-  /** Returns [null] if the file can't be read, an empty list if it doesn't
-      exist. */
-  List<String> read_file()
-  {
-    List<String> lines = new ArrayList<String>();
-    try
-    {
-      File f = _context.getFileStreamPath(FILE_NAME);
-      if (!f.exists())
-      {
-        // The storage is not available while the device is locked.
-        return f.getParentFile() != null && f.getParentFile().canWrite()
-          ? lines : null;
-      }
-      try (BufferedReader r = new BufferedReader(new InputStreamReader(
-              new FileInputStream(f), "UTF-8")))
-      {
-        String l;
-        while ((l = r.readLine()) != null)
-          lines.add(l);
-      }
-      return lines;
-    }
-    catch (Exception e)
-    {
-      Logs.exn("Learned words", e);
-      return null;
-    }
-  }
-
-  void write_file(String content)
-  {
-    try
-    {
-      File f = _context.getFileStreamPath(FILE_NAME);
-      File tmp = new File(f.getPath() + ".tmp");
-      try (Writer w = new OutputStreamWriter(new FileOutputStream(tmp),
-            "UTF-8"))
-      {
-        w.write(content);
-      }
-      if (!tmp.renameTo(f))
-        throw new Exception("rename failed");
-    }
-    catch (Exception e) { Logs.exn("Learned words", e); }
   }
 }

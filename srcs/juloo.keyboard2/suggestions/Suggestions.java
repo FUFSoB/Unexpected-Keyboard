@@ -1,10 +1,14 @@
 package juloo.keyboard2.suggestions;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import juloo.cdict.Cdict;
 import juloo.keyboard2.Config;
 import juloo.keyboard2.EmojiUsage;
+import juloo.keyboard2.dict.NextWords;
 import juloo.keyboard2.dict.PersonalDictionary;
 import juloo.keyboard2.dict.UserHistory;
 
@@ -16,6 +20,7 @@ public final class Suggestions
   Config _config;
   PersonalDictionary _personal;
   UserHistory _history;
+  NextWords _next_words;
   boolean _enabled;
 
   /** Current suggestions. The best suggestion is at index [0]. Elements are
@@ -46,14 +51,19 @@ public final class Suggestions
 
   /** Number of emoji suggestions considered when choosing the most used. */
   static final int EMOJI_QUERY_COUNT = 24;
+  /** Number of predictions considered for the next word. */
+  static final int PREDICTION_QUERY_COUNT = 32;
+  /** Whether the current suggestions are predictions of the next word. */
+  boolean _predicting = false;
 
   public Suggestions(Callback c, Config conf, PersonalDictionary personal,
-      UserHistory history)
+      UserHistory history, NextWords next_words)
   {
     _callback = c;
     _config = conf;
     _personal = personal;
     _history = history;
+    _next_words = next_words;
   }
 
   public void started()
@@ -64,7 +74,10 @@ public final class Suggestions
     if (_enabled)
       _personal.start();
     if (_enabled && _config.learn_words)
+    {
       _history.start();
+      _next_words.start();
+    }
   }
 
   /** Whether the words typed in the current editor should be remembered. Not
@@ -75,41 +88,61 @@ public final class Suggestions
       && _config.editor_config.personalized_learning;
   }
 
-  /** The user typed or chose [word]. It might contain spaces. */
-  public void learn(String word)
+  /** The user typed or chose [word]. It might contain spaces. [before] is the
+      text before the word, see [CurrentlyTypedWord.text_before()]. */
+  public void learn(String word, String before)
   {
     if (!learning())
       return;
+    List<String> context = NextWords.context(before);
     for (String w : word.split(" "))
+    {
       _history.learn(w);
+      _next_words.learn(context, w);
+    }
   }
 
   /** [word] was entered by mistake, for example by autocorrect. */
-  public void unlearn(String word)
+  public void unlearn(String word, String before)
   {
     if (!learning())
       return;
+    List<String> context = NextWords.context(before);
     for (String w : word.split(" "))
+    {
       _history.unlearn(w);
+      _next_words.unlearn(context, w);
+    }
   }
 
-  /** Called when [s] is entered. Returns whether it was the emoji
-      suggestion. */
-  public boolean emoji_entered(String s)
+  /** Called when [s] is entered from a suggestion, [before] is the text before
+      the word it replaces. Returns whether it was an emoji suggestion. */
+  public boolean emoji_entered(String s, String before)
   {
-    if (s == null || !s.equals(emoji_suggestion))
+    if (s == null || !(s.equals(emoji_suggestion)
+          || (_predicting && NextWords.is_emoji(s))))
       return false;
     EmojiUsage u = EmojiUsage.get_loaded();
     if (u != null && learning())
       u.used(s);
+    emoji_typed(s, before);
     return true;
+  }
+
+  /** An emoji was typed after [before], for example from the emoji pane. */
+  public void emoji_typed(String s, String before)
+  {
+    if (learning())
+      _next_words.learn(NextWords.context(before), s);
   }
 
   /** Forget a learned word, for example when the user long presses it. Returns
       whether it was known. */
   public boolean forget(String word)
   {
-    return _history.forget(word);
+    boolean in_history = _history.forget(word);
+    boolean predicted = _next_words.forget(word);
+    return in_history || predicted;
   }
 
   /** The history that should be used for ranking. */
@@ -118,31 +151,42 @@ public final class Suggestions
     return _config.learn_words ? _history : UserHistory.EMPTY;
   }
 
-  public void currently_typed_word(String word)
+  /** The history of the next words that should be used. */
+  NextWords next_words()
   {
-    currently_typed_word(word, null);
+    return _config.learn_words ? _next_words : NextWords.EMPTY;
+  }
+
+  /** [before] is the text before the word, used to predict it. See
+      [CurrentlyTypedWord.text_before()]. */
+  public void currently_typed_word(String word, String before)
+  {
+    currently_typed_word(word, null, before);
   }
 
   /** [original] is the word that was typed before being autocorrected into
       [word] or [null]. It's suggested first, to undo the correction. */
-  public void currently_typed_word(String word, String original)
+  public void currently_typed_word(String word, String original, String before)
   {
     if (!_enabled)
       return;
     clear();
-    if (word.length() >= 2 && _config.current_dictionary != null)
-      query_suggestions(word);
-    if (original != null)
-      add_first(original);
     if (_clipboard != null)
     {
       if (word.isEmpty())
         _clipboard_label = _clipboard.label();
       else
         _clipboard.dismiss();
-      if (_clipboard_label != null)
-        suggestions[0] = _clipboard_label;
     }
+    List<String> context = NextWords.context(before);
+    if (word.isEmpty())
+      predict(context);
+    else if (word.length() >= 2 && _config.current_dictionary != null)
+      query_suggestions(word, context);
+    if (original != null)
+      add_first(original);
+    if (_clipboard_label != null)
+      suggestions[0] = _clipboard_label;
     _callback.set_suggestions(this);
   }
 
@@ -189,6 +233,7 @@ public final class Suggestions
     return count == 0 && _unknown_word == null && _clipboard_label == null;
   }
 
+
   /** Whether the first suggestion is an other way to write the typed word and
       not the rest of it. It's not the case of abbreviations. */
   public boolean is_safe_correction()
@@ -220,13 +265,79 @@ public final class Suggestions
     _unknown_word = null;
     _clipboard_label = null;
     _safe_correction = false;
+    _predicting = false;
   }
 
-  void query_suggestions(String word)
+  /** Suggest the words and emojis that usually follow [context]. Words come
+      first, the most likely emoji is in [emoji_suggestion]. When the clipboard
+      is suggested, it takes the first place. */
+  void predict(List<String> context)
+  {
+    if (context.isEmpty())
+      return;
+    boolean sentence_start = context.get(context.size() - 1)
+      .equals(NextWords.START);
+    List<String> words = new ArrayList<String>();
+    List<String> emojis = new ArrayList<String>();
+    for (NextWords.Prediction p :
+        next_words().predict(context, PREDICTION_QUERY_COUNT))
+    {
+      if (NextWords.is_emoji(p.word))
+      {
+        if (emoji_suggestion == null)
+          emoji_suggestion = p.word;
+        else
+          emojis.add(p.word);
+      }
+      else if (p.count >= 2 || is_known(p.word))
+      {
+        String w = sentence_start ? WordSearch.capitalize(p.word) : p.word;
+        if (!words.contains(w))
+          words.add(w);
+      }
+    }
+    // Leave room for the clipboard suggestion.
+    int first = (_clipboard_label != null) ? 1 : 0;
+    count = Math.min(words.size(), MAX_COUNT - first);
+    for (int i = 0; i < count; i++)
+      suggestions[first + i] = words.get(i);
+    for (int i = count; i < words.size() && more.size() < MAX_MORE; i++)
+      more.add(words.get(i));
+    for (int i = 0; i < emojis.size() && more.size() < MAX_MORE; i++)
+      more.add(emojis.get(i));
+    _predicting = count > 0 || emoji_suggestion != null;
+  }
+
+  /** Whether [word] is in the dictionary, in the personal dictionary or was
+      typed enough times. Predictions for words typed once might be typos. */
+  boolean is_known(String word)
+  {
+    String n = WordSearch.normalize(word);
+    if (_personal.words().find(n) != null || history().find(n) != null)
+      return true;
+    Cdict dict = _config.current_dictionary;
+    return dict != null && (dict.find(word.toLowerCase(Locale.ROOT)).found
+        || dict.find(n).found || dict.find(WordSearch.capitalize(n)).found);
+  }
+
+  /** The words likely to follow [context], by normalized form, with how
+      strongly. Used to rank the completions and corrections. */
+  Map<String, NextWords.Prediction> followers(List<String> context)
+  {
+    Map<String, NextWords.Prediction> m =
+      new HashMap<String, NextWords.Prediction>();
+    for (NextWords.Prediction p :
+        next_words().predict(context, PREDICTION_QUERY_COUNT))
+      if (!NextWords.is_emoji(p.word) && (p.count >= 2 || is_known(p.word)))
+        m.put(WordSearch.normalize(p.word), p);
+    return m;
+  }
+
+  void query_suggestions(String word, List<String> context)
   {
     WordSearch s = WordSearch.search(_config.current_dictionary,
-        _personal.words(), history(), _config.key_neighbors, word,
-        MAX_COUNT + MAX_MORE);
+        _personal.words(), history(), followers(context),
+        _config.key_neighbors, word, MAX_COUNT + MAX_MORE);
     List<String> results = s.results;
     if (!s.known && !s.is_prefix && can_add(word))
       _unknown_word = word;

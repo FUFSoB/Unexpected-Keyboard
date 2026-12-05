@@ -34,6 +34,7 @@ import juloo.cdict.Cdict;
 import juloo.keyboard2.dict.Dictionaries;
 import juloo.keyboard2.dict.DictionariesActivity;
 import juloo.keyboard2.dict.DictionarySwitcher;
+import juloo.keyboard2.dict.NextWords;
 import juloo.keyboard2.dict.PersonalDictionary;
 import juloo.keyboard2.dict.UserHistory;
 import juloo.keyboard2.prefs.LayoutsPreference;
@@ -64,6 +65,7 @@ public class Keyboard2 extends InputMethodService
   private Dictionaries _dictionaries;
   private PersonalDictionary _personal_dictionary;
   private UserHistory _user_history;
+  private NextWords _next_words;
   private ViewGroup _emojiPane = null;
   private ViewGroup _clipboard_pane = null;
   private Handler _handler;
@@ -170,8 +172,9 @@ public class Keyboard2 extends InputMethodService
     Receiver recvr = this.new Receiver();
     _personal_dictionary = new PersonalDictionary(this, _handler);
     _user_history = new UserHistory(this, _handler);
+    _next_words = new NextWords(this, _handler);
     _suggestions = new Suggestions(recvr, _config, _personal_dictionary,
-        _user_history);
+        _user_history, _next_words);
     _suggestions.set_clipboard(new ClipboardSuggestion(this));
     _keyeventhandler = new KeyEventHandler(_config, recvr, _suggestions);
     KeyValue.Stateful._handler = recvr;
@@ -191,6 +194,7 @@ public class Keyboard2 extends InputMethodService
     _foldStateTracker.close();
     _personal_dictionary.stop();
     _user_history.stop();
+    _next_words.stop();
   }
 
   private void create_keyboard_view()

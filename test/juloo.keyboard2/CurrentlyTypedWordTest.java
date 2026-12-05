@@ -110,4 +110,34 @@ public class CurrentlyTypedWordTest
     w.typed("p");
     assertEquals(' ', w.char_after());
   }
+
+  @Test
+  public void text_before()
+  {
+    // Short text, it's the beginning.
+    set_text("hello wor", "");
+    assertEquals("\nhello ", w.text_before());
+    assertEquals("\nhello wor", w.text_before_cursor());
+    w.typed("ld");
+    w.typed(" ");
+    assertEquals("\nhello world ", w.text_before());
+    w.typed("ab");
+    assertEquals("\nhello world ", w.text_before());
+    // Removing the space before the word.
+    w.remove_surrounding_text(3, 0);
+    check("", 0);
+    assertEquals("\nhello world", w.text_before());
+    w.typed(".");
+    assertEquals("\nhello world.", w.text_before());
+    // Not known
+    w.set_current_word(null, null);
+    assertEquals("", w.text_before());
+    w.typed("one two ");
+    assertEquals("one two ", w.text_before());
+    // Limited length
+    for (int i = 0; i < 20; i++)
+      w.typed("word ");
+    assertEquals(CurrentlyTypedWord.TEXT_BEFORE_LENGTH, w.text_before().length());
+    assertTrue(w.text_before().endsWith("word word "));
+  }
 }

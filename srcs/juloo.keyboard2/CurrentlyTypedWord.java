@@ -42,6 +42,12 @@ public final class CurrentlyTypedWord
       typing. */
   String _context_before = null;
   public static final int CONTEXT_BEFORE_LENGTH = 16;
+  /** The text before the current word, estimated locally like [_cursor], at
+      most [TEXT_BEFORE_LENGTH] characters. Starts with a newline if it's the
+      beginning of the text. Empty when not known. Used to predict the next
+      word. */
+  final StringBuilder _before = new StringBuilder();
+  public static final int TEXT_BEFORE_LENGTH = 48;
 
   /** Number of characters queried on each side of the cursor. Longer words would
       be truncated and partially replaced by suggestions. */
@@ -87,6 +93,19 @@ public final class CurrentlyTypedWord
     return _context_before;
   }
 
+  /** The text before the current word, see [_before]. */
+  public String text_before()
+  {
+    return _before.toString();
+  }
+
+  /** The text before the cursor, including the beginning of the current
+      word. */
+  public String text_before_cursor()
+  {
+    return _before.toString() + _w.substring(0, Math.max(_w.length() + _w_cursor, 0));
+  }
+
   /** The keyboard moved the cursor after the character that followed the
       current word. */
   public void skipped_char_after()
@@ -94,6 +113,9 @@ public final class CurrentlyTypedWord
     if (!_enabled)
       return;
     _cursor += 1;
+    append_before(_w);
+    if (_char_after != '\0')
+      _before.append(_char_after);
     _w.setLength(0);
     _w_cursor = 0;
     _char_after = '\0';
@@ -179,6 +201,12 @@ public final class CurrentlyTypedWord
       return;
     int len = _w.length();
     int c = len + _w_cursor;
+    // Removing text before the word.
+    if (remove_before > c)
+    {
+      int b = _before.length();
+      _before.setLength(Math.max(b - (remove_before - Math.max(c, 0)), 0));
+    }
     _w.delete(Math.max(c - remove_before, 0), Math.max(Math.min(c + remove_after, len), 0));
     _cursor -= remove_before;
     _w_cursor = Math.min(_w_cursor + remove_after, 0);
@@ -213,11 +241,22 @@ public final class CurrentlyTypedWord
     int word_pos = Math.max(_w.length() + _w_cursor, 0);
     if (insert_start > 0)
     {
+      // The word ended, it's now before the new word.
+      append_before(_w.subSequence(0, word_pos));
+      append_before(s.subSequence(start, insert_start));
       // Keep the part of the word that is after the cursor.
       _w.delete(0, word_pos);
       word_pos = 0;
     }
     _w.insert(word_pos, s, insert_start, end);
+  }
+
+  void append_before(CharSequence s)
+  {
+    _before.append(s);
+    int extra = _before.length() - TEXT_BEFORE_LENGTH;
+    if (extra > 0)
+      _before.delete(0, extra);
   }
 
   void type_chars(CharSequence s)
@@ -283,8 +322,12 @@ public final class CurrentlyTypedWord
     _w_cursor = 0;
     _char_after = '\0';
     _context_before = null;
+    _before.setLength(0);
     if (before != null)
     {
+      // Less text than requested, it's the beginning.
+      if (before.length() < CONTEXT_LENGTH)
+        _before.append('\n');
       int saved_cursor = _cursor;
       type_chars(before);
       _cursor = saved_cursor;

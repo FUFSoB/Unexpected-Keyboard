@@ -185,6 +185,7 @@ public class SettingsActivity extends PreferenceActivity
         public void onClick(DialogInterface _dialog, int _which)
         {
           juloo.keyboard2.dict.UserHistory.forget_all(SettingsActivity.this);
+          juloo.keyboard2.dict.NextWords.forget_all(SettingsActivity.this);
           EmojiUsage.instance(SettingsActivity.this).forget_all();
           show_toast(getString(R.string.forget_learned_words_done));
         }
