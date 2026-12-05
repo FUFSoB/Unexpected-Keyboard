@@ -33,6 +33,10 @@ public final class Suggestions
   /** Unknown word that can be added to the personal dictionary. [null] if the
       current word is known or might be incomplete. */
   String _unknown_word = null;
+  ClipboardSuggestion _clipboard = null;
+  /** The clipboard suggestion shown in place of the first suggestion when no
+      word is typed or [null]. */
+  String _clipboard_label = null;
   boolean _safe_correction = false;
   static final String ADD_WORD_PREFIX = "+ ";
 
@@ -112,18 +116,69 @@ public final class Suggestions
 
   public void currently_typed_word(String word)
   {
+    currently_typed_word(word, null);
+  }
+
+  /** [original] is the word that was typed before being autocorrected into
+      [word] or [null]. It's suggested first, to undo the correction. */
+  public void currently_typed_word(String word, String original)
+  {
     if (!_enabled)
       return;
     clear();
     if (word.length() >= 2 && _config.current_dictionary != null)
       query_suggestions(word);
+    if (original != null)
+      add_first(original);
+    if (_clipboard != null)
+    {
+      if (word.isEmpty())
+        _clipboard_label = _clipboard.label();
+      else
+        _clipboard.dismiss();
+      if (_clipboard_label != null)
+        suggestions[0] = _clipboard_label;
+    }
     _callback.set_suggestions(this);
+  }
+
+  /** Suggest the content of the clipboard when no word is typed. */
+  public void set_clipboard(ClipboardSuggestion c)
+  {
+    _clipboard = c;
+  }
+
+  /** If [suggestion] is the clipboard suggestion, return the text to paste and
+      stop suggesting it. Otherwise, return [null]. */
+  public String clipboard_text(String suggestion)
+  {
+    if (_clipboard == null || _clipboard_label == null)
+      return null;
+    String text = _clipboard.text_for(suggestion);
+    if (text != null)
+      _clipboard.dismiss();
+    return text;
+  }
+
+  /** Put [word] in front of the other suggestions. */
+  void add_first(String word)
+  {
+    int last = (_unknown_word == null) ? MAX_COUNT : MAX_COUNT - 1;
+    List<String> words = new ArrayList<String>();
+    words.add(word);
+    for (int i = 0; i < count; i++)
+      if (!suggestions[i].equals(word))
+        words.add(suggestions[i]);
+    count = Math.min(words.size(), last);
+    for (int i = 0; i < count; i++)
+      suggestions[i] = words.get(i);
+    _safe_correction = false;
   }
 
   /** Whether there is nothing to show. */
   public boolean is_empty()
   {
-    return count == 0 && _unknown_word == null;
+    return count == 0 && _unknown_word == null && _clipboard_label == null;
   }
 
   /** Whether the first suggestion is an other way to write the typed word and
@@ -154,6 +209,7 @@ public final class Suggestions
       suggestions[i] = null;
     emoji_suggestion = null;
     _unknown_word = null;
+    _clipboard_label = null;
     _safe_correction = false;
   }
 

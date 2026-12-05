@@ -64,6 +64,26 @@ public class CurrentlyTypedWordTest
     check("abworld", -5);
   }
 
+  @Test
+  public void hyphen()
+  {
+    w.typed("что");
+    w.typed("-");
+    check("что-", 0);
+    w.typed("нибудь");
+    check("что-нибудь", 0);
+    w.typed(" - a");
+    check("a", 0);
+    w.typed(" -b");
+    check("b", 0);
+    set_text("one что", "-нибудь two");
+    check("что-нибудь", -7);
+    set_text("one что", "- two");
+    check("что", 0);
+    set_text("well-kn", "own");
+    check("well-known", -3);
+  }
+
   /** The sequence of calls made when a suggestion is entered. */
   @Test
   public void replace_in_the_middle()

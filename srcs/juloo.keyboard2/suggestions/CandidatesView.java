@@ -7,6 +7,10 @@ import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.os.Build.VERSION;
 import android.text.InputType;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.TextPaint;
+import android.text.style.MetricAffectingSpan;
 import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.View;
@@ -21,6 +25,7 @@ import juloo.keyboard2.Config;
 import juloo.keyboard2.KeyValue;
 import juloo.keyboard2.Pointers;
 import juloo.keyboard2.R;
+import juloo.keyboard2.Theme;
 import juloo.keyboard2.dict.SupportedDictionaries;
 
 public class CandidatesView extends LinearLayout
@@ -86,7 +91,7 @@ public class CandidatesView extends LinearLayout
       TextView v = _item_views[i];
       if (_items[i] != null)
       {
-        v.setText(_items[i]);
+        v.setText(label_text(_items[i]));
         v.setVisibility(View.VISIBLE);
       }
       else
@@ -98,6 +103,30 @@ public class CandidatesView extends LinearLayout
       (should_show_dictionary_switch && s.is_empty()) ? View.VISIBLE : View.GONE;
     _dictionary_switch_button.setVisibility(dict_vis);
     _lang_name_view.setVisibility(dict_vis);
+  }
+
+  /** The clipboard icon of the clipboard suggestion is in the key font. */
+  CharSequence label_text(String item)
+  {
+    if (!ClipboardSuggestion.is_label(item))
+      return item;
+    SpannableString s = new SpannableString(item);
+    s.setSpan(new TypefaceSpan(Theme.getKeyFont(getContext())), 0, 1,
+        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    return s;
+  }
+
+  static final class TypefaceSpan extends MetricAffectingSpan
+  {
+    final Typeface _typeface;
+
+    public TypefaceSpan(Typeface t) { _typeface = t; }
+
+    @Override
+    public void updateDrawState(TextPaint p) { p.setTypeface(_typeface); }
+
+    @Override
+    public void updateMeasureState(TextPaint p) { p.setTypeface(_typeface); }
   }
 
   /** Show a message in place of the candidates until they change. Toasts are
@@ -265,11 +294,13 @@ public class CandidatesView extends LinearLayout
         });
   }
 
-  /** Whether the candidates view should be shown for a given editor. */
+  /** Whether the candidates view should be shown for a given editor. The
+      [NO_SUGGESTIONS] flag is ignored, like other keyboards do: it's set by many
+      search fields and the address bar of browsers. These fields are not
+      autocorrected, see [EditorConfig.expects_autocorrect]. */
   public static boolean should_show(EditorInfo info)
   {
     int variation = info.inputType & InputType.TYPE_MASK_VARIATION;
-    int flags = info.inputType & InputType.TYPE_MASK_FLAGS;
     switch (info.inputType & InputType.TYPE_MASK_CLASS)
     {
       case InputType.TYPE_CLASS_TEXT:
@@ -280,15 +311,6 @@ public class CandidatesView extends LinearLayout
           case InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD:
             return false;
           default:
-            /* Editor requested that we don't show suggestions. Enable
-               suggestions anyway when the flags [NO_SUGGESTIONS] and
-               [AUTO_CORRECT] are present at the same time. This happens with
-               Google Keep. */
-            if ((flags &
-                  (InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-                   | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT))
-                == InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
-              return false;
             return true;
         }
       case InputType.TYPE_CLASS_NUMBER:

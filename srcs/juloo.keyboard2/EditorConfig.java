@@ -132,8 +132,13 @@ public final class EditorConfig
       case InputType.TYPE_TEXT_VARIATION_FILTER:
         return false;
       default:
-        return (t & (InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
-              | InputType.TYPE_TEXT_FLAG_MULTI_LINE)) != 0;
+        // Suggestions are shown despite [NO_SUGGESTIONS] but there is no
+        // autocorrection, unless [AUTO_CORRECT] is also set, which happens
+        // with Google Keep.
+        if ((t & InputType.TYPE_TEXT_FLAG_AUTO_CORRECT) != 0)
+          return true;
+        return (t & InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) == 0
+          && (t & InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0;
     }
   }
 

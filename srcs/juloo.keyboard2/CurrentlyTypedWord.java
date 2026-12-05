@@ -37,6 +37,11 @@ public final class CurrentlyTypedWord
   /** The character that follows the current word. ['\0'] at the end of the text
       or if it's not known. */
   char _char_after = '\0';
+  /** The text before the current word, at most [CONTEXT_BEFORE_LENGTH]
+      characters. Only known after the editor was queried, [null] after
+      typing. */
+  String _context_before = null;
+  public static final int CONTEXT_BEFORE_LENGTH = 16;
 
   /** Number of characters queried on each side of the cursor. Longer words would
       be truncated and partially replaced by suggestions. */
@@ -75,6 +80,36 @@ public final class CurrentlyTypedWord
     return _char_after;
   }
 
+  /** The text before the current word if it was queried to the editor and
+      nothing was typed since, [null] otherwise. */
+  public String context_before()
+  {
+    return _context_before;
+  }
+
+  /** The keyboard moved the cursor after the character that followed the
+      current word. */
+  public void skipped_char_after()
+  {
+    if (!_enabled)
+      return;
+    _cursor += 1;
+    _w.setLength(0);
+    _w_cursor = 0;
+    _char_after = '\0';
+    _context_before = null;
+    callback();
+  }
+
+  /** The last [CONTEXT_BEFORE_LENGTH] characters of [before] that are before the
+      last [word_len] characters. */
+  public static String context_before(CharSequence before, int word_len)
+  {
+    int end = Math.max(before.length() - word_len, 0);
+    return before.subSequence(Math.max(end - CONTEXT_BEFORE_LENGTH, 0), end)
+      .toString();
+  }
+
   public void started(Config conf, InputConnection ic)
   {
     _ic = ic;
@@ -93,6 +128,7 @@ public final class CurrentlyTypedWord
     if (!_enabled)
       return;
     _has_selection = false;
+    _context_before = null;
     type_chars(s);
     callback();
   }
@@ -146,6 +182,7 @@ public final class CurrentlyTypedWord
     _w.delete(Math.max(c - remove_before, 0), Math.max(Math.min(c + remove_after, len), 0));
     _cursor -= remove_before;
     _w_cursor = Math.min(_w_cursor + remove_after, 0);
+    _context_before = null;
     callback();
   }
 
@@ -161,14 +198,17 @@ public final class CurrentlyTypedWord
     int insert_start = 0;
     // [_cursor] counts UTF-16 units like the editor does.
     _cursor += end - start;
+    int word_pos_before = _w.length() + _w_cursor;
+    int prev = (word_pos_before > 0) ? _w.charAt(word_pos_before - 1) : ' ';
     for (int i = start; i < end;)
     {
       int c = Character.codePointAt(s, i);
       i += Character.charCount(c);
       // [i >= end] might happen when the cursor is in the middle of a
       // surrogate pair
-      if (!is_word_char(c) && i <= end)
+      if (!is_word_char(c) && !is_inner_hyphen(prev, c) && i <= end)
         insert_start = i;
+      prev = c;
     }
     int word_pos = Math.max(_w.length() + _w_cursor, 0);
     if (insert_start > 0)
@@ -190,13 +230,21 @@ public final class CurrentlyTypedWord
   int append_chars(CharSequence s, int start, int end)
   {
     int i = start;
+    int len = _w.length();
+    int prev = (len > 0) ? _w.charAt(len - 1) : ' ';
     while (i < end)
     {
       int c = Character.codePointAt(s, i);
-      if (!is_word_char(c))
+      int next_i = i + Character.charCount(c);
+      // A hyphen after the cursor is part of the word only if a letter
+      // follows.
+      boolean hyphen = is_inner_hyphen(prev, c) && next_i < end
+        && is_word_char(Character.codePointAt(s, next_i));
+      if (!is_word_char(c) && !hyphen)
         break;
       _w.appendCodePoint(c);
-      i += Character.charCount(c);
+      prev = c;
+      i = next_i;
     }
     return i - start;
   }
@@ -234,11 +282,13 @@ public final class CurrentlyTypedWord
     _w.setLength(0);
     _w_cursor = 0;
     _char_after = '\0';
+    _context_before = null;
     if (before != null)
     {
       int saved_cursor = _cursor;
       type_chars(before);
       _cursor = saved_cursor;
+      _context_before = context_before(before, _w.length());
       if (after != null)
       {
         int len = append_chars(after, 0, after.length());
@@ -272,6 +322,19 @@ public final class CurrentlyTypedWord
   public static boolean is_word_char(int c)
   {
     return Character.isLetterOrDigit(c) || (c == '\'');
+  }
+
+  /** A hyphen that follows a letter is part of the word, like in
+      "что-нибудь" or "well-known". */
+  static boolean is_inner_hyphen(int prev, int c)
+  {
+    return c == '-' && Character.isLetterOrDigit(prev);
+  }
+
+  /** Whether the word ends with a hyphen, which is not a complete word. */
+  public static boolean ends_with_hyphen(String w)
+  {
+    return w.length() > 0 && w.charAt(w.length() - 1) == '-';
   }
 
   public static interface Callback

@@ -39,6 +39,7 @@ import juloo.keyboard2.dict.UserHistory;
 import juloo.keyboard2.prefs.LayoutsPreference;
 import juloo.keyboard2.suggestions.AutofillView;
 import juloo.keyboard2.suggestions.CandidatesView;
+import juloo.keyboard2.suggestions.ClipboardSuggestion;
 import juloo.keyboard2.suggestions.KeyNeighbors;
 import juloo.keyboard2.suggestions.Suggestions;
 
@@ -165,6 +166,7 @@ public class Keyboard2 extends InputMethodService
     _user_history = new UserHistory(this, _handler);
     _suggestions = new Suggestions(recvr, _config, _personal_dictionary,
         _user_history);
+    _suggestions.set_clipboard(new ClipboardSuggestion(this));
     _keyeventhandler = new KeyEventHandler(_config, recvr, _suggestions);
     KeyValue.Stateful._handler = recvr;
     _config.handler = _keyeventhandler;

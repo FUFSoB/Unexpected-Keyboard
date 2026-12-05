@@ -10,8 +10,10 @@ import android.view.KeyEvent;
 import android.view.inputmethod.ExtractedText;
 import android.view.inputmethod.ExtractedTextRequest;
 import android.view.inputmethod.InputConnection;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import juloo.keyboard2.suggestions.Suggestions;
@@ -158,6 +160,13 @@ public final class KeyEventHandler
     // Completion keys without a suggestion.
     if (text.isEmpty())
       return;
+    String clip = _suggestions.clipboard_text(text);
+    if (clip != null)
+    {
+      send_text(clip);
+      _last_action = LastAction.OTHER;
+      return;
+    }
     // Don't add a space in the middle of the text.
     char after = _typedword.char_after();
     boolean add_space = _config.suggestions_add_space
@@ -168,11 +177,26 @@ public final class KeyEventHandler
       _suggestions.add_to_personal_dictionary(word_to_add);
       text = word_to_add;
     }
-    if (!_suggestions.emoji_entered(text))
+    Correction reverted = (_revertable != null
+        && text.equals(_revertable.original)) ? _revertable : null;
+    if (reverted != null)
+      reject_correction(reverted.original, reverted.word);
+    else if (!_suggestions.emoji_entered(text))
       _suggestions.learn(text);
     replace_typed_word(text, add_space ? " " : "", false);
     if (add_space)
       _auto_space_cursor = _typedword.cursor();
+    else if (after == ' ')
+    {
+      // Continue typing after the word, like after an added space.
+      InputConnection conn = _recv.getCurrentInputConnection();
+      int c = _typedword.cursor() + 1;
+      if (conn != null && conn.setSelection(c, c))
+      {
+        _typedword.skipped_char_after();
+        _auto_space_cursor = c;
+      }
+    }
     // The candidates view doesn't go through [key_up].
     _last_action = LastAction.SUGGESTION_ENTERED;
   }
@@ -184,6 +208,7 @@ public final class KeyEventHandler
     String old = _typedword.get();
     int cur_rel = _typedword.cursor_relative();
     String text = word + suffix;
+    String context = autocorrect ? query_context_before(old.length()) : null;
     _next_last_action = LastAction.SUGGESTION_ENTERED;
     replace_surrounding_text(old.length() + cur_rel, -cur_rel, text);
     // There's nothing to undo if the word didn't change.
@@ -193,6 +218,8 @@ public final class KeyEventHandler
     last_replacement_suffix = suffix;
     last_replacement_cursor = _typedword.cursor();
     last_replacement_autocorrect = autocorrect;
+    if (autocorrect && last_replaced_word != null && context != null)
+      remember_correction(new Correction(word, old, context));
   }
 
   @Override
@@ -204,7 +231,9 @@ public final class KeyEventHandler
   @Override
   public void currently_typed_word(String word)
   {
-    _suggestions.currently_typed_word(word);
+    _revertable = find_correction(word, _typedword.context_before());
+    _suggestions.currently_typed_word(word,
+        (_revertable == null) ? null : _revertable.original);
   }
 
   public void dictionary_changed()
@@ -628,6 +657,80 @@ public final class KeyEventHandler
       corrected again. This is not persisted. */
   final Set<String> _autocorrect_rejected = new HashSet<String>();
 
+  /** The autocorrection was not wanted, what was typed probably was. */
+  void reject_correction(String original, String replacement)
+  {
+    _autocorrect_rejected.add(original.toLowerCase(Locale.ROOT));
+    _suggestions.unlearn(replacement);
+    _suggestions.learn(original);
+    Iterator<Correction> it = _corrections.iterator();
+    while (it.hasNext())
+    {
+      Correction c = it.next();
+      if (c.word.equals(replacement) && c.original.equals(original))
+        it.remove();
+    }
+  }
+
+  /** A word that was autocorrected. It's recognized when the cursor comes
+      back to it by the text before it, which changes less often than its
+      position. */
+  static final class Correction
+  {
+    public final String word;
+    public final String original;
+    public final String context_before;
+
+    public Correction(String w, String o, String c)
+    {
+      word = w;
+      original = o;
+      context_before = c;
+    }
+  }
+
+  /** The last autocorrections, the most recent last. Not persisted. */
+  final List<Correction> _corrections = new ArrayList<Correction>();
+  static final int MAX_CORRECTIONS = 32;
+  /** The correction of the word under the cursor, which can be undone by
+      choosing the original word in the suggestions. */
+  Correction _revertable = null;
+
+  void remember_correction(Correction c)
+  {
+    _corrections.remove(find_correction(c.word, c.context_before));
+    _corrections.add(c);
+    if (_corrections.size() > MAX_CORRECTIONS)
+      _corrections.remove(0);
+  }
+
+  /** The correction of [word] that follows [context_before] or [null]. */
+  Correction find_correction(String word, String context_before)
+  {
+    if (context_before == null || word.isEmpty())
+      return null;
+    for (int i = _corrections.size() - 1; i >= 0; i--)
+    {
+      Correction c = _corrections.get(i);
+      if (c.word.equals(word) && c.context_before.equals(context_before))
+        return c;
+    }
+    return null;
+  }
+
+  /** The text before the [word_len] characters before the cursor. */
+  String query_context_before(int word_len)
+  {
+    InputConnection conn = _recv.getCurrentInputConnection();
+    if (conn == null)
+      return null;
+    CharSequence before = conn.getTextBeforeCursor(
+        word_len + CurrentlyTypedWord.CONTEXT_BEFORE_LENGTH, 0);
+    if (before == null)
+      return null;
+    return CurrentlyTypedWord.context_before(before, word_len);
+  }
+
   /** Cursor position after a suggestion was entered and a space was added
       automatically. [-1] if the last key did something else. */
   int _auto_space_cursor = -1;
@@ -662,7 +765,8 @@ public final class KeyEventHandler
     String typed = _typedword.get();
     // Quotes and possessives like "students'" are not typos.
     if (typed.isEmpty() || is_apostrophe(typed.charAt(0))
-        || is_apostrophe(typed.charAt(typed.length() - 1)))
+        || is_apostrophe(typed.charAt(typed.length() - 1))
+        || CurrentlyTypedWord.ends_with_hyphen(typed))
       return null;
     String w = _suggestions.suggestions[0];
     // Don't replace the typed word if unecessary to avoid flickering
@@ -705,10 +809,12 @@ public final class KeyEventHandler
   void learn_typed_word()
   {
     // A chosen suggestion was already learned.
+    String w = _typedword.get();
     if (_last_action != LastAction.SUGGESTION_ENTERED
         && !_typedword.is_selection_not_empty()
-        && _typedword.cursor_relative() == 0)
-      _suggestions.learn(_typedword.get());
+        && _typedword.cursor_relative() == 0
+        && !CurrentlyTypedWord.ends_with_hyphen(w))
+      _suggestions.learn(w);
   }
 
   /** Punctuation ends a word like the space bar does. */
@@ -766,12 +872,7 @@ public final class KeyEventHandler
         && last_replacement_cursor == _typedword.cursor()
         && !_typedword.is_selection_not_empty())
     {
-      if (last_replacement_autocorrect)
-        _autocorrect_rejected.add(last_replaced_word.toLowerCase(Locale.ROOT));
-      // The replacement was not wanted, what was typed probably was.
-      _suggestions.unlearn(last_replacement);
-      if (last_replacement_autocorrect)
-        _suggestions.learn(last_replaced_word);
+      reject_correction(last_replaced_word, last_replacement);
       _next_last_action = LastAction.SUGGESTION_UNDO;
       // Restore what was typed. The space that follows a suggestion chosen by
       // the user was not.

@@ -19,6 +19,7 @@ import android.view.WindowManager;
 import android.view.WindowMetrics;
 import java.util.Arrays;
 import java.util.List;
+import juloo.keyboard2.suggestions.ClipboardSuggestion;
 
 public class Keyboard2View extends View
   implements View.OnTouchListener, Pointers.IPointerEventHandler
@@ -382,7 +383,7 @@ public class Keyboard2View extends View
           }
         drawKeyFrame(canvas, x, y, keyW, keyH, tc_key);
         if (k.keys[0] != null)
-          drawLabel(canvas, k.keys[0], keyW / 2f + x, y, keyH, isKeyDown, tc_key);
+          drawLabel(canvas, k.keys[0], keyW / 2f + x, y, keyW, keyH, isKeyDown, tc_key);
         for (int i = 1; i < 9; i++)
         {
           if (k.keys[i] != null)
@@ -505,7 +506,7 @@ public class Keyboard2View extends View
   }
 
   private void drawLabel(Canvas canvas, KeyValue kv, float x, float y,
-      float keyH, boolean isKeyDown, Theme.Computed.Key tc)
+      float keyW, float keyH, boolean isKeyDown, Theme.Computed.Key tc)
   {
     kv = modifyKey(kv, _mods);
     if (kv == null)
@@ -518,7 +519,34 @@ public class Keyboard2View extends View
       && _config.handler.will_autocorrect();
     p.setFakeBoldText(highlight);
     p.setUnderlineText(highlight);
-    canvas.drawText(kv.getString(), x, (keyH - p.ascent() - p.descent()) / 2f + y, p);
+    String label = kv.getString();
+    float base = (keyH - p.ascent() - p.descent()) / 2f + y;
+    if (kv.getKind() == KeyValue.Kind.Stateful
+        && ClipboardSuggestion.is_label(label))
+    {
+      // The icon is in the key font, the text is centered with it. The label
+      // is made smaller to fit in the key.
+      String icon = label.substring(0, 1);
+      String text = label.substring(1);
+      Paint icon_p = tc.label_paint(true, labelColor(kv, isKeyDown, false),
+          textSize);
+      float width = icon_p.measureText(icon) + p.measureText(text);
+      float max_width = keyW - 2 * _config.keyPadding;
+      if (width > max_width)
+      {
+        float s = max_width / width;
+        p.setTextSize(textSize * s);
+        icon_p.setTextSize(textSize * s);
+        base = (keyH - p.ascent() - p.descent()) / 2f + y;
+      }
+      float icon_w = icon_p.measureText(icon);
+      float text_w = p.measureText(text);
+      float left = x - (icon_w + text_w) / 2f;
+      canvas.drawText(icon, left + icon_w / 2f, base, icon_p);
+      canvas.drawText(text, left + icon_w + text_w / 2f, base, p);
+      return;
+    }
+    canvas.drawText(label, x, base, p);
   }
 
   private void drawSubLabel(Canvas canvas, KeyValue kv, float x, float y,
