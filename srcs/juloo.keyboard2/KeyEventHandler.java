@@ -3,6 +3,8 @@ package juloo.keyboard2;
 import android.annotation.SuppressLint;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
+import android.util.SparseArray;
 import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
 import android.view.inputmethod.ExtractedText;
@@ -243,12 +245,20 @@ public final class KeyEventHandler
     send_keyevent(KeyEvent.ACTION_UP, keyCode, metaState);
   }
 
+  /** Time at which the last down event was sent for each key codes. */
+  final SparseArray<Long> _key_down_time = new SparseArray<Long>();
+
   void send_keyevent(int eventAction, int eventCode, int metaState)
   {
     InputConnection conn = _recv.getCurrentInputConnection();
     if (conn == null)
       return;
-    conn.sendKeyEvent(new KeyEvent(1, 1, eventAction, eventCode, 0,
+    // Some applications (eg. Chrome) crash when the time is not consistent.
+    long now = SystemClock.uptimeMillis();
+    if (eventAction == KeyEvent.ACTION_DOWN)
+      _key_down_time.put(eventCode, now);
+    long down_time = _key_down_time.get(eventCode, now);
+    conn.sendKeyEvent(new KeyEvent(down_time, now, eventAction, eventCode, 0,
           metaState, KeyCharacterMap.VIRTUAL_KEYBOARD, 0,
           KeyEvent.FLAG_SOFT_KEYBOARD | KeyEvent.FLAG_KEEP_TOUCH_MODE));
     if (eventAction == KeyEvent.ACTION_UP)
