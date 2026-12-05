@@ -9,6 +9,8 @@
     <string name="pref_category_layout">Расположение</string>
     <string name="pref_label_brightness">Изменить яркость клавиатуры</string>
     <string name="pref_keyboard_opacity">Изменить прозрачность фона</string>
+    <string name="pref_opaque_apps_title">Непрозрачный фон в приложениях</string>
+    <string name="pref_opaque_apps_summary">Некоторые приложения не рисуют под клавиатурой, и сквозь прозрачный фон мерцают старые кадры. По умолчанию Telegram</string>
     <string name="pref_key_opacity">Изменить прозрачность клавиш</string>
     <string name="pref_key_activated_opacity">Изменить прозрачность нажатой клавиши</string>
     <string name="pref_layout_e_system">Системные настройки</string>

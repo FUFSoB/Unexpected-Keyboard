@@ -25,6 +25,8 @@ public final class EditorConfig
   /** Whether to insert the content of the clipboard instead of sending the paste
       action, which is ignored by terminals. */
   public boolean should_paste_as_text = false;
+  /** Package of the application being typed into. Might be [null]. */
+  public String package_name = null;
 
   /** Autocapitalisation. */
   public int caps_mode; // Argument for [getCursorCapsMode()]
@@ -95,6 +97,7 @@ public final class EditorConfig
     }
     /* setSelection fallback */
     should_move_cursor_force_fallback = _should_move_cursor_force_fallback(info);
+    package_name = info.packageName;
     /* Autocapitalisation */
     caps_mode = info.inputType & TextUtils.CAP_MODE_SENTENCES;
     caps_initially_enabled = (info.initialCapsMode != 0);
@@ -158,6 +161,31 @@ public final class EditorConfig
       return true;
     // Godot editor: Doesn't handle setSelection() but returns true.
     return info.packageName.startsWith("org.godotengine.editor");
+  }
+
+  /** Telegram and the applications based on it. It clips the chat to the top of
+      the keyboard and its window has no background, a transparent keyboard
+      shows the content of old frames, which flickers. Telegram X is not
+      concerned. These are the default of the "opaque_apps" setting. */
+  public static boolean is_telegram(String package_name)
+  {
+    if (package_name == null)
+      return false;
+    if (package_name.startsWith("org.telegram."))
+      return true;
+    switch (package_name)
+    {
+      case "com.exteragram.messenger":
+      case "com.radolyn.ayugram":
+      case "it.octogram.android":
+      case "nekox.messenger":
+      case "tw.nekomimi.nekogram":
+      case "uz.unnarsx.cherrygram":
+      case "xyz.nextalone.nagram":
+        return true;
+      default:
+        return false;
+    }
   }
 
   /** Whether the caps state should be updated when input starts. [inputType]

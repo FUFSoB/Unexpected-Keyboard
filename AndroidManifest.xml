@@ -42,5 +42,10 @@
     <intent>
       <action android:name="android.view.InputMethod" />
     </intent>
+    <!-- To list the applications in the "opaque_apps" setting -->
+    <intent>
+      <action android:name="android.intent.action.MAIN" />
+      <category android:name="android.intent.category.LAUNCHER" />
+    </intent>
   </queries>
 </manifest>

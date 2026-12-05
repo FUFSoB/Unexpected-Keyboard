@@ -11,6 +11,8 @@
     <string name="pref_category_layout">Layout</string>
     <string name="pref_label_brightness">Adjust label brightness</string>
     <string name="pref_keyboard_opacity">Adjust keyboard background opacity</string>
+    <string name="pref_opaque_apps_title">Opaque background in some apps</string>
+    <string name="pref_opaque_apps_summary">Some apps don\'t draw behind the keyboard: through a transparent background, old images flicker. Telegram by default</string>
     <string name="pref_key_opacity">Adjust key opacity</string>
     <string name="pref_key_activated_opacity">Adjust pressed key opacity</string>
     <string name="pref_layout_e_system">System settings</string>

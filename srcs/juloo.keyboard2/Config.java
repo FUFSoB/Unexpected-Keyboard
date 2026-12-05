@@ -8,6 +8,7 @@ import android.util.TypedValue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import juloo.cdict.Cdict;
 import juloo.keyboard2.dict.Dictionaries;
 import juloo.keyboard2.prefs.CustomExtraKeysPreference;
@@ -182,6 +183,8 @@ public final class Config
     labelBrightness = _prefs.getInt("label_brightness", 100) * 255 / 100;
     // Keyboard opacity
     keyboardOpacity = _prefs.getInt("keyboard_opacity", 100) * 255 / 100;
+    if (is_opaque_app(_prefs, editor_config.package_name))
+      keyboardOpacity = 255;
     keyOpacity = _prefs.getInt("key_opacity", 100) * 255 / 100;
     keyActivatedOpacity = _prefs.getInt("key_activated_opacity", 100) * 255 / 100;
     // keyboard border settings
@@ -335,6 +338,17 @@ public final class Config
   public static Config globalConfig()
   {
     return _globalConfig;
+  }
+
+  /** Applications that don't draw behind the keyboard, which is then seen
+      flickering through a transparent background. Chosen in the settings, the
+      default is Telegram. */
+  public static boolean is_opaque_app(SharedPreferences prefs, String pkg)
+  {
+    if (pkg == null)
+      return false;
+    Set<String> apps = prefs.getStringSet("opaque_apps", null);
+    return (apps == null) ? EditorConfig.is_telegram(pkg) : apps.contains(pkg);
   }
 
   public static SharedPreferences globalPrefs()
