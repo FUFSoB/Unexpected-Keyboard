@@ -20,6 +20,8 @@ deva_alt: Layout includes some ASCII punctuation but not all, missing: #, $, %, 
 deva_inscript: Layout includes some ASCII punctuation but not all, missing: ", $, ', ^, _, `, |
 hebr_1_il: Layout includes some ASCII punctuation but not all, missing: (, ), <, >, [, ], {, }
 hebr_2_il: Layout includes some ASCII punctuation but not all, missing: (, ), <, >, [, ], {, }
+jpan_flick: Duplicate keys: removed
+jpan_flick: Layout redefines the bottom row but some important keys are missing, missing: ctrl, fn, loc alt, loc compose, loc end, loc home, loc meta, loc switch_clipboard, space, switch_recent
 kann_kannada: Layout includes some ASCII punctuation but not all, missing: #, $, %, (, ), *, +, /, <, =, >, [, \, ], ^, `, {, |, }, ~
 latin_kbdtuf_tr: Layout includes some ASCII punctuation but not all, missing: $
 latin_kbdtuf_tr: These keys are now added automatically, unexpected: f11_placeholder, f12_placeholder

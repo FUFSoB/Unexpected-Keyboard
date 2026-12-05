@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Japanese 12-key layout for flick input. Each key types the kana of a row
+of the gojūon: tap for the "a" column and swipe left, up, right or down for the
+"i", "u", "e" and "o" columns. The ゛゜ key cycles the last kana through its
+dakuten, handakuten and small forms.
+
+The other keys are arranged like on Gboard's 12-key layout. When nothing is
+being composed, the ゛゜ key shows a globe and goes back to the previous layout,
+like the key that replaces Fn in the bottom row of the other layouts. The space
+key is labelled 変換 while composing. Like the space bar of the other layouts,
+swipe it up or down to switch layout, left or right to move the cursor.
+Modifiers like Ctrl are left out, they are not useful with kana.
+
+The corners of the kana keys are "removed" so that diagonal flicks select the
+nearest kana and no extra key is placed there.
+
+The layout is made for one hand, it's not split on wide screens. It's replaced
+by the romaji layout on wide screens unless disabled in the settings. -->
+<keyboard name="日本語 フリック (Japanese flick)" script="kana" ime="ja"
+  bottom_row="false" embedded_number_row="true" locale_extra_keys="false"
+  split="false" wide_layout="jpan_qwerty_romaji">
+  <row>
+    <key role="action" c="switch_clipboard" n="config" s="loc change_method"/>
+    <key width="1.2" c="あ" w="い" n="う" e="え" s="お" nw="removed" ne="removed" sw="removed" se="removed"/>
+    <key width="1.2" c="か" w="き" n="く" e="け" s="こ" nw="removed" ne="removed" sw="removed" se="removed"/>
+    <key width="1.2" c="さ" w="し" n="す" e="せ" s="そ" nw="removed" ne="removed" sw="removed" se="removed"/>
+    <key role="action" c="backspace" w="delete_word" e="delete"/>
+  </row>
+  <row>
+    <key role="action" c="left" n="up" s="down" nw="loc page_up" sw="loc page_down"/>
+    <key width="1.2" c="た" w="ち" n="つ" e="て" s="と" nw="removed" ne="removed" sw="removed" se="removed"/>
+    <key width="1.2" c="な" w="に" n="ぬ" e="ね" s="の" nw="removed" ne="removed" sw="removed" se="removed"/>
+    <key width="1.2" c="は" w="ひ" n="ふ" e="へ" s="ほ" nw="removed" ne="removed" sw="removed" se="removed"/>
+    <key role="action" c="right" n="home" s="end"/>
+  </row>
+  <row>
+    <key role="action" c="switch_emoji" n="loc switch_greekmath"/>
+    <key width="1.2" c="ま" w="み" n="む" e="め" s="も" nw="removed" ne="removed" sw="removed" se="removed"/>
+    <key width="1.2" c="や" w="「" n="ゆ" e="」" s="よ" nw="removed" ne="removed" sw="removed" se="removed"/>
+    <key width="1.2" c="ら" w="り" n="る" e="れ" s="ろ" nw="removed" ne="removed" sw="removed" se="removed"/>
+    <key role="space_bar" c="ja_space" n="switch_forward" s="switch_backward" w="cursor_left" e="cursor_right"/>
+  </row>
+  <row>
+    <key role="action" c="switch_numeric"/>
+    <key width="1.2" c="ja_modify_or_switch" nw="removed" ne="removed" sw="removed" se="removed"/>
+    <key width="1.2" c="わ" w="を" n="ん" e="ー" s="〜" nw="removed" ne="removed" sw="removed" se="removed"/>
+    <key width="1.2" c="、" w="。" n="？" e="！" s="…" nw="removed" ne="removed" sw="removed" se="removed"/>
+    <key role="action" c="enter" n="action" sw="loc voice_typing"/>
+  </row>
+</keyboard>

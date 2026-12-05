@@ -15,6 +15,8 @@
       <ListPreference android:key="show_numpad" android:title="@string/pref_show_numpad_title" android:summary="%s" android:defaultValue="never" android:entries="@array/pref_show_numpad_entries" android:entryValues="@array/pref_show_numpad_values"/>
       <ListPreference android:key="numpad_layout" android:title="@string/pref_numpad_layout" android:summary="%s" android:defaultValue="high_first" android:entries="@array/pref_numpad_layout_entries" android:entryValues="@array/pref_numpad_layout_values"/>
       <ListPreference android:key="split_layout" android:title="@string/pref_split_layout" android:summary="%s" android:defaultValue="wide" android:entries="@array/pref_split_layout_entries" android:entryValues="@array/pref_split_layout_values"/>
+      <SwitchPreference android:key="use_wide_layouts" android:title="@string/pref_use_wide_layouts_title" android:summary="@string/pref_use_wide_layouts_summary" android:defaultValue="true"/>
+      <SwitchPreference android:key="ja_full_width_space" android:title="@string/pref_ja_full_width_space_title" android:summary="@string/pref_ja_full_width_space_summary" android:defaultValue="false"/>
       <ListPreference android:key="number_entry_layout" android:title="@string/pref_number_entry_title" android:summary="%s" android:defaultValue="pin" android:entries="@array/pref_number_entry_entries" android:entryValues="@array/pref_number_entry_values"/>
     </PreferenceScreen>
     <PreferenceScreen android:title="@string/pref_category_suggestions" android:summary="@string/pref_section_suggestions_summary" android:icon="@drawable/ic_pref_suggestions">

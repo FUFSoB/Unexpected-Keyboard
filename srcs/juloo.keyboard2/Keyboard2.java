@@ -12,6 +12,7 @@ import android.os.Build.VERSION;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
+import android.os.UserManager;
 import android.text.InputType;
 import android.util.Log;
 import android.util.LogPrinter;
@@ -28,6 +29,11 @@ import java.util.AbstractMap.SimpleEntry;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.io.Reader;
+import java.io.Writer;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Set;
 import juloo.cdict.Cdict;
@@ -38,6 +44,11 @@ import juloo.keyboard2.dict.NextWords;
 import juloo.keyboard2.dict.PersonalDictionary;
 import juloo.keyboard2.dict.UserHistory;
 import juloo.keyboard2.prefs.LayoutsPreference;
+import juloo.keyboard2.ja.Composer;
+import juloo.keyboard2.ja.ConversionHistory;
+import juloo.keyboard2.ja.DictionaryLoader;
+import juloo.keyboard2.ja.JaDictionary;
+import juloo.keyboard2.ja.Lattice;
 import juloo.keyboard2.suggestions.AutofillView;
 import juloo.keyboard2.suggestions.CandidatesView;
 import juloo.keyboard2.suggestions.ClipboardSuggestion;
@@ -93,7 +104,93 @@ public class Keyboard2 extends InputMethodService
       layout = _config.layouts.get(layout_i);
     if (layout == null)
       layout = _localeTextLayout;
+    if (layout.wide_layout != null && _config.wide_screen
+        && _config.use_wide_layouts)
+    {
+      KeyboardData wide = wide_layout(layout.wide_layout);
+      if (wide != null)
+        layout = wide;
+    }
     return layout;
+  }
+
+  /** Kana to kanji conversion, loaded when Japanese input is first used. */
+  private Composer.Converter _ja_converter = null;
+  private boolean _ja_converter_loaded = false;
+
+  /** Conversions chosen by the user, loaded with the converter. */
+  private ConversionHistory _ja_history = null;
+  static final String JA_HISTORY_FILE = "ja_history.txt";
+
+  /** Whether [_ja_history] could be loaded. Otherwise, it's not saved, to not
+      overwrite the file. */
+  private boolean _ja_history_saveable = false;
+
+  private ConversionHistory conversion_history()
+  {
+    if (_ja_history == null)
+    {
+      _ja_history = new ConversionHistory();
+      _ja_history.set_on_modified(new Runnable() {
+        public void run()
+        {
+          // Save soon, in case the process is killed.
+          _handler.removeCallbacks(_save_ja_history);
+          _handler.postDelayed(_save_ja_history, JA_HISTORY_SAVE_DELAY);
+        }
+      });
+      // The files are not accessible before the device is unlocked.
+      _ja_history_saveable = VERSION.SDK_INT < 24
+        || ((UserManager)getSystemService(USER_SERVICE)).isUserUnlocked();
+      if (!_ja_history_saveable)
+        return _ja_history;
+      try (Reader r = new InputStreamReader(openFileInput(JA_HISTORY_FILE),
+            "UTF-8"))
+      {
+        _ja_history.load(r);
+      }
+      catch (Exception e) {} // Missing or the device is locked.
+    }
+    return _ja_history;
+  }
+
+  static final long JA_HISTORY_SAVE_DELAY = 5000;
+
+  private final Runnable _save_ja_history = new Runnable() {
+    public void run() { save_conversion_history(); }
+  };
+
+  private void save_conversion_history()
+  {
+    _handler.removeCallbacks(_save_ja_history);
+    if (_ja_history == null || !_ja_history.is_modified()
+        || !_ja_history_saveable)
+      return;
+    try (Writer w = new OutputStreamWriter(
+          openFileOutput(JA_HISTORY_FILE, MODE_PRIVATE), "UTF-8"))
+    {
+      _ja_history.save(w);
+    }
+    catch (Exception e) {}
+  }
+
+  /** Layouts used in place of others on wide screens, by name. */
+  private final HashMap<String, KeyboardData> _wide_layouts =
+    new HashMap<String, KeyboardData>();
+
+  private KeyboardData wide_layout(String name)
+  {
+    if (!_wide_layouts.containsKey(name))
+      _wide_layouts.put(name,
+          LayoutsPreference.layout_of_string(getResources(), name));
+    return _wide_layouts.get(name);
+  }
+
+  /** Whether the current layout is split, the suggestions are then in the
+      middle of the keyboard. */
+  private boolean layout_is_split()
+  {
+    return _config.split_layout && current_text_layout().splittable;
   }
 
   /** Layout currently visible. */
@@ -106,18 +203,28 @@ public class Keyboard2 extends InputMethodService
 
   void setTextLayout(int l)
   {
+    _keyeventhandler.finish_composing();
     _config.set_current_layout(l);
     _currentSpecialLayout = null;
     // The active dictionary depends on the current layout.
     refresh_current_dictionary();
     refresh_candidates_view();
     _keyboard_layout_view.setKeyboard(current_layout());
+    _keyeventhandler.refresh_ime();
   }
 
   void incrTextLayout(int delta)
   {
     int s = _config.layouts.size();
     setTextLayout((_config.get_current_layout() + delta + s) % s);
+  }
+
+  /** Switch to the layout on which the user typed most recently, then to the
+      ones before when pressed again without typing. See [RecentLayouts]. */
+  void switchToRecentLayout()
+  {
+    if (_config.layouts.size() > 1)
+      setTextLayout(_config.next_recent_layout());
   }
 
   void setSpecialLayout(KeyboardData l)
@@ -192,6 +299,7 @@ public class Keyboard2 extends InputMethodService
     super.onDestroy();
 
     _foldStateTracker.close();
+    save_conversion_history();
     _personal_dictionary.stop();
     _user_history.stop();
     _next_words.stop();
@@ -275,13 +383,21 @@ public class Keyboard2 extends InputMethodService
       keyboard or in the split layout. */
   private boolean should_show_suggestions()
   {
-    return _config.suggestions_enabled
+    // Conversion candidates are needed for Japanese input even when word
+    // suggestions are disabled.
+    return (_config.suggestions_enabled || is_japanese_layout())
       && _config.editor_config.should_show_candidates_view;
+  }
+
+  private boolean is_japanese_layout()
+  {
+    return "ja".equals(current_text_layout().ime)
+      && _config.editor_config.composing_allowed;
   }
 
   private boolean should_show_candidates_view()
   {
-    return should_show_suggestions() && !_config.split_layout;
+    return should_show_suggestions() && !layout_is_split();
   }
 
   private void refresh_candidates_view()
@@ -301,7 +417,7 @@ public class Keyboard2 extends InputMethodService
   {
     boolean candidates = should_show_candidates_view();
     boolean autofill = !_autofill_view.is_empty();
-    RectF area = _config.split_layout ?
+    RectF area = layout_is_split() ?
       _keyboard_layout_view.suggestion_keys_area() : null;
     place_view(_autofill_view, area);
     if (area != null)
@@ -564,13 +680,15 @@ public class Keyboard2 extends InputMethodService
     refresh_current_dictionary();
     refresh_candidates_view();
     _keyboard_layout_view.setKeyboard(current_layout());
+    _keyeventhandler.refresh_ime();
   }
 
   @Override
   public void onUpdateSelection(int oldSelStart, int oldSelEnd, int newSelStart, int newSelEnd, int candidatesStart, int candidatesEnd)
   {
     super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd);
-    _keyeventhandler.selection_updated(oldSelStart, newSelStart, newSelEnd);
+    _keyeventhandler.selection_updated(oldSelStart, newSelStart, newSelEnd,
+        candidatesStart, candidatesEnd);
     if ((oldSelStart == oldSelEnd) != (newSelStart == newSelEnd))
       _keyboard_layout_view.set_selection_state(newSelStart != newSelEnd);
   }
@@ -579,6 +697,8 @@ public class Keyboard2 extends InputMethodService
   public void onFinishInputView(boolean finishingInput)
   {
     super.onFinishInputView(finishingInput);
+    _keyeventhandler.finish_composing();
+    save_conversion_history();
     _keyboard_layout_view.reset();
   }
 
@@ -587,6 +707,7 @@ public class Keyboard2 extends InputMethodService
   {
     refresh_config();
     _keyboard_layout_view.setKeyboard(current_layout());
+    _keyeventhandler.refresh_ime();
   }
 
   @Override
@@ -700,6 +821,10 @@ public class Keyboard2 extends InputMethodService
           incrTextLayout(-1);
           break;
 
+        case SWITCH_RECENT:
+          switchToRecentLayout();
+          break;
+
         case SWITCH_GREEKMATH:
           setSpecialLayout(loadNumpad(R.xml.greekmath));
           break;
@@ -754,6 +879,26 @@ public class Keyboard2 extends InputMethodService
       return _handler;
     }
 
+    public String current_ime()
+    {
+      return current_text_layout().ime;
+    }
+
+    public Composer.Converter japanese_converter()
+    {
+      if (!_ja_converter_loaded)
+      {
+        JaDictionary d = DictionaryLoader.load(Keyboard2.this);
+        Lattice l = (d == null) ? null : new Lattice(d);
+        if (l != null)
+          l.set_history(conversion_history());
+        _ja_converter = l;
+        // Retried later if the device is locked.
+        _ja_converter_loaded = d != null;
+      }
+      return _ja_converter;
+    }
+
     public void show_message(String forgotten_word)
     {
       String msg = getString(R.string.learned_word_forgotten, forgotten_word);
@@ -770,6 +915,8 @@ public class Keyboard2 extends InputMethodService
         _suggestions_grid.set_candidates(suggestions,
             _keyeventhandler.will_autocorrect());
       refresh_top_bar();
+      // The label of stateful keys might have changed.
+      _keyboard_layout_view.invalidate();
     }
 
     public String provide_stateful_key_symbol(KeyValue.Stateful q)
@@ -780,6 +927,9 @@ public class Keyboard2 extends InputMethodService
         case Complete_second: return _suggestions.suggestions[1];
         case Complete_third: return _suggestions.suggestions[2];
         case Complete_emoji: return _suggestions.emoji_suggestion;
+        case Ja_modify_or_switch:
+        case Ja_space:
+          return _keyeventhandler.ja_key_label(q);
       }
       return "";
     }

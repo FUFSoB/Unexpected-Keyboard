@@ -107,6 +107,7 @@ public class SuggestionsGrid extends ScrollView
     for (LinearLayout r : _rows)
       r.removeAllViews();
     int row = 0;
+    int highlighted_row = -1;
     int row_width = 0;
     int row_count = 0;
     int min_width = _width / MAX_PER_ROW;
@@ -123,7 +124,11 @@ public class SuggestionsGrid extends ScrollView
         row_count = 0;
       }
       TextView v = item(i);
-      SuggestionItem.bind(v, w, i == 0 && highlight_first);
+      boolean hl = SuggestionItem.is_highlighted(s, w,
+          i == 0 && highlight_first);
+      SuggestionItem.bind(v, w, hl);
+      if (hl)
+        highlighted_row = row;
       // The items of a row share its width according to their length.
       LinearLayout.LayoutParams p = (LinearLayout.LayoutParams)v.getLayoutParams();
       p.weight = item_width;
@@ -135,6 +140,12 @@ public class SuggestionsGrid extends ScrollView
     for (int i = 0; i < _rows.size(); i++)
       _rows.get(i).setVisibility(i < used_rows ? View.VISIBLE : View.GONE);
     scrollTo(0, 0);
+    // Keep the selected conversion candidate visible.
+    if (s.highlighted != null && highlighted_row > 0)
+    {
+      final View r = row(highlighted_row);
+      post(() -> scrollTo(0, r.getTop()));
+    }
   }
 
   /** Show a message in place of the suggestions until they change. */

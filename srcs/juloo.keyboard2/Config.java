@@ -112,8 +112,15 @@ public final class Config
       [get_current_layout()] and [set_current_layout()]. */
   int current_layout_narrow;
   int current_layout_wide;
+  /** Order of the layout switching key, see [next_recent_layout()]. */
+  RecentLayouts recent_layouts_narrow;
+  RecentLayouts recent_layouts_wide;
   /** Whether to automatically split the layout. */
   public boolean split_layout;
+  /** Whether to use the [wide_layout] of layouts on wide screens. */
+  public boolean use_wide_layouts;
+  /** Space types the full-width space when not composing Japanese text. */
+  public boolean ja_full_width_space;
 
   private Config(SharedPreferences prefs, Resources res,
       Boolean foldableUnfolded, Dictionaries dicts)
@@ -218,6 +225,13 @@ public final class Config
     selected_number_layout = NumberLayout.of_string(_prefs.getString("number_entry_layout", "pin"));
     current_layout_narrow = _prefs.getInt("current_layout_portrait", 0);
     current_layout_wide = _prefs.getInt("current_layout_landscape", 0);
+    if (recent_layouts_narrow == null)
+    {
+      recent_layouts_narrow =
+        RecentLayouts.parse(_prefs.getString("recent_layouts_portrait", null));
+      recent_layouts_wide =
+        RecentLayouts.parse(_prefs.getString("recent_layouts_landscape", null));
+    }
     circle_sensitivity = Integer.valueOf(_prefs.getString("circle_sensitivity", "2"));
     clipboard_history_enabled = _prefs.getBoolean("clipboard_history_enabled", false);
     clipboard_history_duration = Integer.parseInt(_prefs.getString("clipboard_history_duration", "5"));
@@ -226,12 +240,36 @@ public final class Config
     float screen_width_dp = dm.widthPixels / dm.density;
     wide_screen = screen_width_dp >= WIDE_DEVICE_THRESHOLD;
     split_layout = get_split_layout();
+    use_wide_layouts = _prefs.getBoolean("use_wide_layouts", true);
+    ja_full_width_space = _prefs.getBoolean("ja_full_width_space", false);
   }
 
   public int get_current_layout()
   {
     return (wide_screen)
             ? current_layout_wide : current_layout_narrow;
+  }
+
+  RecentLayouts recent_layouts()
+  {
+    return (wide_screen) ? recent_layouts_wide : recent_layouts_narrow;
+  }
+
+  /** The layout the layout switching key switches to. */
+  public int next_recent_layout()
+  {
+    return recent_layouts().next(get_current_layout(), layouts.size());
+  }
+
+  /** The user typed on the current layout. */
+  public void current_layout_used()
+  {
+    if (!recent_layouts().used(get_current_layout()))
+      return;
+    SharedPreferences.Editor e = _prefs.edit();
+    e.putString("recent_layouts_portrait", recent_layouts_narrow.serialize());
+    e.putString("recent_layouts_landscape", recent_layouts_wide.serialize());
+    e.apply();
   }
 
   public void set_current_layout(int l)

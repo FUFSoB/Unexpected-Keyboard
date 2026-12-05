@@ -45,6 +45,13 @@ final class SuggestionItem
         : flags & ~Paint.UNDERLINE_TEXT_FLAG);
   }
 
+  /** Whether [text] should be shown as selected. [first] is whether it is
+      the first suggestion and it would be entered by the space bar. */
+  static boolean is_highlighted(Suggestions s, String text, boolean first)
+  {
+    return (s.highlighted != null) ? s.highlighted.equals(text) : first;
+  }
+
   /** The background of the items is the same color as the keyboard. When the
       keyboard is transparent, it would make opaque blocks appear and disappear
       while typing. Draw a cloud of the color of the keyboard behind the text
@@ -86,10 +93,10 @@ final class SuggestionItem
   {
     /** Sizes of the cloud, relative to the text size. The text is thickened
         by half of [CLOUD_STROKE] on each side. */
-    static final float CLOUD_STROKE = 0.4f;
-    static final float CLOUD_BLUR = 0.5f;
-    /** The cloud is drawn several times to make it denser. */
-    static final int CLOUD_PASSES = 3;
+    static final float CLOUD_STROKE = 0.25f;
+    static final float CLOUD_BLUR = 0.4f;
+    /** The cloud can be drawn several times to make it denser. */
+    static final int CLOUD_PASSES = 1;
 
     /** Color of the cloud, [0] for no cloud. */
     int _cloud_color = 0;

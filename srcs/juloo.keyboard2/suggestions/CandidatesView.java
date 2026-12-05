@@ -96,6 +96,7 @@ public class CandidatesView extends LinearLayout
     // Fixed slots are kept, even empty, so the suggestions don't move.
     while (items.size() > FIXED_SLOTS && items.get(items.size() - 1) == null)
       items.remove(items.size() - 1);
+    TextView highlighted = null;
     for (int i = 0; i < items.size(); i++)
     {
       TextView v = item_view(i);
@@ -107,14 +108,27 @@ public class CandidatesView extends LinearLayout
       }
       else
       {
-        SuggestionItem.bind(v, it, i == 1 && highlight_first);
+        boolean hl = SuggestionItem.is_highlighted(s, it,
+            i == 1 && highlight_first);
+        SuggestionItem.bind(v, it, hl);
         v.setVisibility(View.VISIBLE);
+        if (hl)
+          highlighted = v;
       }
     }
     for (int i = items.size(); i < _item_views.size(); i++)
       _item_views.get(i).setVisibility(View.GONE);
     _scroll.setVisibility(s.is_empty() ? View.GONE : View.VISIBLE);
     _scroll.scrollTo(0, 0);
+    // Keep the selected conversion candidate visible.
+    if (s.highlighted != null && highlighted != null)
+    {
+      final TextView hv = highlighted;
+      _scroll.post(() -> {
+        int x = hv.getLeft() - (_scroll.getWidth() - hv.getWidth()) / 2;
+        _scroll.scrollTo(Math.max(x, 0), 0);
+      });
+    }
     if (s.emoji_suggestion != null)
     {
       SuggestionItem.bind(_emoji_view, s.emoji_suggestion, false);

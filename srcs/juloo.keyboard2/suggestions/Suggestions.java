@@ -38,6 +38,9 @@ public final class Suggestions
       by scrolling. */
   public final List<String> more = new ArrayList<String>();
   public static final int MAX_MORE = 12;
+  /** The suggestion to show as selected, in place of the first one that is
+      entered by the space bar. [null] for the first one. */
+  public String highlighted = null;
 
   /** Unknown word that can be added to the personal dictionary. [null] if the
       current word is known or might be incomplete. */
@@ -190,6 +193,31 @@ public final class Suggestions
     _callback.set_suggestions(this);
   }
 
+  /** Show the conversion candidates of an input method, such as Japanese
+      kanji for the typed reading, in place of the word suggestions.
+      [selected] is the candidate currently in the text or [null]. The
+      clipboard is suggested when [candidates] is empty. */
+  public void set_conversion(List<String> candidates, String selected)
+  {
+    clear();
+    if (_clipboard != null)
+    {
+      if (candidates.isEmpty())
+        _clipboard_label = _clipboard.label();
+      else
+        _clipboard.dismiss();
+    }
+    count = Math.min(candidates.size(), MAX_COUNT);
+    for (int i = 0; i < count; i++)
+      suggestions[i] = candidates.get(i);
+    for (int i = count; i < candidates.size(); i++)
+      more.add(candidates.get(i));
+    if (_clipboard_label != null)
+      suggestions[0] = _clipboard_label;
+    highlighted = selected;
+    _callback.set_suggestions(this);
+  }
+
   /** Suggest the content of the clipboard when no word is typed. */
   public void set_clipboard(ClipboardSuggestion c)
   {
@@ -266,6 +294,7 @@ public final class Suggestions
     _clipboard_label = null;
     _safe_correction = false;
     _predicting = false;
+    highlighted = null;
   }
 
   /** Suggest the words and emojis that usually follow [context]. Words come

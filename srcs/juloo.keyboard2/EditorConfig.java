@@ -48,6 +48,9 @@ public final class EditorConfig
   public boolean autocorrect_allowed = true;
   // Whether typed words are allowed to be remembered.
   public boolean personalized_learning = true;
+  /** Whether text can be composed before being committed, as Japanese input
+      does. Not in passwords, addresses and terminals. */
+  public boolean composing_allowed = true;
 
   public EditorConfig() {}
 
@@ -117,6 +120,27 @@ public final class EditorConfig
     autocorrect_allowed = !is_address(info) && expects_autocorrect(info);
     personalized_learning =
       (options & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) == 0;
+    composing_allowed = allows_composing(info);
+  }
+
+  static boolean allows_composing(EditorInfo info)
+  {
+    int t = info.inputType;
+    if ((t & InputType.TYPE_MASK_CLASS) != InputType.TYPE_CLASS_TEXT)
+      return false;
+    switch (t & InputType.TYPE_MASK_VARIATION)
+    {
+      case InputType.TYPE_TEXT_VARIATION_PASSWORD:
+      case InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD:
+      case InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD:
+      // URI fields are allowed: the address bar of browsers is also a search
+      // box.
+      case InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS:
+      case InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS:
+        return false;
+      default:
+        return true;
+    }
   }
 
   /** Same rule as other keyboards: single-line fields like search boxes and

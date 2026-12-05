@@ -204,6 +204,10 @@
     <string name="pref_split_layout_never">Never</string>
     <string name="pref_split_layout_landscape">In landscape orientation</string>
     <string name="pref_split_layout_wide">On wide screens</string>
+    <string name="pref_use_wide_layouts_title">Wide alternative layouts</string>
+    <string name="pref_use_wide_layouts_summary">On wide screens, replace layouts made for one hand, like Japanese flick, with their wide alternative</string>
+    <string name="pref_ja_full_width_space_title">Japanese full-width space</string>
+    <string name="pref_ja_full_width_space_summary">With Japanese layouts, the space bar types the full-width space "　" when nothing is being composed</string>
     <string name="pref_category_backup">Backup</string>
     <string name="pref_export_settings_title">Export settings</string>
     <string name="pref_export_settings_summary">Save the settings and custom layouts to a file</string>

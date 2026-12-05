@@ -1,5 +1,6 @@
 import com.android.build.gradle.internal.api.BaseVariantOutputImpl
 import java.io.FileOutputStream
+import java.net.URI
 
 plugins {
   id("com.android.application") version "8.13.2"
@@ -26,6 +27,12 @@ android {
     vectorDrawables.generatedDensities() // Reproducibility
   }
 
+  // The Japanese dictionary is mapped in memory from the APK, which requires
+  // it to be stored uncompressed.
+  androidResources {
+    noCompress += "jadict"
+  }
+
   sourceSets {
     named("main") {
       manifest.srcFile("AndroidManifest.xml")
@@ -39,6 +46,12 @@ android {
 
     named("test") {
       java.srcDirs("test")
+    }
+
+    // The Japanese dictionary is built into debug builds, see
+    // [genJaDictionary].
+    named("debug") {
+      assets.srcDirs("build/generated-assets/debug")
     }
   }
 
@@ -170,7 +183,66 @@ val compileComposeSequences by tasks.registering(Exec::class) {
   doFirst { standardOutput = FileOutputStream(out) }
 }
 
+// Japanese dictionary, generated from the dictionary of Mozc. The data is
+// downloaded once into the build directory.
+val mozcCommit = "40437a0731f6b358a5478b74f346e8c121c37342"
+val mozcDataDir = layout.buildDirectory.dir("mozc_dictionary_oss")
+val mozcDataFiles = listOf("README.txt", "connection_single_column.txt") +
+  (0..9).map { "dictionary0$it.txt" }
+
+val downloadMozcDictionary by tasks.registering {
+  // Local copies: the actions must not refer to the script, which the
+  // configuration cache can't serialize.
+  val dir = mozcDataDir.get().asFile
+  val files = mozcDataFiles
+  val baseUrl = "https://raw.githubusercontent.com/google/mozc/$mozcCommit/src/data/dictionary_oss"
+  outputs.dir(dir)
+  doLast {
+    dir.mkdirs()
+    for (f in files) {
+      val out = dir.resolve(f)
+      if (out.exists()) continue
+      println("Downloading $f")
+      val tmp = dir.resolve("$f.part")
+      URI("$baseUrl/$f").toURL().openStream().use { inp ->
+        tmp.outputStream().use { inp.copyTo(it) }
+      }
+      tmp.renameTo(out)
+    }
+  }
+}
+
+val genJaDictionary by tasks.registering(Exec::class) {
+  val dataDir = mozcDataDir.get().asFile
+  val outDir = layout.buildDirectory.dir("generated-assets/debug/dictionaries")
+    .get().asFile
+  dependsOn(downloadMozcDictionary)
+  inputs.dir(dataDir)
+  inputs.file(projectDir.resolve("gen_ja_dictionary.py"))
+  outputs.dir(outDir)
+  doFirst {
+    println("\nGenerating the Japanese dictionary")
+    outDir.mkdirs()
+    // The license of the data must be distributed with it.
+    dataDir.resolve("README.txt")
+      .copyTo(outDir.resolve("ja.LICENSE.txt"), overwrite = true)
+  }
+  workingDir = projectDir
+  commandLine("python", "gen_ja_dictionary.py", dataDir.absolutePath,
+    outDir.resolve("ja.jadict").absolutePath)
+}
+
+tasks.matching { it.name == "mergeDebugAssets" }.configureEach {
+  dependsOn(genJaDictionary)
+}
+
 tasks.withType(Test::class).configureEach {
+  // The conversion tests use the generated Japanese dictionary.
+  val jaDictionary = layout.buildDirectory
+    .file("generated-assets/debug/dictionaries/ja.jadict").get().asFile
+  if (System.getenv("JA_DICTIONARY") == null)
+    environment("JA_DICTIONARY", jaDictionary.absolutePath)
+  dependsOn(genJaDictionary)
   dependsOn(genLayoutsList, checkKeyboardLayouts, compileComposeSequences, genMethodXml)
 }
 

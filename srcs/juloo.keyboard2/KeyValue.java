@@ -26,6 +26,8 @@ public final class KeyValue implements Comparable<KeyValue>
     SWITCH_VOICE_TYPING_CHOOSER,
     HIDE_SELF,
     CHANGE_DICTIONARY,
+    /** Switch to the layout used before the current one. */
+    SWITCH_RECENT,
   }
 
   // Must be evaluated in the reverse order of their values.
@@ -85,6 +87,9 @@ public final class KeyValue implements Comparable<KeyValue>
     SELECTION_CANCEL,
     SPACE_BAR,
     BACKSPACE,
+    /** Cycle the last kana typed through dakuten, handakuten and small
+        kana. */
+    KANA_MODIFY,
   }
 
   public static enum Placeholder
@@ -433,7 +438,12 @@ public final class KeyValue implements Comparable<KeyValue>
 
   private static KeyValue statefulKey(Stateful st)
   {
-    return new KeyValue(st, Kind.Stateful, 0, FLAG_SMALLER_FONT | FLAG_SPECIAL);
+    return statefulKey(st, FLAG_SMALLER_FONT);
+  }
+
+  private static KeyValue statefulKey(Stateful st, int flags)
+  {
+    return new KeyValue(st, Kind.Stateful, 0, flags | FLAG_SPECIAL);
   }
 
   public static KeyValue makeStringKey(String str)
@@ -642,13 +652,14 @@ public final class KeyValue implements Comparable<KeyValue>
       /* Special event keys */
       case "config": return CONFIG;
       case "switch_text": return eventKey("ABC", Event.SWITCH_TEXT, FLAG_SMALLER_FONT);
-      case "switch_numeric": return eventKey("123+", Event.SWITCH_NUMERIC, FLAG_SMALLER_FONT);
+      case "switch_numeric": return eventKey(0xE01E, Event.SWITCH_NUMERIC, 0);
       case "switch_emoji": return eventKey(0xE001, Event.SWITCH_EMOJI, FLAG_SMALLER_FONT);
       case "switch_back_emoji": return eventKey("ABC", Event.SWITCH_BACK_EMOJI, 0);
       case "switch_clipboard": return eventKey(0xE017, Event.SWITCH_CLIPBOARD, 0);
       case "switch_back_clipboard": return eventKey("ABC", Event.SWITCH_BACK_CLIPBOARD, 0);
       case "switch_forward": return eventKey(0xE013, Event.SWITCH_FORWARD, FLAG_SMALLER_FONT);
       case "switch_backward": return eventKey(0xE014, Event.SWITCH_BACKWARD, FLAG_SMALLER_FONT);
+      case "switch_recent": return eventKey(0xE01D, Event.SWITCH_RECENT, 0);
       case "switch_greekmath": return eventKey("πλ∇¬", Event.SWITCH_GREEKMATH, FLAG_SMALLER_FONT);
       case "change_method": return CHANGE_METHOD;
       case "change_method_prev": return CHANGE_METHOD_PREV;
@@ -661,6 +672,8 @@ public final class KeyValue implements Comparable<KeyValue>
       case "complete_second": return statefulKey(Stateful.Complete_second);
       case "complete_third": return statefulKey(Stateful.Complete_third);
       case "complete_emoji": return statefulKey(Stateful.Complete_emoji);
+      case "ja_modify_or_switch": return statefulKey(Stateful.Ja_modify_or_switch, 0);
+      case "ja_space": return statefulKey(Stateful.Ja_space);
       case "hide_self": return eventKey("⊻", Event.HIDE_SELF, FLAG_SMALLER_FONT);
       case "change_dictionary": return eventKey(0xE01D, Event.CHANGE_DICTIONARY, 0);
 
@@ -756,6 +769,7 @@ public final class KeyValue implements Comparable<KeyValue>
       case "redo": return editingKey(0xE037, Editing.REDO, 0);
       case "delete_word": return editingKey(0xE01B, Editing.DELETE_WORD, 0);
       case "forward_delete_word": return editingKey(0xE01C, Editing.FORWARD_DELETE_WORD, 0);
+      case "kana_modify": return editingKey("゛゜", Editing.KANA_MODIFY, 0);
       case "cursor_left": return sliderKey(Slider.Cursor_left, 1);
       case "cursor_right": return sliderKey(Slider.Cursor_right, 1);
       case "cursor_up": return sliderKey(Slider.Cursor_up, 1);
@@ -940,7 +954,12 @@ public final class KeyValue implements Comparable<KeyValue>
     Complete_first,
     Complete_second,
     Complete_third,
-    Complete_emoji;
+    Complete_emoji,
+    /** Japanese layouts: the ゛゜ key while composing, otherwise switches to
+        the previous layout, like on other Japanese keyboards. */
+    Ja_modify_or_switch,
+    /** Japanese layouts: the space bar, labelled 変換 while composing. */
+    Ja_space;
 
     @Override
     public String toString()

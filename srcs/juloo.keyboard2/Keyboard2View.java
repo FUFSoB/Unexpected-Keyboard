@@ -507,6 +507,18 @@ public class Keyboard2View extends View
     return sublabel ? _theme.subLabelColor : _theme.labelColor;
   }
 
+  /** Stateful keys can have an icon from the key font as label, which is in
+      the private use area. */
+  static boolean uses_key_font(KeyValue kv)
+  {
+    if (kv.hasFlagsAny(KeyValue.FLAG_KEY_FONT))
+      return true;
+    if (kv.getKind() != KeyValue.Kind.Stateful)
+      return false;
+    String s = kv.getString();
+    return s.length() == 1 && s.charAt(0) >= '\uE000' && s.charAt(0) <= '\uF8FF';
+  }
+
   private void drawLabel(Canvas canvas, KeyValue kv, float x, float y,
       float keyW, float keyH, boolean isKeyDown, Theme.Computed.Key tc)
   {
@@ -514,7 +526,7 @@ public class Keyboard2View extends View
     if (kv == null)
       return;
     float textSize = scaleTextSize(kv, true);
-    Paint p = tc.label_paint(kv.hasFlagsAny(KeyValue.FLAG_KEY_FONT), labelColor(kv, isKeyDown, false), textSize);
+    Paint p = tc.label_paint(uses_key_font(kv), labelColor(kv, isKeyDown, false), textSize);
     // Show which suggestion will be entered by the space bar.
     boolean highlight = kv.getKind() == KeyValue.Kind.Stateful
       && kv.getStateful() == KeyValue.Stateful.Complete_first

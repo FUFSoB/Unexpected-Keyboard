@@ -4,6 +4,9 @@ import android.annotation.SuppressLint;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.BackgroundColorSpan;
 import android.util.SparseArray;
 import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
@@ -17,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import juloo.keyboard2.dict.NextWords;
+import juloo.keyboard2.ja.Composer;
 import juloo.keyboard2.suggestions.Suggestions;
 
 public final class KeyEventHandler
@@ -42,6 +46,19 @@ public final class KeyEventHandler
   /** Remember the action that was handled. This is used by autocorrect. */
   LastAction _last_action = null;
   LastAction _next_last_action = null;
+  /** Japanese input, used while the current layout has [ime="ja"]. The text
+      being composed is shown in the editor with [setComposingText] and
+      committed when converted or when an other key is pressed. */
+  final Composer _composer = new Composer();
+  boolean _ja_active = false;
+  /** Autocapitalisation is paused while Japanese input is active. */
+  boolean _ja_autocap_paused = false;
+  /** Position of the composition in the editor, learned from
+      [selection_updated]. [-1] when not known yet. */
+  int _compose_start = -1;
+  /** Longest the composition has been. Updates of the selection lag behind,
+      they are compared with this rather than the current length. */
+  int _compose_max_len = 0;
 
   public KeyEventHandler(Config conf, IReceiver recv, Suggestions sg)
   {
@@ -68,11 +85,24 @@ public final class KeyEventHandler
     _typedword.started(_config, ic);
     _move_cursor_force_fallback =
       _config.editor_config.should_move_cursor_force_fallback;
+    // The composition belonged to the previous editor. The input might also
+    // have been restarted, leave the text as it is.
+    if (!_composer.is_empty() && ic != null)
+      ic.finishComposingText();
+    _composer.reset();
+    _compose_start = -1;
+    _compose_max_len = 0;
+    _ja_active = false;
+    refresh_ime();
   }
 
   /** Selection has been updated. */
-  public void selection_updated(int oldSelStart, int newSelStart, int newSelEnd)
+  public void selection_updated(int oldSelStart, int newSelStart, int newSelEnd,
+      int candidatesStart, int candidatesEnd)
   {
+    if (_ja_active && !_composer.is_empty())
+      ja_selection_updated(newSelStart, newSelEnd, candidatesStart,
+          candidatesEnd);
     // The cursor was moved, not by typing. Updates might lag behind when typing
     // fast.
     int expected = _typedword.cursor();
@@ -121,6 +151,7 @@ public final class KeyEventHandler
   {
     if (key == null)
       return;
+    refresh_ime();
     _next_last_action = LastAction.OTHER;
     // Switching layer doesn't change the text.
     KeyValue.Kind kind = key.getKind();
@@ -132,6 +163,18 @@ public final class KeyEventHandler
     }
     Pointers.Modifiers old_mods = _mods;
     update_meta_state(mods);
+    if (!(_ja_active && handle_japanese(key)))
+      handle_key(key);
+    update_meta_state(old_mods);
+    _last_action = _next_last_action;
+    // Typing on a layout makes it the first the layout switching key goes
+    // back to.
+    if (kind == KeyValue.Kind.Char || kind == KeyValue.Kind.String)
+      _config.current_layout_used();
+  }
+
+  void handle_key(KeyValue key)
+  {
     switch (key.getKind())
     {
       case Char: handle_char(key.getChar()); break;
@@ -145,8 +188,6 @@ public final class KeyEventHandler
       case Macro: evaluate_macro(key.getMacro()); break;
       case Stateful: handle_stateful(key.getStateful()); break;
     }
-    update_meta_state(old_mods);
-    _last_action = _next_last_action;
   }
 
   @Override
@@ -161,6 +202,12 @@ public final class KeyEventHandler
     // Completion keys without a suggestion.
     if (text.isEmpty())
       return;
+    if (_ja_active && !_composer.is_empty())
+    {
+      ja_accept(text);
+      _last_action = LastAction.OTHER;
+      return;
+    }
     String clip = _suggestions.clipboard_text(text);
     if (clip != null)
     {
@@ -233,6 +280,9 @@ public final class KeyEventHandler
   @Override
   public void currently_typed_word(String word)
   {
+    // Japanese input shows its own candidates.
+    if (_ja_active)
+      return;
     _revertable = find_correction(word, _typedword.context_before());
     _suggestions.currently_typed_word(word,
         (_revertable == null) ? null : _revertable.original,
@@ -241,6 +291,11 @@ public final class KeyEventHandler
 
   public void dictionary_changed()
   {
+    if (_ja_active)
+    {
+      ja_show_candidates();
+      return;
+    }
     // Refresh the suggestions immediately after dictionary changed.
     _suggestions.currently_typed_word(_typedword.get(),
         _typedword.text_before());
@@ -351,6 +406,8 @@ public final class KeyEventHandler
     InputConnection conn = _recv.getCurrentInputConnection();
     if (conn == null)
       return;
+    if (_ja_active)
+      ja_commit();
     _autocap.typed(text);
     _typedword.typed(text);
     conn.commitText(text, 1);
@@ -452,8 +509,47 @@ public final class KeyEventHandler
       case Complete_emoji:
         suggestion_entered(st.toString());
         break;
+      case Ja_modify_or_switch:
+        if (is_composing())
+        {
+          if (_composer.modify_last())
+            ja_update();
+        }
+        else if (_config.layouts.size() > 1)
+          _recv.handle_event_key(KeyValue.Event.SWITCH_RECENT);
+        break;
+      case Ja_space:
+        KeyValue space = KeyValue.getKeyByName("space");
+        if (!(_ja_active && handle_japanese(space)))
+          handle_key(space);
+        break;
     }
   }
+
+  /** Whether Japanese text is being composed. */
+  public boolean is_composing()
+  {
+    return _ja_active && !_composer.is_empty();
+  }
+
+  /** Label of the stateful Japanese keys, see [KeyValue.Stateful]. */
+  public String ja_key_label(KeyValue.Stateful st)
+  {
+    boolean composing = is_composing();
+    switch (st)
+    {
+      case Ja_modify_or_switch:
+        return (composing || _config.layouts.size() <= 1) ? "゛゜"
+          : String.valueOf(GLOBE_ICON);
+      case Ja_space:
+        return composing ? "変換" : String.valueOf(SPACE_ICON);
+    }
+    return "";
+  }
+
+  /** Glyphs of the key font. */
+  static final char GLOBE_ICON = '\uE01D';
+  static final char SPACE_ICON = '\uE00D';
 
   /** Move the cursor right or left, if possible without sending key events.
       Unlike arrow keys, the selection is not removed even if shift is not on.
@@ -759,7 +855,8 @@ public final class KeyEventHandler
 
   String autocorrection(LastAction last_action)
   {
-    if (!_config.space_bar_auto_complete
+    if (_ja_active
+        || !_config.space_bar_auto_complete
         || !_config.editor_config.autocorrect_allowed
         || _suggestions_hidden
         || _suggestions.count == 0
@@ -906,12 +1003,251 @@ public final class KeyEventHandler
   @Override
   public boolean suggestion_long_pressed(String text)
   {
+    if (_ja_active && !_composer.is_empty())
+    {
+      if (!_composer.forget(text))
+        return false;
+      ja_update();
+      _recv.show_message(text);
+      return true;
+    }
     if (!_suggestions.forget(text))
       return false;
     _suggestions.currently_typed_word(_typedword.get(),
         _typedword.text_before());
     _recv.show_message(text);
     return true;
+  }
+
+  /** The current layout or the editor changed. Start or stop Japanese
+      input. */
+  public void refresh_ime()
+  {
+    boolean ja = "ja".equals(_recv.current_ime())
+      && _config.editor_config.composing_allowed;
+    if (ja == _ja_active)
+      return;
+    if (ja)
+    {
+      _composer.set_converter(_recv.japanese_converter());
+      _ja_active = true;
+      _ja_autocap_paused = _autocap.pause();
+      ja_show_candidates();
+    }
+    else
+    {
+      ja_commit();
+      _ja_active = false;
+      _autocap.unpause(_ja_autocap_paused);
+      dictionary_changed();
+    }
+  }
+
+  /** Commit the text being composed, for example before the keyboard is
+      hidden or the layout changes. */
+  public void finish_composing()
+  {
+    ja_commit();
+  }
+
+  static final int SYSTEM_MODS =
+    KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON | KeyEvent.META_META_ON;
+
+  /** Handle a key while Japanese input is active. Returns [false] if the key
+      must be handled as usual, the composition is committed first if
+      needed. */
+  boolean handle_japanese(KeyValue key)
+  {
+    if ((_meta_state & SYSTEM_MODS) != 0)
+    {
+      ja_commit();
+      return false;
+    }
+    switch (key.getKind())
+    {
+      case Char: return ja_type(String.valueOf(key.getChar()));
+      case String: return ja_type(key.getString());
+      case Editing:
+        switch (key.getEditing())
+        {
+          case SPACE_BAR:
+            if (_composer.is_empty())
+            {
+              if (!_config.ja_full_width_space)
+                return false;
+              send_text("\u3000");
+              return true;
+            }
+            _composer.convert(1);
+            ja_update();
+            return true;
+          case BACKSPACE:
+            if (!_composer.backspace())
+              return false;
+            ja_update();
+            return true;
+          case DELETE_WORD:
+            if (_composer.is_empty())
+              return false;
+            _composer.reset();
+            ja_update();
+            return true;
+          case KANA_MODIFY:
+            if (_composer.modify_last())
+              ja_update();
+            return true;
+          default:
+            ja_commit();
+            return false;
+        }
+      case Keyevent:
+        if (_composer.is_empty())
+          return false;
+        ja_commit();
+        // Enter only commits the composition.
+        return key.getKeyevent() == KeyEvent.KEYCODE_ENTER;
+      case Event:
+        // The action key, which can replace enter, only commits too.
+        if (key.getEvent() == KeyValue.Event.ACTION && !_composer.is_empty())
+        {
+          ja_commit();
+          return true;
+        }
+        return false;
+      case Modifier:
+      case Compose_pending:
+      case Stateful:
+        return false;
+      default:
+        ja_commit();
+        return false;
+    }
+  }
+
+  /** Add [s] to the composition. Spaces and emojis are not composed. */
+  boolean ja_type(String s)
+  {
+    if (s.isEmpty() || s.trim().isEmpty() || NextWords.is_emoji(s))
+    {
+      ja_commit();
+      return false;
+    }
+    // Typing after choosing a candidate accepts it.
+    if (_composer.is_converting())
+      ja_commit();
+    _composer.type(s);
+    ja_update();
+    return true;
+  }
+
+  /** Background of the composition while it is converted. */
+  static final int CONVERTED_BACKGROUND = 0x553F8EFC;
+
+  /** Show the composition in the editor and its candidates. */
+  void ja_update()
+  {
+    InputConnection conn = _recv.getCurrentInputConnection();
+    if (_composer.is_empty())
+    {
+      if (conn != null)
+      {
+        conn.setComposingText("", 1);
+        conn.finishComposingText();
+      }
+      _compose_start = -1;
+      _compose_max_len = 0;
+    }
+    else
+    {
+      String t = _composer.text();
+      if (conn != null)
+        conn.setComposingText(composing_text(t), 1);
+      _compose_max_len = Math.max(_compose_max_len, t.length());
+    }
+    ja_show_candidates();
+  }
+
+  CharSequence composing_text(String t)
+  {
+    if (!_composer.is_converting())
+      return t;
+    SpannableString s = new SpannableString(t);
+    // Composing spans are removed when the composition is committed.
+    s.setSpan(new BackgroundColorSpan(CONVERTED_BACKGROUND), 0, t.length(),
+        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE | Spanned.SPAN_COMPOSING);
+    return s;
+  }
+
+  void ja_show_candidates()
+  {
+    _suggestions.set_conversion(_composer.candidates(), _composer.selected());
+  }
+
+  /** Commit the composition as it is shown. */
+  void ja_commit()
+  {
+    if (_composer.is_empty())
+      return;
+    ja_commit(_composer.commit());
+  }
+
+  /** Replace the composition with [text], for example a candidate chosen in
+      the candidates view. */
+  void ja_commit(String text)
+  {
+    _composer.reset();
+    InputConnection conn = _recv.getCurrentInputConnection();
+    if (conn != null)
+      conn.commitText(text, 1);
+    _compose_start = -1;
+    _compose_max_len = 0;
+    ja_show_candidates();
+  }
+
+  /** The candidate [text] was chosen. It might replace only the beginning of
+      the composition, the rest stays. */
+  void ja_accept(String text)
+  {
+    String t = _composer.accept(text);
+    if (_composer.is_empty())
+    {
+      ja_commit(t);
+      return;
+    }
+    InputConnection conn = _recv.getCurrentInputConnection();
+    if (conn != null)
+    {
+      conn.beginBatchEdit();
+      conn.commitText(t, 1);
+      conn.setComposingText(_composer.text(), 1);
+      conn.endBatchEdit();
+    }
+    _compose_start = -1;
+    _compose_max_len = _composer.text().length();
+    ja_show_candidates();
+  }
+
+  /** Stop composing when the cursor is moved out of the composition, by
+      touching the text for example. The text stays as it is. */
+  void ja_selection_updated(int sel_start, int sel_end, int cand_start,
+      int cand_end)
+  {
+    // Ignore the composition of updates that are late and don't match the
+    // current text.
+    if (cand_start >= 0 && cand_end - cand_start == _composer.text().length())
+      _compose_start = cand_start;
+    boolean moved_out = sel_start != sel_end
+      || (_compose_start >= 0 && (sel_start < _compose_start
+            || sel_start > _compose_start + _compose_max_len));
+    if (!moved_out)
+      return;
+    _composer.reset();
+    InputConnection conn = _recv.getCurrentInputConnection();
+    if (conn != null)
+      conn.finishComposingText();
+    _compose_start = -1;
+    _compose_max_len = 0;
+    ja_show_candidates();
   }
 
   public static interface IReceiver extends Suggestions.Callback
@@ -924,6 +1260,10 @@ public final class KeyEventHandler
     public void selection_state_changed(boolean selection_is_ongoing);
     public InputConnection getCurrentInputConnection();
     public Handler getHandler();
+    /** The [ime] attribute of the current text layout or [null]. */
+    public String current_ime();
+    /** Kana to kanji conversion or [null] if the dictionary is missing. */
+    public Composer.Converter japanese_converter();
   }
 
   class Autocapitalisation_callback implements Autocapitalisation.Callback

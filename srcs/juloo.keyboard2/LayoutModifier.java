@@ -47,7 +47,7 @@ public final class LayoutModifier
     else if (globalConfig.add_number_row && !kw.embedded_number_row) // The numpad removes the number row
     {
       added_number_row = modify_number_row(globalConfig.number_row_symbols ? number_row_symbols : number_row_no_symbols, kw);
-      if (globalConfig.split_layout)
+      if (globalConfig.split_layout && kw.splittable)
         added_number_row = LayoutLandscapeModifier.transform_number_row(added_number_row);
       remove_keys.addAll(added_number_row.getKeys(0).keySet());
     }
@@ -55,7 +55,7 @@ public final class LayoutModifier
     if (kw.bottom_row)
       kw = kw.insert_row(bottom_row, kw.rows.size());
     // Split the layout in landscape orientation
-    if (globalConfig.split_layout)
+    if (globalConfig.split_layout && kw.splittable)
       kw = LayoutLandscapeModifier.transform_to_landscape(kw);
     // Compose keys to add to the layout
     // 'extra_keys_keyset' reflects changes made to 'extra_keys'
@@ -166,6 +166,8 @@ public final class LayoutModifier
           case ACTION:
             return ec.action_key_replacement;
           case SWITCH_FORWARD:
+            return (globalConfig.layouts.size() > 1) ? orig : null;
+          case SWITCH_RECENT:
             return (globalConfig.layouts.size() > 1) ? orig : null;
           case SWITCH_BACKWARD:
             return (globalConfig.layouts.size() > 2) ? orig : null;
