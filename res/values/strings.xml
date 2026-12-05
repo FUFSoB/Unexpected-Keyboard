@@ -8,6 +8,17 @@
     <string name="pref_portrait_unfolded">In portrait mode unfolded</string>
     <string name="pref_landscape">In landscape mode</string>
     <string name="pref_landscape_unfolded">In landscape mode unfolded</string>
+    <string name="pref_category_layouts">Layouts</string>
+    <string name="pref_category_settings">Settings</string>
+    <string name="pref_category_size">Size and margins</string>
+    <string name="pref_section_layout_summary">Number row, NumPad, split layout</string>
+    <string name="pref_section_suggestions_summary">Word completion, autocorrect, learning</string>
+    <string name="pref_section_typing_summary">Swipes, long press, physical keyboard</string>
+    <string name="pref_section_behavior_summary">Capitalisation, vibration, input method key</string>
+    <string name="pref_section_style_summary">Theme, transparency, blur, borders</string>
+    <string name="pref_section_size_summary">Height, margins, size of the labels</string>
+    <string name="pref_section_clipboard_summary">Clipboard history</string>
+    <string name="pref_section_backup_summary">Export and import the settings</string>
     <string name="pref_category_layout">Layout</string>
     <string name="pref_label_brightness">Adjust label brightness</string>
     <string name="pref_keyboard_opacity">Adjust keyboard background opacity</string>

@@ -137,6 +137,9 @@ public class LayoutsPreference extends ListGroupPreference<LayoutsPreference.Lay
   }
 
   @Override
+  int item_icon() { return R.drawable.ic_pref_layout; }
+
+  @Override
   boolean should_allow_remove_item(Layout value)
   {
     return (_values.size() > 1 && !(value instanceof CustomLayout));

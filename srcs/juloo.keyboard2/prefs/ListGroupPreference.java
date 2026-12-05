@@ -201,6 +201,9 @@ public abstract class ListGroupPreference<E> extends PreferenceGroup
     addPreference(_add_button);
   }
 
+  /** Icon shown next to the items or [0]. */
+  int item_icon() { return 0; }
+
   class Item extends Preference
   {
     final E _value;
@@ -212,7 +215,10 @@ public abstract class ListGroupPreference<E> extends PreferenceGroup
       _value = value;
       _index = index;
       setPersistent(false);
+      setLayoutResource(R.layout.pref_row);
       setTitle(label_of_value(value, index));
+      if (item_icon() != 0)
+        setIcon(item_icon());
       if (should_allow_remove_item(value))
         setWidgetLayoutResource(R.layout.pref_listgroup_item_widget);
     }

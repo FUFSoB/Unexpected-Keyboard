@@ -167,5 +167,11 @@
     <!-- Setting this in the activity theme so it propagate to nested
          preference screens. -->
     <item name="android:fitsSystemWindows">true</item>
+    <item name="android:listViewStyle">@style/settingsList</item>
+    <item name="android:listDivider">@null</item>
+  </style>
+  <style name="settingsList" parent="@android:style/Widget.DeviceDefault.ListView">
+    <item name="android:divider">@null</item>
+    <item name="android:dividerHeight">0dp</item>
   </style>
 </resources>

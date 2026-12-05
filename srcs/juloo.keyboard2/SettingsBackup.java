@@ -2,7 +2,7 @@ package juloo.keyboard2;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.preference.CheckBoxPreference;
+import android.preference.TwoStatePreference;
 import android.preference.ListPreference;
 import android.preference.MultiSelectListPreference;
 import android.preference.Preference;
@@ -190,7 +190,7 @@ public final class SettingsBackup
       not valid. */
   static Object check_value(Preference p, Object v)
   {
-    if (p instanceof CheckBoxPreference)
+    if (p instanceof TwoStatePreference)
       return (v instanceof Boolean) ? v : null;
     if (p instanceof MultiSelectListPreference)
       return (v instanceof Set) ? v : null;

@@ -396,6 +396,7 @@ public class ExtraKeysPreference extends PreferenceCategory
       String descr = key_description(ctx.getResources(), key_name);
       if (descr != null)
         title += " (" + descr + ")";
+      setLayoutResource(R.layout.pref_row);
       setKey(pref_key_of_key_name(key_name));
       setDefaultValue(default_checked);
       setTitle(title);

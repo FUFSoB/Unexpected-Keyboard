@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same layout for every preference, the layouts of the system themes
+     have different margins. The icon is 16dp from the edge and the text 72dp,
+     or 16dp without an icon. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp" android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="16dp" android:paddingEnd="16dp">
+  <LinearLayout android:id="@android:id/icon_frame" android:layout_width="56dp" android:layout_height="wrap_content" android:gravity="start|center_vertical">
+    <ImageView android:id="@android:id/icon" android:layout_width="24dp" android:layout_height="24dp" android:scaleType="fitCenter"/>
+  </LinearLayout>
+  <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingTop="14dp" android:paddingBottom="14dp">
+    <TextView android:id="@android:id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:textAppearance="?android:attr/textAppearanceListItem" android:maxLines="2" android:ellipsize="end"/>
+    <TextView android:id="@android:id/summary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:textAppearance="?android:attr/textAppearanceListItemSecondary" android:textColor="?android:attr/textColorSecondary" android:maxLines="10"/>
+  </LinearLayout>
+  <LinearLayout android:id="@android:id/widget_frame" android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center" android:paddingStart="16dp" android:orientation="vertical"/>
+</LinearLayout>

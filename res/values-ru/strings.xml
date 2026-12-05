@@ -6,6 +6,17 @@
     <string name="store_description">Главная особенность клавиатуры — это возможность легко напечатать любой ASCII-символ жестами в углы клавиш.\n\nПриложение изначально было разработано для использования с Termux.\nНа данный момент оно также удобно в повседневном использовании.\n\nПриложение не содержит рекламы и имеет открытый исходный код.</string>
     <string name="pref_portrait">В портретном режиме</string>
     <string name="pref_landscape">В ландшафтном режиме</string>
+    <string name="pref_category_layouts">Раскладки</string>
+    <string name="pref_category_settings">Настройки</string>
+    <string name="pref_category_size">Размеры и отступы</string>
+    <string name="pref_section_layout_summary">Ряд цифр, NumPad, разделённая раскладка</string>
+    <string name="pref_section_suggestions_summary">Дополнение слов, автозамена, обучение</string>
+    <string name="pref_section_typing_summary">Свайпы, долгое нажатие, физическая клавиатура</string>
+    <string name="pref_section_behavior_summary">Заглавные буквы, вибрация, клавиша смены метода ввода</string>
+    <string name="pref_section_style_summary">Тема, прозрачность, размытие, рамки</string>
+    <string name="pref_section_size_summary">Высота, отступы, размер символов</string>
+    <string name="pref_section_clipboard_summary">История буфера обмена</string>
+    <string name="pref_section_backup_summary">Экспорт и импорт настроек</string>
     <string name="pref_category_layout">Расположение</string>
     <string name="pref_label_brightness">Изменить яркость клавиатуры</string>
     <string name="pref_keyboard_opacity">Изменить прозрачность фона</string>

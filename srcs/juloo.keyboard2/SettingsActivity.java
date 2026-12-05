@@ -9,6 +9,9 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.preference.Preference;
 import android.preference.PreferenceActivity;
+import android.preference.PreferenceCategory;
+import android.preference.PreferenceGroup;
+import juloo.keyboard2.prefs.ListGroupPreference;
 import android.widget.Toast;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -34,6 +37,7 @@ public class SettingsActivity extends PreferenceActivity
     }
     catch (Exception _e) { fallbackEncrypted(); return; }
     addPreferencesFromResource(R.xml.settings);
+    set_layouts(getPreferenceScreen());
 
     boolean foldableDevice = FoldStateTracker.isFoldableDevice(this);
     findPreference("margin_bottom_portrait_unfolded").setEnabled(foldableDevice);
@@ -60,6 +64,25 @@ public class SettingsActivity extends PreferenceActivity
     // Not all file managers know about the JSON type.
     start_activity_on_click("import_settings", REQUEST_IMPORT,
         new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*"));
+  }
+
+  /** The layouts of the system themes have different margins depending on the
+      kind of preference, use the same everywhere. The widgets of switches
+      and checkboxes are kept. */
+  static void set_layouts(PreferenceGroup group)
+  {
+    for (int i = 0; i < group.getPreferenceCount(); i++)
+    {
+      Preference p = group.getPreference(i);
+      if (p instanceof ListGroupPreference)
+        continue; // Has its own layouts.
+      if (p instanceof PreferenceCategory)
+        p.setLayoutResource(R.layout.pref_category);
+      else
+        p.setLayoutResource(R.layout.pref_row);
+      if (p instanceof PreferenceGroup)
+        set_layouts((PreferenceGroup)p);
+    }
   }
 
   void start_activity_on_click(String pref_key, final int request,
