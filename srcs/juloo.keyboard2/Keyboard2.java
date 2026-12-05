@@ -151,6 +151,9 @@ public class Keyboard2 extends InputMethodService
   @Override
   public void onCreate()
   {
+    // Must be set before the window is created in [super.onCreate()].
+    if (VERSION.SDK_INT >= 31)
+      setTheme(R.style.imeTheme);
     super.onCreate();
     SharedPreferences prefs = DirectBootAwarePreferences.get_shared_preferences(this);
     // The application is not hardware accelerated but the background blur
@@ -409,11 +412,18 @@ public class Keyboard2 extends InputMethodService
     if (VERSION.SDK_INT < 31)
       return;
     Window window = getWindow().getWindow();
-    boolean blur = _config.background_blur
-      && window.getWindowManager().isCrossWindowBlurEnabled();
-    int radius = blur ? (int)(BLUR_RADIUS_DP
-        * getResources().getDisplayMetrics().density) : 0;
-    window.setBackgroundBlurRadius(radius);
+    int radius = (int)(BLUR_RADIUS_DP * getResources().getDisplayMetrics().density);
+    boolean cross_window_blur =
+      window.getWindowManager().isCrossWindowBlurEnabled();
+    boolean blur = _config.background_blur && cross_window_blur;
+    window.setBackgroundBlurRadius(blur ? radius : 0);
+    // Samsung devices disable the standard blur but have their own, which
+    // blurs behind a view instead of the whole window. It replaces the
+    // background of the view, it can't be the keyboard view, which has its
+    // own background. The input frame, its parent, has no background.
+    if (!cross_window_blur)
+      SamsungBlur.set(window.findViewById(android.R.id.inputArea),
+          _config.background_blur ? radius : 0);
     if (blur != _window_blur)
     {
       _window_blur = blur;

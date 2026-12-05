@@ -5,12 +5,15 @@ import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.net.Uri;
+import android.os.Build.VERSION;
 import android.os.Bundle;
 import android.preference.Preference;
 import android.preference.PreferenceActivity;
 import android.preference.PreferenceCategory;
 import android.preference.PreferenceGroup;
+import android.view.WindowManager;
 import juloo.keyboard2.prefs.ListGroupPreference;
 import android.widget.Toast;
 import java.io.InputStream;
@@ -46,6 +49,14 @@ public class SettingsActivity extends PreferenceActivity
     findPreference("horizontal_margin_landscape_unfolded").setEnabled(foldableDevice);
     findPreference("keyboard_height_unfolded").setEnabled(foldableDevice);
     findPreference("keyboard_height_landscape_unfolded").setEnabled(foldableDevice);
+
+    if (!is_blur_available())
+      findPreference("blur_apps").setSummary(R.string.pref_blur_apps_unavailable);
+    // The keyboard reads a copy of the preferences, update it on every change.
+    // [onStop] is not enough: on a tablet, this activity can stay visible next
+    // to the app being typed in, in split screen or in a floating window.
+    getPreferenceManager().getSharedPreferences()
+      .registerOnSharedPreferenceChangeListener(_sync_prefs);
 
     findPreference("forget_learned_words").setOnPreferenceClickListener(
         new Preference.OnPreferenceClickListener()
@@ -191,6 +202,30 @@ public class SettingsActivity extends PreferenceActivity
   {
     // Can't communicate with the user here.
     finish();
+  }
+
+  /** Kept in a field: [SharedPreferences] only holds weak references to its
+      listeners. */
+  final SharedPreferences.OnSharedPreferenceChangeListener _sync_prefs =
+    (prefs, key) -> DirectBootAwarePreferences
+      .copy_preferences_to_protected_storage(this, prefs);
+
+  @Override
+  protected void onDestroy()
+  {
+    getPreferenceManager().getSharedPreferences()
+      .unregisterOnSharedPreferenceChangeListener(_sync_prefs);
+    super.onDestroy();
+  }
+
+  /** Whether the background of the keyboard can be blurred. Blurs can be
+      unsupported by the device or disabled at runtime, for example in power
+      saving mode. */
+  boolean is_blur_available()
+  {
+    return VERSION.SDK_INT >= 31
+      && (getSystemService(WindowManager.class).isCrossWindowBlurEnabled()
+          || SamsungBlur.is_available());
   }
 
   protected void onStop()

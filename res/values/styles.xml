@@ -172,6 +172,11 @@
     <item name="android:scaleType">fitCenter</item>
   </style>
   <style name="appTheme" parent="@android:style/Theme.DeviceDefault.DayNight"/>
+  <!-- Theme of the keyboard window. The background blur is not drawn unless
+       the window is translucent, which some vendor themes don't set. -->
+  <style name="imeTheme" parent="@android:style/Theme.DeviceDefault.InputMethod">
+    <item name="android:windowIsTranslucent">true</item>
+  </style>
   <style name="settingsTheme" parent="appTheme">
     <!-- Setting this in the activity theme so it propagate to nested
          preference screens. -->

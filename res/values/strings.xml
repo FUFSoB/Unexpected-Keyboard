@@ -26,6 +26,7 @@
     <string name="pref_apps_search">Search</string>
     <string name="pref_blur_apps_title">Blurred background in some apps</string>
     <string name="pref_blur_apps_summary">Blur what is behind the transparent keyboard. Requires Android 12 and a device that supports it.</string>
+    <string name="pref_blur_apps_unavailable">Not available right now: blur needs Android 12, a device that supports it, and power saving mode to be off.</string>
     <string name="pref_opaque_apps_summary">Some apps don\'t draw behind the keyboard: through a transparent background, old images flicker.</string>
     <string name="pref_key_opacity">Adjust key opacity</string>
     <string name="pref_key_activated_opacity">Adjust pressed key opacity</string>

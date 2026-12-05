@@ -24,6 +24,7 @@
     <string name="pref_apps_search">Поиск</string>
     <string name="pref_blur_apps_title">Размытый фон в приложениях</string>
     <string name="pref_blur_apps_summary">Размывать то, что под прозрачной клавиатурой. Нужен Android 12 и поддержка устройством.</string>
+    <string name="pref_blur_apps_unavailable">Сейчас недоступно: размытие требует Android 12, поддержки устройством и выключенного энергосбережения.</string>
     <string name="pref_opaque_apps_summary">Некоторые приложения не рисуют под клавиатурой, и сквозь прозрачный фон мерцают старые кадры.</string>
     <string name="pref_key_opacity">Изменить прозрачность клавиш</string>
     <string name="pref_key_activated_opacity">Изменить прозрачность нажатой клавиши</string>

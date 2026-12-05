@@ -38,6 +38,18 @@ Nix users can call gradle directly: `gradle assembleDebug`.
 
 If the build succeeds, the debug apk is located in `build/outputs/apk/debug/app-debug.apk`.
 
+### Bundling dictionaries
+
+Dictionaries are normally downloaded from the app. They can also be bundled
+into the APK: set `BUNDLED_DICTIONARIES` to a directory containing
+`dictionaries/<name>.dict` files, for example the output of `custom/build.sh`
+in the fork of [the dictionaries repository](https://github.com/Julow/Unexpected-Keyboard-dictionaries),
+cloned next to this one:
+
+```sh
+BUNDLED_DICTIONARIES=../Unexpected-Keyboard-dictionaries/custom/out ./gradlew assembleDebug
+```
+
 ## Debugging on your phone
 
 First [Enable adb debugging on your device](https://developer.android.com/studio/command-line/adb#Enabling).
