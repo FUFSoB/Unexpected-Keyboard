@@ -60,8 +60,11 @@ public final class ComposeKey
       return 0;
     next = edges[next];
     int next_header = states[next];
-    if (next_header == 0 || next_header == 0xFFFF)
+    if (next_header == 0)
       return 0;
+    // Chars that do not fit in 15 bits are encoded as string final states.
+    if (next_header == 0xFFFF)
+      return (edges[next] == 2) ? states[next + 1] : 0;
     return (char)next_header;
   }
 
