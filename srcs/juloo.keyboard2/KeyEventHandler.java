@@ -352,6 +352,20 @@ public final class KeyEventHandler
         _typedword.text_before());
   }
 
+  /** The clipboard changed or a screenshot was taken: update the clipboard
+      suggestion, which is shown while no word is typed. */
+  public void clipboard_changed()
+  {
+    if (_ja_active)
+    {
+      if (_composer.is_empty())
+        ja_show_candidates();
+      return;
+    }
+    if (_typedword.get().isEmpty())
+      currently_typed_word("");
+  }
+
   public void dictionary_changed()
   {
     if (_ja_active)

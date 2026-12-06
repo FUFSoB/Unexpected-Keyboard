@@ -141,6 +141,7 @@
     <string name="clipboard_clear_history">Очистить историю</string>
     <string name="clipboard_clear_history_confirm">Очистить историю буфера обмена?</string>
     <string name="clipboard_image">Изображение</string>
+    <string name="clipboard_screenshot">Скриншот</string>
     <string name="clipboard_history_toggle">Запоминать скопированное</string>
     <string name="clipboard_history_empty">Здесь появятся скопированные текст и изображения</string>
     <string name="clipboard_history_off">История буфера обмена выключена</string>
@@ -188,6 +189,9 @@
     <string name="pref_clipboard_history_duration_60">Не более 1 часа</string>
     <string name="pref_clipboard_history_duration_1440">Не более 1 дня</string>
     <string name="pref_clipboard_history_duration_never">Не забывать</string>
+    <string name="pref_suggest_screenshots_title">Предлагать недавние скриншоты</string>
+    <string name="pref_suggest_screenshots_summary">Вставить скриншот, сделанный в последние несколько минут, из подсказок. Нужен доступ к фото.</string>
+    <string name="pref_suggest_screenshots_denied">Доступ к фото запрещён. Его можно разрешить в настройках приложения.</string>
     <string name="dictionaries_from_internet">Загрузить словарь из Интернета</string>
     <string name="dictionaries_install_file">Установить из файла…</string>
     <string name="dictionaries_file_installed">Установлен словарь: %s</string>

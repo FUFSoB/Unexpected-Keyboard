@@ -10,12 +10,13 @@ import juloo.keyboard2.ClipboardHistoryService;
 import juloo.keyboard2.R;
 
 /** The text or image that was recently copied, suggested for pasting while no
-    word is being typed. It's not suggested anymore once pasted or when a word
-    is typed. */
+    word is being typed. A screenshot taken after it is suggested instead, see
+    [ScreenshotWatcher]. They are not suggested anymore once pasted or when a
+    word is typed. */
 public final class ClipboardSuggestion
 {
-  /** Clips older than that are not suggested. */
-  static final long MAX_AGE_MS = 5 * 60 * 1000;
+  /** Clips and screenshots older than that are not suggested. */
+  public static final long MAX_AGE_MS = 5 * 60 * 1000;
   static final int MAX_LABEL_LENGTH = 24;
   /** The clipboard icon of the key font, followed by a space. The label must
       be drawn with [is_label] in mind. */
@@ -31,10 +32,17 @@ public final class ClipboardSuggestion
   /** Whether the clip is an image, [_text] is then [null]. */
   boolean _is_image = false;
   final String _image_label;
+  /** Whether the suggestion shown is the screenshot rather than the clip. */
+  boolean _showing_screenshot = false;
+  /** Time of the screenshot that shouldn't be suggested anymore. */
+  long _dismissed_screenshot = -1;
+  final String _screenshot_label;
 
   public ClipboardSuggestion(Context ctx)
   {
     _image_label = LABEL_PREFIX + ctx.getString(R.string.clipboard_image);
+    _screenshot_label = LABEL_PREFIX
+      + ctx.getString(R.string.clipboard_screenshot);
     _cm = (ClipboardManager)ctx.getSystemService(Context.CLIPBOARD_SERVICE);
     // The time a clip was set is not known before API 26.
     if (_cm != null && VERSION.SDK_INT < 26)
@@ -55,24 +63,44 @@ public final class ClipboardSuggestion
   /** The label of the suggestion or [null] if there's nothing to suggest. */
   public String label()
   {
-    if (!refresh() || _clip_time == _dismissed_time
-        || System.currentTimeMillis() - _clip_time > MAX_AGE_MS)
-      return null;
-    return _label;
+    boolean clip = refresh() && _clip_time != _dismissed_time
+      && !too_old(_clip_time);
+    ClipboardHistoryService.Clip shot = screenshot();
+    _showing_screenshot = shot != null && shot.time != _dismissed_screenshot
+      && !too_old(shot.time) && (!clip || shot.time > _clip_time);
+    if (_showing_screenshot)
+      return _screenshot_label;
+    return clip ? _label : null;
+  }
+
+  static boolean too_old(long time)
+  {
+    return System.currentTimeMillis() - time > MAX_AGE_MS;
   }
 
   /** The text to paste if [label] is the label of the suggestion. */
   public String text_for(String label)
   {
+    if (_showing_screenshot)
+      return null;
     return (_label != null && _label.equals(label)) ? _text : null;
   }
 
   /** The image to paste if [label] is the label of the suggestion. */
   public ClipboardHistoryService.Clip image_for(String label)
   {
+    if (_showing_screenshot)
+      return _screenshot_label.equals(label) ? screenshot() : null;
     if (!_is_image || _label == null || !_label.equals(label))
       return null;
     return current_image();
+  }
+
+  /** The screenshot just taken, once it is copied. */
+  static ClipboardHistoryService.Clip screenshot()
+  {
+    ClipboardHistoryService s = ClipboardHistoryService.instance();
+    return (s == null) ? null : s.screenshot();
   }
 
   /** The image in the clipboard, once it is copied by the clipboard
@@ -87,16 +115,23 @@ public final class ClipboardSuggestion
   public static ClipboardHistoryService.Clip image_of_label(Context ctx,
       String label)
   {
-    if (!is_label(label) || !label.equals(LABEL_PREFIX
-          + ctx.getString(R.string.clipboard_image)))
+    if (!is_label(label))
       return null;
-    return current_image();
+    if (label.equals(LABEL_PREFIX
+          + ctx.getString(R.string.clipboard_screenshot)))
+      return screenshot();
+    if (label.equals(LABEL_PREFIX + ctx.getString(R.string.clipboard_image)))
+      return current_image();
+    return null;
   }
 
-  /** Stop suggesting the current clip. */
+  /** Stop suggesting the current clip and the screenshot. */
   public void dismiss()
   {
     _dismissed_time = _clip_time;
+    ClipboardHistoryService.Clip shot = screenshot();
+    if (shot != null)
+      _dismissed_screenshot = shot.time;
   }
 
   /** Read the clipboard if it changed. Returns [false] if there's no text. */

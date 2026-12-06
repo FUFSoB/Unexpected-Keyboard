@@ -86,6 +86,8 @@ public final class Config
   public int circle_sensitivity;
   public boolean clipboard_history_enabled;
   public int clipboard_history_duration;
+  /** Suggest pasting the screenshot just taken, see [ScreenshotWatcher]. */
+  public boolean suggest_screenshots;
   public boolean space_bar_auto_complete;
   public boolean physical_keyboard_hide;
 
@@ -239,6 +241,7 @@ public final class Config
     circle_sensitivity = Integer.valueOf(_prefs.getString("circle_sensitivity", "2"));
     clipboard_history_enabled = _prefs.getBoolean("clipboard_history_enabled", true);
     clipboard_history_duration = Integer.parseInt(_prefs.getString("clipboard_history_duration", "60"));
+    suggest_screenshots = _prefs.getBoolean("suggest_screenshots", false);
     space_bar_auto_complete = _prefs.getBoolean("space_bar_auto_complete", false);
     physical_keyboard_hide = _prefs.getString("physical_keyboard_behavior", "hide").equals("hide");
     float screen_width_dp = dm.widthPixels / dm.density;

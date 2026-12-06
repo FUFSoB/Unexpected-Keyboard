@@ -6,6 +6,7 @@ import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
@@ -245,16 +246,24 @@ final class SuggestionItem
     return s;
   }
 
-  /** Draws an image instead of the text, as tall as the text. */
+  /** Draws an image instead of the text, taller than the text when the view
+      leaves room for it: a screenshot is otherwise too narrow to be
+      recognized. */
   static final class ImageSpan extends ReplacementSpan
   {
+    /** Height of the image relative to the text size, at most. */
+    static final float SCALE = 2.f;
+    /** Part of the height of the view the image can take. */
+    static final float MAX_VIEW_HEIGHT = 0.85f;
+
     final Bitmap _bitmap;
     final Paint _paint = new Paint(Paint.FILTER_BITMAP_FLAG);
     final RectF _dst = new RectF();
+    final Rect _clip = new Rect();
 
     public ImageSpan(Bitmap b) { _bitmap = b; }
 
-    float height(Paint p) { return p.getTextSize(); }
+    float height(Paint p) { return p.getTextSize() * SCALE; }
 
     float width(Paint p)
     {
@@ -273,16 +282,23 @@ final class SuggestionItem
         float x, int top, int y, int bottom, Paint p)
     {
       float h = height(p);
-      float w = width(p);
       float max_w = h * 3.f;
+      // Centered on the text, within the view, which doesn't clip
+      // vertically more than its bounds.
+      Paint.FontMetrics fm = p.getFontMetrics();
+      float center = y + (fm.ascent + fm.descent) / 2.f;
+      if (canvas.getClipBounds(_clip))
+        h = Math.min(h, 2.f * MAX_VIEW_HEIGHT
+            * Math.min(center - _clip.top, _clip.bottom - center));
+      h = Math.max(h, p.getTextSize());
+      float w = h * _bitmap.getWidth() / Math.max(1, _bitmap.getHeight());
       if (w > max_w)
       {
         h = h * max_w / w;
         w = max_w;
       }
-      // Centered on the text.
-      Paint.FontMetrics fm = p.getFontMetrics();
-      float center = y + (fm.ascent + fm.descent) / 2.f;
+      // The space taken is computed with the largest height.
+      x += (Math.min(width(p), max_w) - w) / 2.f;
       _dst.set(x, center - h / 2.f, x + w, center + h / 2.f);
       canvas.drawBitmap(_bitmap, null, _dst, _paint);
     }

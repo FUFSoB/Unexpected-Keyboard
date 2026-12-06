@@ -13,6 +13,7 @@ import android.preference.Preference;
 import android.preference.PreferenceActivity;
 import android.preference.PreferenceCategory;
 import android.preference.PreferenceGroup;
+import android.preference.TwoStatePreference;
 import android.view.WindowManager;
 import juloo.keyboard2.prefs.ListGroupPreference;
 import android.widget.Toast;
@@ -23,6 +24,7 @@ public class SettingsActivity extends PreferenceActivity
 {
   static final int REQUEST_EXPORT = 1;
   static final int REQUEST_IMPORT = 2;
+  static final int REQUEST_SCREENSHOTS_PERMISSION = 3;
   /** Avoid loading a big unrelated file selected by mistake. */
   static final int MAX_IMPORT_LENGTH = 8000000;
 
@@ -96,6 +98,48 @@ public class SettingsActivity extends PreferenceActivity
     // Not all file managers know about the JSON type.
     start_activity_on_click("import_settings", REQUEST_IMPORT,
         new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*"));
+    findPreference("suggest_screenshots").setOnPreferenceChangeListener(
+        new Preference.OnPreferenceChangeListener()
+        {
+          @Override
+          public boolean onPreferenceChange(Preference _p, Object v)
+          {
+            if (Boolean.TRUE.equals(v)
+                && !ScreenshotWatcher.has_permission(SettingsActivity.this))
+              requestPermissions(new String[]{ ScreenshotWatcher.permission() },
+                  REQUEST_SCREENSHOTS_PERMISSION);
+            return true;
+          }
+        });
+  }
+
+  @Override
+  protected void onResume()
+  {
+    super.onResume();
+    // The permission can be revoked from the system settings.
+    if (getPreferenceScreen() != null
+        && !ScreenshotWatcher.has_permission(this))
+      set_suggest_screenshots(false);
+  }
+
+  @Override
+  public void onRequestPermissionsResult(int request, String[] perms,
+      int[] results)
+  {
+    super.onRequestPermissionsResult(request, perms, results);
+    if (request != REQUEST_SCREENSHOTS_PERMISSION
+        || ScreenshotWatcher.has_permission(this))
+      return;
+    set_suggest_screenshots(false);
+    show_toast(getString(R.string.pref_suggest_screenshots_denied));
+  }
+
+  void set_suggest_screenshots(boolean v)
+  {
+    Preference p = findPreference("suggest_screenshots");
+    if (p instanceof TwoStatePreference)
+      ((TwoStatePreference)p).setChecked(v);
   }
 
   /** The layouts of the system themes have different margins depending on the

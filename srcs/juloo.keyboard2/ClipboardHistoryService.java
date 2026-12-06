@@ -42,6 +42,7 @@ import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
+import juloo.keyboard2.suggestions.ClipboardSuggestion;
 
 /** Remembers what is copied: the history of the system clipboard, which is
     persisted, and the pinned clips. Images are copied into the app's storage
@@ -138,6 +139,10 @@ public final class ClipboardHistoryService
   /** What is in the system clipboard if it's known. Images are known once
       they are copied. Not necessarily in the history. */
   Clip _current = null;
+  /** The screenshot just taken, suggested for pasting, or [null]. Not in the
+      history. See [ScreenshotWatcher]. */
+  Clip _screenshot = null;
+  final ScreenshotWatcher _screenshots;
   /** Incremented when the system clipboard changes, to ignore images whose
       copy finished too late. */
   int _generation = 0;
@@ -156,6 +161,7 @@ public final class ClipboardHistoryService
     _ctx = ctx;
     _main = new Handler(Looper.getMainLooper());
     _cm = (ClipboardManager)ctx.getSystemService(Context.CLIPBOARD_SERVICE);
+    _screenshots = new ScreenshotWatcher(ctx, this);
     load();
     _cm.addPrimaryClipChangedListener(this.new SystemListener());
     clear_expired();
@@ -347,6 +353,54 @@ public final class ClipboardHistoryService
     if (EditorConfig.is_device_locked(_ctx))
       return null;
     return (_current != null && _current.is_image()) ? _current : null;
+  }
+
+  /** The screenshot just taken or [null]. It is suggested if it's newer than
+      what was copied. Its copy is removed once it's too old to be
+      suggested. */
+  public synchronized Clip screenshot()
+  {
+    if (_screenshot != null && System.currentTimeMillis() - _screenshot.time
+        > ClipboardSuggestion.MAX_AGE_MS)
+    {
+      _screenshot = null;
+      collect_files();
+    }
+    if (EditorConfig.is_device_locked(_ctx))
+      return null;
+    return _screenshot;
+  }
+
+  /** The keyboard is shown or hidden. Screenshots are looked for while it is
+      shown. */
+  public void set_shown(boolean shown)
+  {
+    _screenshots.set_shown(shown);
+  }
+
+  /** Copy a screenshot taken at [time] to suggest it. Returns [false] if it
+      couldn't be copied. Called on the [_copy] thread. */
+  boolean copy_screenshot(Uri uri, final String mime, final long time)
+  {
+    if (_dir == null)
+      return false;
+    final String name = copy_image(uri, mime);
+    if (name == null)
+      return false;
+    load_thumbnail(name, new File(_dir, name));
+    _main.post(new Runnable() {
+      public void run()
+      {
+        synchronized (ClipboardHistoryService.this)
+        {
+          _pending_files.remove(name);
+          _screenshot = new Clip(null, name, mime, time);
+          collect_files();
+          changed();
+        }
+      }
+    });
+    return true;
   }
 
   /** The URI of an image, readable by the editors it's given to. */
@@ -954,6 +1008,8 @@ public final class ClipboardHistoryService
             if (c.is_image()) used.add(c.image);
           if (_current != null && _current.is_image())
             used.add(_current.image);
+          if (_screenshot != null)
+            used.add(_screenshot.image);
           for (File f : files)
           {
             String n = f.getName();

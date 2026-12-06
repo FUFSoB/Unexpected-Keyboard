@@ -205,6 +205,7 @@
     <string name="clipboard_clear_history">Clear the history</string>
     <string name="clipboard_clear_history_confirm">Clear the clipboard history?</string>
     <string name="clipboard_image">Image</string>
+    <string name="clipboard_screenshot">Screenshot</string>
     <string name="clipboard_history_toggle">Remember what is copied</string>
     <string name="clipboard_options">Clipboard history options</string>
     <string name="clipboard_history_empty">Copied text and images will appear here</string>
@@ -223,6 +224,9 @@
     <string name="pref_clipboard_history_duration_60">At most 1 hour</string>
     <string name="pref_clipboard_history_duration_1440">At most 1 day</string>
     <string name="pref_clipboard_history_duration_never">Don\'t forget</string>
+    <string name="pref_suggest_screenshots_title">Suggest recent screenshots</string>
+    <string name="pref_suggest_screenshots_summary">Paste a screenshot taken in the last few minutes from the suggestions. Requires access to the photos.</string>
+    <string name="pref_suggest_screenshots_denied">Access to the photos was denied. It can be allowed in the app\'s settings.</string>
     <string name="pref_dialog_edit_text">Custom definition</string>
     <string name="dictionaries_from_internet">Download a dictionary from the Internet</string>
     <string name="dictionaries_install_file">Install from a file…</string>

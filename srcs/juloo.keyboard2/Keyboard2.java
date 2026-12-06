@@ -313,8 +313,15 @@ public class Keyboard2 extends InputMethodService
     refreshSubtypeImm();
     create_keyboard_view();
     ClipboardHistoryService.on_startup(this, _keyeventhandler);
+    ClipboardHistoryService clipboard = ClipboardHistoryService.instance();
+    if (clipboard != null)
+      clipboard.add_on_clipboard_history_change(_clipboard_listener);
     _foldStateTracker.setChangedCallback(() -> { refresh_config(); });
   }
+
+  /** An image or a screenshot copied in the background can be suggested. */
+  final ClipboardHistoryService.OnClipboardHistoryChange _clipboard_listener =
+    () -> _keyeventhandler.clipboard_changed();
 
   @Override
   public void onDestroy() {
@@ -323,6 +330,12 @@ public class Keyboard2 extends InputMethodService
       _running = null;
 
     _foldStateTracker.close();
+    ClipboardHistoryService clipboard = ClipboardHistoryService.instance();
+    if (clipboard != null)
+    {
+      clipboard.remove_on_clipboard_history_change(_clipboard_listener);
+      clipboard.set_shown(false);
+    }
     save_conversion_history();
     _personal_dictionary.stop();
     _user_history.stop();
@@ -798,6 +811,8 @@ public class Keyboard2 extends InputMethodService
       clipboard.clear_expired();
       // What was copied while the device was locked couldn't be read.
       clipboard.unlocked();
+      clipboard.set_shown(true);
+      clipboard.screenshot(); // Forget an old screenshot.
     }
     refresh_config();
     _currentSpecialLayout = refresh_special_layout();
@@ -929,6 +944,9 @@ public class Keyboard2 extends InputMethodService
   public void onFinishInputView(boolean finishingInput)
   {
     super.onFinishInputView(finishingInput);
+    ClipboardHistoryService clipboard = ClipboardHistoryService.instance();
+    if (clipboard != null)
+      clipboard.set_shown(false);
     _keyeventhandler.finish_composing();
     save_conversion_history();
     _keyboard_layout_view.reset();
