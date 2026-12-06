@@ -66,9 +66,13 @@ public final class Romaji
   }
 
   /** The punctuation typed in romaji that gives [c], for example ',' for
-      '、', or 0. */
+      '、', or the half-width form of a full-width symbol, or 0. */
   public static char ascii_of(char c)
   {
+    if (c >= 0xFF01 && c <= 0xFF5E)
+      return (char)(c - 0xFEE0);
+    if (c == '”')
+      return '"';
     for (int i = 0; i < PUNCTUATION.length(); i++)
     {
       String k = TABLE.get(String.valueOf(PUNCTUATION.charAt(i)));
@@ -197,5 +201,7 @@ public final class Romaji
     add("~", "〜");
     add("?", "？");
     add("!", "！");
+    // After 'n', see "n'".
+    add("'", "’");
   }
 }

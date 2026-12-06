@@ -64,6 +64,22 @@ public class ComposerTest
     c = new Composer();
     c.type("aあ");
     assertNull(c._raw);
+    // The full-width symbols of the layout.
+    c = new Composer();
+    c.type("a：b＠c”");
+    assertEquals("a:b@c\"", c._raw.toString());
+    assertEquals("あ：b＠c”", c.reading());
+  }
+
+  @Test
+  public void apostrophe()
+  {
+    assertEquals("ほんや", romaji("hon'ya"));
+    assertEquals("ほん’", romaji("hon''"));
+    assertEquals("あ’", romaji("a'"));
+    Composer c = new Composer();
+    c.type("it's");
+    assertEquals("it's", c._raw.toString());
   }
 
   @Test

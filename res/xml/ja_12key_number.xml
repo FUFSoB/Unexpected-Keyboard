@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Numbers mode of the Japanese 12-key layout (srcs/layouts/jpan_flick.xml),
 like Gboard's: tap for the digit, flick left, up and right for symbols. The
-digits are part of the Japanese composition and can be converted.
+digits are part of the Japanese composition and can be converted. The symbols
+are full-width, like in the romaji layout, except those that are part of
+numbers: ". , - /".
 
 The "あa1" key goes back to kana and has the modifiers in its corners, Fn
 above. -->
@@ -10,28 +12,28 @@ above. -->
   <row>
     <key role="action" c="switch_clipboard" n="config" s="loc change_method"/>
     <key width="1.2" c="1" w="☆" n="♪" e="→" nw="removed" ne="removed" sw="removed" se="removed"/>
-    <key width="1.2" c="2" w="¥" n="$" e="€" nw="removed" ne="removed" sw="removed" se="removed"/>
-    <key width="1.2" c="3" w="%" n="°" e="\#" nw="removed" ne="removed" sw="removed" se="removed"/>
+    <key width="1.2" c="2" w="￥" n="＄" e="€" nw="removed" ne="removed" sw="removed" se="removed"/>
+    <key width="1.2" c="3" w="％" n="°" e="＃" nw="removed" ne="removed" sw="removed" se="removed"/>
     <key role="action" c="backspace" w="delete_word" e="delete"/>
   </row>
   <row>
     <key role="action" c="left" n="up" s="down" nw="loc page_up" sw="loc page_down"/>
-    <key width="1.2" c="4" w="○" n="*" e="・" nw="removed" ne="removed" sw="removed" se="removed"/>
-    <key width="1.2" c="5" w="+" n="×" e="÷" nw="removed" ne="removed" sw="removed" se="removed"/>
-    <key width="1.2" c="6" w="&lt;" n="=" e="&gt;" nw="removed" ne="removed" sw="removed" se="removed"/>
+    <key width="1.2" c="4" w="○" n="＊" e="・" nw="removed" ne="removed" sw="removed" se="removed"/>
+    <key width="1.2" c="5" w="＋" n="×" e="÷" nw="removed" ne="removed" sw="removed" se="removed"/>
+    <key width="1.2" c="6" w="＜" n="＝" e="＞" nw="removed" ne="removed" sw="removed" se="removed"/>
     <key role="action" c="right" n="home" s="end"/>
   </row>
   <row>
-    <key role="action" c="!" w="\?" n="&amp;" s="switch_emoji"/>
-    <key width="1.2" c="7" w="「" n="」" e="\:" nw="removed" ne="removed" sw="removed" se="removed"/>
+    <key role="action" c="！" w="？" n="＆" s="switch_emoji"/>
+    <key width="1.2" c="7" w="「" n="」" e="：" nw="removed" ne="removed" sw="removed" se="removed"/>
     <key width="1.2" c="8" w="〒" n="々" e="〆" nw="removed" ne="removed" sw="removed" se="removed"/>
-    <key width="1.2" c="9" w="^" n="|" e="\\" nw="removed" ne="removed" sw="removed" se="removed"/>
+    <key width="1.2" c="9" w="＾" n="｜" e="＼" nw="removed" ne="removed" sw="removed" se="removed"/>
     <key role="action" c="space" n="switch_forward" s="switch_backward" w="cursor_left" e="cursor_right"/>
   </row>
   <row>
     <key role="action" c="ja_mode_number" nw="ctrl" ne="loc meta" sw="loc alt" se="loc compose" n="fn"/>
-    <key width="1.2" c="(" w=")" n="[" e="]" nw="removed" ne="removed" sw="removed" se="removed"/>
-    <key width="1.2" c="0" w="〜" n="…" e="\@" nw="removed" ne="removed" sw="removed" se="removed"/>
+    <key width="1.2" c="（" w="）" n="［" e="］" nw="removed" ne="removed" sw="removed" se="removed"/>
+    <key width="1.2" c="0" w="〜" n="…" e="＠" nw="removed" ne="removed" sw="removed" se="removed"/>
     <key width="1.2" c="." w="," n="-" e="/" nw="removed" ne="removed" sw="removed" se="removed"/>
     <key role="action" c="enter" n="action" sw="loc voice_typing"/>
   </row>

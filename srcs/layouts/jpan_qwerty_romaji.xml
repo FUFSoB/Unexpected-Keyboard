@@ -4,46 +4,47 @@ typed, "nn" for ん, "xa" or "la" for small kana, and the space bar converts the
 reading. Upper case letters are kept as they are.
 
 The punctuation is shown as it is typed in Japanese: 、 and 。 in place of ","
-and ".", ？ ！ 〜 ・ and brackets, ー ends the middle row like on Gboard's
-Japanese QWERTY. The space bar is labelled 日本語, or 変換 while composing. The
-other keys of the bottom row are those of the usual bottom row, at the same
-place.
+and ".", ？ ！ 〜 ・ and brackets. The rows are those of the QWERTY (US)
+layout, ー is where "-" is and 『』 are above 「」. The other symbols are
+full-width, like Mozc types them, the half-width text is among the candidates.
+The apostrophe stays half-width to type "n'" and becomes ’ otherwise. The space
+bar is labelled 日本語, or 変換 while composing. The other keys of the bottom row
+are those of the usual bottom row, at the same place.
 
 Also used in place of the flick layout on wide screens. -->
 <keyboard name="日本語 ローマ字 (Japanese romaji)" script="latin" ime="ja" locale_extra_keys="false" bottom_row="false">
   <row>
     <key c="q" ne="1" se="loc esc"/>
-    <key c="w" nw="〜" ne="2" sw="\@"/>
-    <key c="e" nw="！" ne="3" sw="\#" se="loc €"/>
-    <key c="r" ne="4" sw="$"/>
-    <key c="t" ne="5" sw="%"/>
-    <key c="y" ne="6" sw="^" se="￥"/>
-    <key c="u" ne="7" sw="&amp;"/>
-    <key c="i" ne="8" sw="*" se="※"/>
+    <key c="w" nw="〜" ne="2" sw="＠"/>
+    <key c="e" nw="！" ne="3" sw="＃" se="loc €"/>
+    <key c="r" ne="4" sw="＄"/>
+    <key c="t" ne="5" sw="％"/>
+    <key c="y" ne="6" sw="＾" se="￥"/>
+    <key c="u" ne="7" sw="＆"/>
+    <key c="i" ne="8" sw="＊" se="※"/>
     <key c="o" ne="9" sw="（" se="）"/>
     <key c="p" ne="0" sw="【" se="】"/>
   </row>
   <row>
-    <key c="a" nw="loc tab" ne="`"/>
+    <key shift="0.5" c="a" nw="loc tab" ne="｀"/>
     <key c="s" ne="loc §" sw="loc ß"/>
     <key c="d"/>
     <key c="f"/>
-    <key c="g" ne="…" sw="_"/>
-    <key c="h" ne="=" sw="+"/>
-    <key c="j" se="}" sw="{"/>
-    <key c="k" sw="「" se="」"/>
-    <key c="l" ne="|" sw="\\"/>
-    <key c="ー" sw="『" se="』"/>
+    <key c="g" nw="…" ne="ー" sw="＿"/>
+    <key c="h" ne="＝" sw="＋"/>
+    <key c="j" se="｝" sw="｛"/>
+    <key c="k" nw="『" ne="』" sw="「" se="」"/>
+    <key c="l" ne="｜" sw="＼"/>
   </row>
   <row>
     <key width="1.5" role="action" c="shift" ne="loc capslock"/>
     <key c="z"/>
     <key c="x" ne="loc †"/>
-    <key c="c" ne="&lt;" sw="。"/>
-    <key c="v" ne="&gt;" sw="、"/>
+    <key c="c" ne="＜" sw="。"/>
+    <key c="v" ne="＞" sw="、"/>
     <key c="b" ne="？" sw="・"/>
-    <key c="n" ne=":" sw=";"/>
-    <key c="m" ne="&quot;" sw="'"/>
+    <key c="n" ne="：" sw="；"/>
+    <key c="m" ne="”" sw="'"/>
     <key width="1.5" role="action" c="backspace" ne="delete"/>
   </row>
   <row height="0.95">
