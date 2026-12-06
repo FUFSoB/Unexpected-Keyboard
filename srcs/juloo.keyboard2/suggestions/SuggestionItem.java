@@ -5,12 +5,14 @@ import android.graphics.Bitmap;
 import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.os.Build.VERSION;
 import android.text.Layout;
 import android.text.SpannableString;
+import android.text.TextUtils;
 import android.text.Spanned;
 import android.text.TextPaint;
 import android.text.style.MetricAffectingSpan;
@@ -65,16 +67,7 @@ final class SuggestionItem
   static void set_style(TextView v, Config config, float text_size,
       int background_color, boolean autosize)
   {
-    if (VERSION.SDK_INT >= 26)
-    {
-      if (autosize)
-        v.setAutoSizeTextTypeUniformWithConfiguration(
-            Math.max((int)(text_size / 2.f), 1), Math.max((int)text_size, 2), 1,
-            TypedValue.COMPLEX_UNIT_PX);
-      else
-        v.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);
-    }
-    v.setTextSize(TypedValue.COMPLEX_UNIT_PX, text_size);
+    set_autosize(v, text_size, autosize);
     boolean opaque = config.keyboardOpacity == 255;
     Drawable bg = v.getBackground();
     if (bg != null)
@@ -89,6 +82,30 @@ final class SuggestionItem
       v.setShadowLayer(text_size / 5.f, 0, 0, background_color);
   }
 
+  /** [autosize] is whether the text is made smaller to fit in the width of
+      the view, otherwise it's cut with an ellipsis. */
+  static void set_autosize(TextView v, float text_size, boolean autosize)
+  {
+    v.setEllipsize(autosize ? null : TextUtils.TruncateAt.END);
+    if (VERSION.SDK_INT >= 26)
+    {
+      if (autosize)
+        v.setAutoSizeTextTypeUniformWithConfiguration(
+            Math.max((int)(text_size / 2.f), 1), Math.max((int)text_size, 2), 1,
+            TypedValue.COMPLEX_UNIT_PX);
+      else
+        v.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);
+    }
+    v.setTextSize(TypedValue.COMPLEX_UNIT_PX, text_size);
+  }
+
+  /** Whether [text] is cut rather than made smaller when it doesn't fit, like
+      the clipboard suggestion, which would be smaller than the others. */
+  static boolean ellipsized(String text)
+  {
+    return ClipboardSuggestion.is_label(text);
+  }
+
   /** A suggestion that can draw a cloud behind its text: the text thickened
       and blurred. Unlike an outline or a shadow, it hides the content behind
       the text evenly, unlike a background, it stays close to the text. The
@@ -97,13 +114,17 @@ final class SuggestionItem
   {
     /** Sizes of the cloud, relative to the text size. The text is thickened
         by half of [CLOUD_STROKE] on each side. */
-    static final float CLOUD_STROKE = 0.25f;
-    static final float CLOUD_BLUR = 0.4f;
+    static final float CLOUD_STROKE = 0.2f;
+    static final float CLOUD_BLUR = 0.25f;
     /** The cloud can be drawn several times to make it denser. */
     static final int CLOUD_PASSES = 1;
 
     /** Color of the cloud, [0] for no cloud. */
     int _cloud_color = 0;
+    /** Whether a marker shows that a long press shows more. */
+    boolean _more_marker = false;
+    final Path _marker_path = new Path();
+    final Paint _marker_paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     BlurMaskFilter _blur = null;
     float _blur_text_size = 0.f;
 
@@ -120,12 +141,51 @@ final class SuggestionItem
       invalidate();
     }
 
+    void set_more_marker(boolean m)
+    {
+      if (m == _more_marker)
+        return;
+      _more_marker = m;
+      invalidate();
+    }
+
     @Override
     protected void onDraw(Canvas canvas)
     {
       if (_cloud_color != 0)
         draw_cloud(canvas);
       super.onDraw(canvas);
+      if (_more_marker)
+        draw_more_marker(canvas);
+    }
+
+    /** A small triangle at the bottom right of the text, like the corner of
+        a page that can be turned. */
+    void draw_more_marker(Canvas canvas)
+    {
+      float size = getTextSize() * 0.4f;
+      float r = getWidth() - getPaddingRight();
+      float b = getHeight() - getPaddingBottom();
+      Layout layout = getLayout();
+      if (layout != null && layout.getLineCount() > 0)
+      {
+        // Same position as the text in [TextView.onDraw], vertically
+        // centered.
+        int top = getExtendedPaddingTop();
+        int box_height = getHeight() - top - getExtendedPaddingBottom();
+        float voffset = Math.max((box_height - layout.getHeight()) / 2.f, 0.f);
+        r = Math.min(r, getCompoundPaddingLeft() + layout.getLineRight(0)
+            + size * 0.5f);
+        b = Math.min(b, top + voffset + layout.getLineBottom(0));
+      }
+      _marker_path.rewind();
+      _marker_path.moveTo(r, b - size);
+      _marker_path.lineTo(r, b);
+      _marker_path.lineTo(r - size, b);
+      _marker_path.close();
+      _marker_paint.setColor(getCurrentTextColor());
+      _marker_paint.setAlpha(170);
+      canvas.drawPath(_marker_path, _marker_paint);
     }
 
     /** Draw the layout of the text with a modified paint. [TextView.onDraw]
@@ -185,7 +245,7 @@ final class SuggestionItem
     return s;
   }
 
-  /** Draws an image instead of the text, a bit taller than the text. */
+  /** Draws an image instead of the text, as tall as the text. */
   static final class ImageSpan extends ReplacementSpan
   {
     final Bitmap _bitmap;
@@ -194,7 +254,7 @@ final class SuggestionItem
 
     public ImageSpan(Bitmap b) { _bitmap = b; }
 
-    float height(Paint p) { return p.getTextSize() * 1.4f; }
+    float height(Paint p) { return p.getTextSize(); }
 
     float width(Paint p)
     {

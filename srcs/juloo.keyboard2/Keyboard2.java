@@ -785,6 +785,14 @@ public class Keyboard2 extends InputMethodService
       super.setExtractViewShown(false);
   }
 
+  /** Show a pane in place of the keyboard, as tall as the keyboard. */
+  private void show_pane(ViewGroup pane)
+  {
+    if (pane instanceof PaneLayout)
+      ((PaneLayout)pane).set_height(_keyboard_container_view.getHeight());
+    setInputView(pane);
+  }
+
   @Override
   public void setInputView(View v)
   {
@@ -979,13 +987,13 @@ public class Keyboard2 extends InputMethodService
         case SWITCH_EMOJI:
           if (_emojiPane == null)
             _emojiPane = (ViewGroup)inflate_view(R.layout.emoji_pane);
-          setInputView(_emojiPane);
+          show_pane(_emojiPane);
           break;
 
         case SWITCH_CLIPBOARD:
           if (_clipboard_pane == null)
             _clipboard_pane = (ViewGroup)inflate_view(R.layout.clipboard_pane);
-          setInputView(_clipboard_pane);
+          show_pane(_clipboard_pane);
           break;
 
         case SWITCH_BACK_EMOJI:

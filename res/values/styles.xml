@@ -38,6 +38,15 @@
     <item name="android:padding">@dimen/candidates_suggestions_padding</item>
     <item name="android:gravity">center</item>
   </style>
+  <style name="candidates_scroll_arrow">
+    <item name="android:layout_width">@dimen/candidates_scroll_arrow_width</item>
+    <item name="android:layout_height">match_parent</item>
+    <item name="android:gravity">center</item>
+    <item name="android:text">›</item>
+    <item name="android:textColor">?attr/colorLabel</item>
+    <item name="android:includeFontPadding">false</item>
+    <item name="android:visibility">invisible</item>
+  </style>
   <style name="change_dictionary">
     <item name="android:layout_width">@dimen/candidates_btn_width</item>
     <item name="android:layout_height">@dimen/candidates_btn_width</item>
@@ -77,21 +86,6 @@
     <item name="android:textColor">?attr/emoji_color</item>
   </style>
   <!-- Clipboard pane -->
-  <style name="clipboardHeading">
-    <item name="android:layout_marginHorizontal">0dp</item>
-    <item name="android:layout_marginTop">0dp</item>
-    <item name="android:layout_marginBottom">0dp</item>
-    <item name="android:textSize">14dp</item>
-    <item name="android:fontWeight">700</item>
-    <item name="android:textColor">?attr/colorSubLabel</item>
-  </style>
-  <style name="clipboardButton">
-    <item name="android:layout_width">22dp</item>
-    <item name="android:layout_height">22dp</item>
-    <item name="android:layout_marginHorizontal">8dp</item>
-    <item name="android:backgroundTint">?attr/colorSubLabel</item>
-    <item name="android:backgroundTintMode">src_in</item>
-  </style>
   <!-- Launcher activity -->
   <style name="paragraph">
     <item name="android:layout_width">fill_parent</item>

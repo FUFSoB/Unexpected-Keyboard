@@ -1,6 +1,7 @@
 import com.android.build.gradle.internal.api.BaseVariantOutputImpl
 import java.io.FileOutputStream
 import java.net.URI
+import javax.inject.Inject
 
 plugins {
   id("com.android.application") version "8.13.2"
@@ -234,6 +235,38 @@ val genJaDictionary by tasks.registering(Exec::class) {
 
 tasks.matching { it.name == "mergeDebugAssets" }.configureEach {
   dependsOn(genJaDictionary)
+}
+
+// Keywords of the emojis in every language, for suggesting emojis from the
+// typed words. Generated from the Unicode CLDR annotations, which are
+// downloaded once into the build directory.
+abstract class GenEmojiKeywords @Inject constructor(
+    private val execOps: ExecOperations) : DefaultTask() {
+  @get:InputFiles abstract val sources: ConfigurableFileCollection
+  @get:Internal abstract val workDir: DirectoryProperty
+  @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+  @TaskAction fun generate() {
+    val out = outputDir.get().asFile.resolve("emoji_keywords")
+    out.deleteRecursively()
+    execOps.exec {
+      workingDir = this@GenEmojiKeywords.workDir.get().asFile
+      commandLine("python3", "gen_emoji_keywords.py", out.absolutePath)
+    }
+  }
+}
+
+val genEmojiKeywords by tasks.registering(GenEmojiKeywords::class) {
+  sources.from("gen_emoji_keywords.py", "res/raw/emojis.txt",
+    "res/values/dictionaries.xml")
+  workDir.set(layout.projectDirectory)
+}
+
+androidComponents {
+  onVariants { variant ->
+    variant.sources.assets?.addGeneratedSourceDirectory(genEmojiKeywords,
+      GenEmojiKeywords::outputDir)
+  }
 }
 
 tasks.withType(Test::class).configureEach {

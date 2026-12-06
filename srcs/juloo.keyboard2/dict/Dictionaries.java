@@ -20,6 +20,7 @@ import juloo.keyboard2.Config;
 import juloo.keyboard2.DirectBootAwarePreferences;
 import juloo.keyboard2.Logs;
 import juloo.keyboard2.Utils;
+import juloo.keyboard2.suggestions.EmojiKeywords;
 
 /** Manage and load installed dictionaries. */
 public final class Dictionaries
@@ -44,6 +45,7 @@ public final class Dictionaries
     config.current_dictionary_name = null;
     config.current_dictionary = null;
     config.emoji_dictionary = null;
+    config.emoji_keywords = null;
     if (name == null)
       return;
     Cdict[] dicts = load(name);
@@ -52,6 +54,8 @@ public final class Dictionaries
     config.current_dictionary_name = name;
     config.current_dictionary = find_by_name(dicts, "main");
     config.emoji_dictionary = find_by_name(dicts, "emoji");
+    config.emoji_keywords =
+      EmojiKeywords.for_dictionary(_context.getAssets(), name);
   }
 
   /** Util for finding a dictionary by name. Returns [null] if not found. */

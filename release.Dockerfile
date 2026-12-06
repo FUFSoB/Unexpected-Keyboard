@@ -11,7 +11,7 @@ FROM gradle:8.14-jdk17
 ENV ANDROID_SDK_ROOT=/home/gradle/android-sdk
 ENV PATH=$PATH:$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$ANDROID_SDK_ROOT/platform-tools
 
-RUN apt-get update && apt-get install -y --no-install-recommends wget unzip \
+RUN apt-get update && apt-get install -y --no-install-recommends wget unzip python3 \
     && mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools" \
     && wget -q https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip \
         -O /tmp/cmdline-tools.zip \

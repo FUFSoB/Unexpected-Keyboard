@@ -1,6 +1,8 @@
 package juloo.keyboard2.suggestions;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -32,7 +34,11 @@ public final class Suggestions
   /** Number of suggestions at the beginning of the [suggestions] array that
       are words. */
   public int count = 0;
+  /** The best emoji, shown apart from the words. */
   public String emoji_suggestion = null;
+  /** All the emojis suggested, the best first. Shown when the emoji
+      suggestion is long pressed. */
+  public final List<String> emojis = new ArrayList<String>();
   /** Number of suggestions in [suggestions]. */
   public static final int MAX_COUNT = 3;
   /** More words, after the ones in [suggestions], shown when there's space or
@@ -53,8 +59,14 @@ public final class Suggestions
   boolean _safe_correction = false;
   static final String ADD_WORD_PREFIX = "+ ";
 
-  /** Number of emoji suggestions considered when choosing the most used. */
-  static final int EMOJI_QUERY_COUNT = 24;
+  /** Number of emojis considered for the words that start with the typed
+      word. */
+  static final int EMOJI_QUERY_COUNT = 64;
+  /** Number of emojis in [emojis]. */
+  static final int MAX_EMOJIS = 32;
+  /** The normalized word the emojis are suggested for, [null] when they are
+      predictions. */
+  String _emoji_word = null;
   /** Number of predictions considered for the next word. */
   static final int PREDICTION_QUERY_COUNT = 32;
   /** Whether the current suggestions are predictions of the next word. */
@@ -123,12 +135,16 @@ public final class Suggestions
       the word it replaces. Returns whether it was an emoji suggestion. */
   public boolean emoji_entered(String s, String before)
   {
-    if (s == null || !(s.equals(emoji_suggestion)
-          || (_predicting && NextWords.is_emoji(s))))
+    boolean for_word = _emoji_word != null && emojis.contains(s);
+    if (s == null || !(for_word || (_predicting && NextWords.is_emoji(s))))
       return false;
     EmojiUsage u = EmojiUsage.get_loaded();
     if (u != null && learning())
+    {
       u.used(s);
+      if (for_word)
+        u.picked(_emoji_word, s);
+    }
     emoji_typed(s, before);
     return true;
   }
@@ -146,7 +162,11 @@ public final class Suggestions
   {
     boolean in_history = _history.forget(word);
     boolean predicted = _next_words.forget(word);
-    return in_history || predicted;
+    boolean picked = false;
+    EmojiUsage u = EmojiUsage.get_loaded();
+    if (u != null && _emoji_word != null && emojis.contains(word))
+      picked = u.forget_pick(_emoji_word, word);
+    return in_history || predicted || picked;
   }
 
   /** The history that should be used for ranking. */
@@ -302,6 +322,8 @@ public final class Suggestions
     for (int i = 0; i < MAX_COUNT; i++)
       suggestions[i] = null;
     emoji_suggestion = null;
+    emojis.clear();
+    _emoji_word = null;
     more.clear();
     _unknown_word = null;
     _clipboard_label = null;
@@ -310,9 +332,9 @@ public final class Suggestions
     highlighted = null;
   }
 
-  /** Suggest the words and emojis that usually follow [context]. Words come
-      first, the most likely emoji is in [emoji_suggestion]. When the clipboard
-      is suggested, it takes the first place. */
+  /** Suggest the words and emojis that usually follow [context]. The most
+      likely emoji is in [emoji_suggestion]. When the clipboard is suggested,
+      it takes the first place. */
   void predict(List<String> context)
   {
     // Nothing is predicted before the first word: at the start of the text or
@@ -321,7 +343,6 @@ public final class Suggestions
         || context.get(context.size() - 1).equals(NextWords.START))
       return;
     List<String> words = new ArrayList<String>();
-    List<String> emojis = new ArrayList<String>();
     for (NextWords.Prediction p :
         next_words().predict(context, PREDICTION_QUERY_COUNT))
     {
@@ -329,8 +350,7 @@ public final class Suggestions
       {
         if (emoji_suggestion == null)
           emoji_suggestion = p.word;
-        else
-          emojis.add(p.word);
+        add_unique(emojis, p.word);
       }
       else if (p.count >= 2 || is_known(p.word))
       {
@@ -345,8 +365,6 @@ public final class Suggestions
       suggestions[first + i] = words.get(i);
     for (int i = count; i < words.size() && more.size() < MAX_MORE; i++)
       more.add(words.get(i));
-    for (int i = 0; i < emojis.size() && more.size() < MAX_MORE; i++)
-      more.add(emojis.get(i));
     _predicting = count > 0 || emoji_suggestion != null;
   }
 
@@ -396,7 +414,7 @@ public final class Suggestions
       more.add(results.get(i));
     if (_unknown_word != null)
       suggestions[MAX_COUNT - 1] = ADD_WORD_PREFIX + _unknown_word;
-    emoji_suggestion = query_emoji(WordSearch.normalize(word));
+    query_emojis(WordSearch.normalize(word));
   }
 
   boolean can_add(String word)
@@ -406,41 +424,83 @@ public final class Suggestions
       && _personal.is_available();
   }
 
-  /** The emoji matching the word or a word that starts with it. When several
-      are possible, the one used the most often. */
-  String query_emoji(String word)
+  /** Suggest the emojis for [word] and the words that start with it. The
+      emojis picked before for [word] come first, then the ones used before,
+      for example from the emoji pane, then the ones for the whole word. */
+  void query_emojis(String word)
   {
-    Cdict dict = _config.emoji_dictionary;
     // Disable emoji suggestion for short words
-    if (dict == null || word.length() < 3)
-      return null;
-    List<String> candidates = new ArrayList<String>();
-    query_emoji(dict, word, candidates);
-    // The name of countries are capitalized in some dictionaries.
-    query_emoji(dict, WordSearch.capitalize(word), candidates);
-    if (candidates.isEmpty())
-      return null;
+    if (word.length() < 3)
+      return;
+    List<String> exact = new ArrayList<String>();
+    List<String> prefixed = new ArrayList<String>();
+    if (_config.emoji_keywords != null)
+      _config.emoji_keywords.query(word, exact, prefixed, EMOJI_QUERY_COUNT);
+    Cdict dict = _config.emoji_dictionary;
+    if (dict != null)
+    {
+      query_emoji(dict, word, exact, prefixed);
+      // The name of countries are capitalized in some dictionaries.
+      query_emoji(dict, WordSearch.capitalize(word), exact, prefixed);
+    }
     EmojiUsage usage = EmojiUsage.get_loaded();
-    if (usage == null || !_config.learn_words)
-      return candidates.get(0);
-    return most_used_emoji(candidates, usage);
+    if (usage != null)
+    {
+      // The skin tone chosen in the emoji pane.
+      apply_variants(exact, usage);
+      apply_variants(prefixed, usage);
+    }
+    if (!_config.learn_words)
+      usage = null;
+    List<String> ranked = rank_emojis(word, exact, prefixed, usage);
+    if (ranked.isEmpty())
+      return;
+    _emoji_word = word;
+    for (int i = 0; i < ranked.size() && i < MAX_EMOJIS; i++)
+      emojis.add(ranked.get(i));
+    emoji_suggestion = emojis.get(0);
   }
 
-  /** The first of the most used. */
-  static String most_used_emoji(List<String> candidates, EmojiUsage usage)
+  /** Replace the emojis by the skin tone variant chosen for them. */
+  static void apply_variants(List<String> emojis, EmojiUsage usage)
   {
-    String best = candidates.get(0);
-    int best_count = usage.count(best);
-    for (String e : candidates)
-    {
-      int c = usage.count(e);
-      if (c > best_count)
-      {
-        best = e;
-        best_count = c;
-      }
-    }
-    return best;
+    for (int i = 0; i < emojis.size(); i++)
+      emojis.set(i, usage.variant(emojis.get(i)));
+  }
+
+  /** The emojis in [exact] then in [prefixed], sorted by the number of times
+      they were picked for [word], then by the number of uses, then the ones
+      in [exact] first. [usage] might be [null]. */
+  static List<String> rank_emojis(final String word, List<String> exact,
+      List<String> prefixed, final EmojiUsage usage)
+  {
+    final List<String> all = new ArrayList<String>(exact);
+    for (String e : prefixed)
+      add_unique(all, e);
+    final int exact_count = exact.size();
+    List<Integer> order = new ArrayList<Integer>();
+    for (int i = 0; i < all.size(); i++)
+      order.add(i);
+    if (usage != null)
+      Collections.sort(order, new Comparator<Integer>()
+          {
+            public int compare(Integer a, Integer b)
+            {
+              String ea = all.get(a), eb = all.get(b);
+              int c = usage.picks(word, eb) - usage.picks(word, ea);
+              if (c != 0)
+                return c;
+              c = usage.count(eb) - usage.count(ea);
+              if (c != 0)
+                return c;
+              c = Boolean.compare(a >= exact_count, b >= exact_count);
+              return (c != 0) ? c : a - b;
+            }
+          });
+    List<String> ranked = new ArrayList<String>();
+    for (int i : order)
+      ranked.add(all.get(i));
+    return ranked;
   }
 
   /** Whether words differ only by the case, the diacritics or by 'ё', which is
@@ -459,15 +519,16 @@ public final class Suggestions
       .equals(WordSearch.normalize(b).replace('ё', 'е'));
   }
 
-  /** Add the emoji for [word] and for the words starting with it, the exact
-      match first. */
-  static void query_emoji(Cdict dict, String word, List<String> dst)
+  /** Add the emoji for [word] to [exact] and for the words starting with it
+      to [prefixed]. */
+  static void query_emoji(Cdict dict, String word, List<String> exact,
+      List<String> prefixed)
   {
     Cdict.Result r = dict.find(word);
     if (r.found)
-      add_unique(dst, dict.word(r.index));
+      add_unique(exact, dict.word(r.index));
     for (int i : dict.suffixes(r, EMOJI_QUERY_COUNT))
-      add_unique(dst, dict.word(i));
+      add_unique(prefixed, dict.word(i));
   }
 
   static void add_unique(List<String> l, String s)

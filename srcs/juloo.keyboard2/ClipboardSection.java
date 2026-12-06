@@ -7,6 +7,7 @@ import android.content.res.ColorStateList;
 import android.content.res.TypedArray;
 import android.graphics.Bitmap;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Build.VERSION;
@@ -16,9 +17,11 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.CheckBox;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.PopupWindow;
 import android.widget.TextView;
 import java.util.Collections;
 import java.util.List;
@@ -65,7 +68,11 @@ public final class ClipboardSection extends LinearLayout
     _heading.setAllCaps(true);
     _heading.setLetterSpacing(0.05f);
     _heading.setPadding(dp(6), dp(12), dp(6), dp(6));
-    addView(_heading);
+    if (_pinned)
+      addView(_heading);
+    else
+      addView(heading_with_menu(ctx), new LayoutParams(
+            LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
     _grid = new Grid(ctx, dp(6), dp(160));
     addView(_grid, new LayoutParams(LayoutParams.MATCH_PARENT,
           LayoutParams.WRAP_CONTENT));
@@ -80,6 +87,104 @@ public final class ClipboardSection extends LinearLayout
   }
 
   int dp(float v) { return (int)(v * _dp + 0.5f); }
+
+  /** The heading of the history, with a button at the end for the options of
+      the history. They don't take space above the clips. */
+  View heading_with_menu(Context ctx)
+  {
+    LinearLayout row = new LinearLayout(ctx);
+    row.setOrientation(HORIZONTAL);
+    row.setGravity(Gravity.CENTER_VERTICAL);
+    row.addView(_heading, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1.f));
+    TextView more = new TextView(ctx);
+    more.setText("⋮");
+    more.setTextColor(_sublabel_color);
+    more.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
+    more.setGravity(Gravity.CENTER);
+    more.setPadding(dp(12), dp(6), dp(6), 0);
+    more.setContentDescription(ctx.getString(R.string.clipboard_options));
+    more.setOnClickListener(this::show_history_menu);
+    row.addView(more, new LayoutParams(LayoutParams.WRAP_CONTENT,
+          LayoutParams.WRAP_CONTENT));
+    return row;
+  }
+
+  /** Whether to remember what is copied and clearing the history. Unlike
+      [PopupMenu], it doesn't take the focus, which closes the keyboard. */
+  void show_history_menu(final View anchor)
+  {
+    Context ctx = getContext();
+    final PopupWindow popup = new PopupWindow(ctx);
+    LinearLayout content = new LinearLayout(ctx);
+    content.setOrientation(VERTICAL);
+    content.setPadding(0, dp(4), 0, dp(4));
+    final boolean enabled = Config.globalConfig().clipboard_history_enabled;
+    CheckBox remember = new CheckBox(ctx);
+    remember.setChecked(enabled);
+    // The box at the end, the labels of the items are aligned.
+    TypedArray a = ctx.obtainStyledAttributes(
+        new int[]{ android.R.attr.listChoiceIndicatorMultiple });
+    Drawable box = a.getDrawable(0);
+    a.recycle();
+    remember.setButtonDrawable(null);
+    remember.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, box,
+        null);
+    remember.setCompoundDrawablePadding(dp(16));
+    if (VERSION.SDK_INT >= 23)
+      remember.setCompoundDrawableTintList(
+          ColorStateList.valueOf(_label_color));
+    menu_item(content, remember, R.string.clipboard_history_toggle, v -> {
+      popup.dismiss();
+      ClipboardHistoryService.set_history_enabled(!enabled);
+      update();
+    });
+    menu_item(content, new TextView(ctx), R.string.clipboard_clear_history,
+        v -> {
+          popup.dismiss();
+          confirm_clear_history(anchor);
+        });
+    popup.setContentView(content);
+    popup.setWidth(LayoutParams.WRAP_CONTENT);
+    popup.setHeight(LayoutParams.WRAP_CONTENT);
+    GradientDrawable bg = new GradientDrawable();
+    bg.setColor(_card_color | 0xFF000000);
+    bg.setCornerRadius(_radius);
+    popup.setBackgroundDrawable(bg);
+    popup.setElevation(dp(8));
+    popup.setOutsideTouchable(true);
+    popup.setFocusable(false);
+    popup.showAsDropDown(anchor, 0, 0, Gravity.END);
+  }
+
+  void menu_item(LinearLayout menu, TextView item, int text,
+      View.OnClickListener on_click)
+  {
+    item.setText(text);
+    item.setTextColor(_label_color);
+    item.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+    item.setGravity(Gravity.CENTER_VERTICAL);
+    item.setMinHeight(dp(44));
+    item.setPadding(dp(16), 0, dp(12), 0);
+    item.setBackground(new RippleDrawable(
+          ColorStateList.valueOf(0x40808080), null, new ColorDrawable(-1)));
+    item.setOnClickListener(on_click);
+    menu.addView(item, new LayoutParams(LayoutParams.MATCH_PARENT,
+          LayoutParams.WRAP_CONTENT));
+  }
+
+  /** Clears the clipboard history, after a confirmation. */
+  void confirm_clear_history(View v)
+  {
+    if (_service == null)
+      return;
+    AlertDialog d = Utils.ime_dialog_builder(getContext())
+      .setTitle(R.string.clipboard_clear_history_confirm)
+      .setPositiveButton(R.string.clipboard_remove_confirmed,
+          (_dialog, _which) -> _service.clear_history())
+      .setNegativeButton(android.R.string.cancel, null)
+      .create();
+    Utils.show_dialog_on_ime(d, v.getWindowToken());
+  }
 
   @Override
   public void on_clipboard_history_change() { update(); }

@@ -22,6 +22,8 @@ public class SuggestionsGrid extends ScrollView
 {
   /** At most that many suggestions per row. */
   static final int MAX_PER_ROW = 3;
+  /** At most that many emojis per row, when all the emojis are shown. */
+  static final int EMOJIS_PER_ROW = 6;
 
   LinearLayout _rows_layout;
   final List<LinearLayout> _rows = new ArrayList<LinearLayout>();
@@ -40,6 +42,9 @@ public class SuggestionsGrid extends ScrollView
   /** Last suggestions shown, packed again when the size changes. */
   Suggestions _suggestions = null;
   boolean _highlight_first = false;
+  /** Whether all the emojis are shown in place of the words, after a long
+      press on the emoji suggestion. */
+  boolean _emoji_list_open = false;
 
   public SuggestionsGrid(Context ctx)
   {
@@ -52,6 +57,10 @@ public class SuggestionsGrid extends ScrollView
     _padding = getResources().getDimensionPixelSize(
         R.dimen.candidates_suggestions_padding);
     setVerticalScrollBarEnabled(false);
+    // Shows that there's more to scroll.
+    setVerticalFadingEdgeEnabled(true);
+    setFadingEdgeLength(getResources().getDimensionPixelSize(
+          R.dimen.candidates_fading_edge));
     setOverScrollMode(View.OVER_SCROLL_NEVER);
     // Touches must not reach the suggestion keys under this view.
     setClickable(true);
@@ -87,7 +96,7 @@ public class SuggestionsGrid extends ScrollView
     for (TextView v : _items)
       SuggestionItem.set_style(v, config, _text_size, _background_color, true);
     if (_suggestions != null)
-      set_candidates(_suggestions, _highlight_first);
+      pack();
   }
 
   /** [highlight_first] is whether the first suggestion will be entered by the
@@ -96,42 +105,80 @@ public class SuggestionsGrid extends ScrollView
   {
     _suggestions = s;
     _highlight_first = highlight_first;
+    _emoji_list_open = false;
+    pack();
+  }
+
+  /** Long press on the emoji suggestion shows all the emojis. */
+  final View.OnLongClickListener _toggle_emoji_list = v -> {
+    _emoji_list_open = !_emoji_list_open;
+    pack();
+    scrollTo(0, 0);
+    return true;
+  };
+
+  /** Lay out [_suggestions] in rows. */
+  void pack()
+  {
+    Suggestions s = _suggestions;
+    boolean open = _emoji_list_open;
     List<String> words = new ArrayList<String>();
-    for (int i = 0; i < Suggestions.MAX_COUNT; i++)
-      if (s.suggestions[i] != null)
-        words.add(s.suggestions[i]);
-    // The emoji is visible without scrolling.
-    if (s.emoji_suggestion != null)
-      words.add(Math.min(words.size(), MAX_PER_ROW), s.emoji_suggestion);
-    words.addAll(s.more);
+    // Index in [words] of the item that opens or closes the emoji list.
+    int emoji_index = -1;
+    if (open)
+    {
+      words.addAll(s.emojis);
+      emoji_index = 0;
+    }
+    else
+    {
+      for (int i = 0; i < Suggestions.MAX_COUNT; i++)
+        if (s.suggestions[i] != null)
+          words.add(s.suggestions[i]);
+      // The emoji is visible without scrolling.
+      if (s.emoji_suggestion != null)
+      {
+        emoji_index = Math.min(words.size(), MAX_PER_ROW);
+        words.add(emoji_index, s.emoji_suggestion);
+      }
+      words.addAll(s.more);
+    }
+    boolean has_emoji_list = s.emojis.size() > 1;
+    int max_per_row = open ? EMOJIS_PER_ROW : MAX_PER_ROW;
     for (LinearLayout r : _rows)
       r.removeAllViews();
     int row = 0;
     int highlighted_row = -1;
     int row_width = 0;
     int row_count = 0;
-    int min_width = _width / MAX_PER_ROW;
+    int min_width = _width / max_per_row;
     for (int i = 0; i < words.size(); i++)
     {
       String w = words.get(i);
       int item_width = Math.min(_width, Math.max(min_width,
             (int)_paint.measureText(w) + 2 * _padding + _gap));
       if (row_count > 0 && (row_width + item_width > _width
-            || row_count >= MAX_PER_ROW))
+            || row_count >= max_per_row))
       {
         row++;
         row_width = 0;
         row_count = 0;
       }
       TextView v = item(i);
-      boolean hl = SuggestionItem.is_highlighted(s, w,
-          i == 0 && highlight_first);
+      boolean hl = !open && SuggestionItem.is_highlighted(s, w,
+          i == 0 && _highlight_first);
       SuggestionItem.bind(v, w, hl);
+      boolean toggles = i == emoji_index && has_emoji_list;
+      ((SuggestionItem.Item)v).set_more_marker(toggles);
+      v.setOnLongClickListener(toggles ? _toggle_emoji_list
+          : SuggestionItem.ON_LONG_CLICK);
       if (hl)
         highlighted_row = row;
-      // The items of a row share its width according to their length.
+      // The items of a row share its width according to their length. The
+      // emojis are kept compact.
       LinearLayout.LayoutParams p = (LinearLayout.LayoutParams)v.getLayoutParams();
-      p.weight = item_width;
+      p.weight = open ? 0.f : item_width;
+      p.width = open ? item_width - _gap : 0;
       row(row).addView(v, p);
       row_width += item_width;
       row_count++;

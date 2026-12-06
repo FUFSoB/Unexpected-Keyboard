@@ -99,6 +99,8 @@ public final class Config
   public DeviceLocales device_locales = null;
   public Cdict current_dictionary = null; // Might be 'null'.
   public Cdict emoji_dictionary = null; // Might be 'null'.
+  /** Emojis for the words of the current language. Might be [null]. */
+  public juloo.keyboard2.suggestions.EmojiKeywords emoji_keywords = null;
   public String current_dictionary_name = null; // Internal name for the current dictionary
   /** Neighboring letters on the current layout. Used for suggestions. */
   public KeyNeighbors key_neighbors = KeyNeighbors.EMPTY;
