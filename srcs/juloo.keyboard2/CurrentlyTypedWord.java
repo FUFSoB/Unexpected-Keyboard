@@ -142,8 +142,17 @@ public final class CurrentlyTypedWord
     if (_has_selection)
       set_current_word(null, null);
     else
+    {
       set_current_word(e.initial_text_before_cursor, e.initial_text_after_cursor);
+      // The initial text might be outdated: Chromium's address bar is cleared
+      // after the keyboard starts and the selection update is not sent.
+      delayed_refresh(STARTED_REFRESH_DELAY);
+    }
   }
+
+  /** Delay in milliseconds before the text is queried again after
+      [started]. */
+  static final int STARTED_REFRESH_DELAY = 150;
 
   public void typed(String s)
   {
@@ -293,6 +302,8 @@ public final class CurrentlyTypedWord
   {
     Logs.debug("Refresh current word");
     _refresh_pending = false;
+    if (_ic == null)
+      return;
     if (_has_selection)
       set_current_word(null, null);
     else if (VERSION.SDK_INT >= 31)
@@ -347,8 +358,13 @@ public final class CurrentlyTypedWord
       [refresh_current_word]. */
   void delayed_refresh()
   {
+    delayed_refresh(50);
+  }
+
+  void delayed_refresh(int delay_ms)
+  {
     _refresh_pending = true;
-    _handler.postDelayed(delayed_refresh_run, 50);
+    _handler.postDelayed(delayed_refresh_run, delay_ms);
   }
 
   Runnable delayed_refresh_run = new Runnable()
