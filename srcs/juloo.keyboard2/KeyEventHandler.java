@@ -97,6 +97,7 @@ public final class KeyEventHandler
     if (!_composer.is_empty() && ic != null)
       ic.finishComposingText();
     _composer.reset();
+    _composer.learning = _suggestions.learning();
     _compose_start = -1;
     _compose_max_len = 0;
     _ja_active = false;

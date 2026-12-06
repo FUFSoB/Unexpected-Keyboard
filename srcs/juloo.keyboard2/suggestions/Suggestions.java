@@ -97,8 +97,9 @@ public final class Suggestions
   }
 
   /** Whether the words typed in the current editor should be remembered. Not
-      in password fields and when the editor asks for it, eg. in private tabs. */
-  boolean learning()
+      when suggestions are off, in password fields and when the editor asks for
+      it, see [EditorConfig.allows_learning]. */
+  public boolean learning()
   {
     return _enabled && _config.learn_words
       && _config.editor_config.personalized_learning;

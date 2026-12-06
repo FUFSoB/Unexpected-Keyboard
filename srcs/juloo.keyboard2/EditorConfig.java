@@ -46,7 +46,7 @@ public final class EditorConfig
   public boolean should_show_candidates_view;
   // Whether words can be replaced without being selected by the user.
   public boolean autocorrect_allowed = true;
-  // Whether typed words are allowed to be remembered.
+  // Whether typed words are allowed to be remembered. See [allows_learning].
   public boolean personalized_learning = true;
   /** Whether text can be composed before being committed, as Japanese input
       does. Not in passwords, addresses and terminals. */
@@ -118,9 +118,23 @@ public final class EditorConfig
     /* Suggestions */
     should_show_candidates_view = CandidatesView.should_show(info);
     autocorrect_allowed = !is_address(info) && expects_autocorrect(info);
-    personalized_learning =
-      (options & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) == 0;
+    personalized_learning = allows_learning(info);
     composing_allowed = allows_composing(info);
+  }
+
+  /** Whether the words typed can be remembered. Not in passwords, when the
+      editor asks for it, eg. in private tabs, nor when it asks for no
+      suggestions: these fields are often for commands, codes or passwords that
+      are not marked as such, eg. terminals in a web page. Google Keep sets
+      [AUTO_CORRECT] along with [NO_SUGGESTIONS] for its notes. */
+  static boolean allows_learning(EditorInfo info)
+  {
+    int t = info.inputType;
+    if (!CandidatesView.should_show(info)
+        || (info.imeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0)
+      return false;
+    return (t & InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) == 0
+      || (t & InputType.TYPE_TEXT_FLAG_AUTO_CORRECT) != 0;
   }
 
   static boolean allows_composing(EditorInfo info)

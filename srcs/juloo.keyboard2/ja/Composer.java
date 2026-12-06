@@ -34,6 +34,10 @@ public final class Composer
   static final int BEST_PREDICTIONS = 2;
   static final int MAX_PREDICTIONS = 8;
 
+  /** Whether the chosen candidates are remembered, see
+      [Suggestions.learning()]. */
+  public boolean learning = true;
+
   public Composer() {}
 
   /** A way of writing the reading, or the beginning of the reading. */
@@ -359,7 +363,7 @@ public final class Composer
 
   void learn(Candidate c)
   {
-    if (_converter != null && c.words != null)
+    if (learning && _converter != null && c.words != null)
       _converter.learn(c);
   }
 
