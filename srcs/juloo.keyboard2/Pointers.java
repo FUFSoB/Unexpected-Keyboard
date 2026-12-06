@@ -66,6 +66,38 @@ public final class Pointers implements Handler.Callback
     _ptrs.clear();
   }
 
+  /** The keyboard is replaced by [kw], which can be the same layout: the
+      settings changed or the editor restarted the input. The modifiers that
+      are held or locked stay so, on the key of [kw] that has the same value.
+      The other pointers are removed. */
+  public void keep_modifiers(KeyboardData kw)
+  {
+    ArrayList<Pointer> kept = new ArrayList<Pointer>();
+    for (Pointer p : _ptrs)
+    {
+      stopLongPress(p);
+      boolean held = !p.hasFlagsAny(FLAG_P_LATCHED);
+      boolean locked = p.hasFlagsAny(FLAG_P_LOCKED);
+      if (kw == null || p.value == null
+          || p.value.getKind() != KeyValue.Kind.Modifier
+          || p.hasFlagsAny(FLAG_P_FAKE | FLAG_P_SLIDING)
+          || (p.gesture != null && p.gesture.is_in_progress())
+          || !(held || locked))
+        continue;
+      KeyboardData.Key k = kw.findKeyWithValue(p.value);
+      if (k == null)
+        continue;
+      Pointer np = new Pointer(p.pointerId, k, p.value, p.downX, p.downY,
+          p.modifiers, p.flags);
+      np.gesture = p.gesture;
+      kept.add(np);
+      // Can still be locked by holding it.
+      if (held && np.hasFlagsAny(FLAG_P_LATCHABLE))
+        startLongPress(np);
+    }
+    _ptrs = kept;
+  }
+
   public boolean isKeyDown(KeyboardData.Key k)
   {
     for (Pointer p : _ptrs)
@@ -183,9 +215,24 @@ public final class Pointers implements Handler.Callback
     }
   }
 
+  /** The touches are cancelled. The modifiers that are latched or locked
+      stay so, they are not touches anymore. */
   public void onTouchCancel()
   {
-    clear();
+    for (int i = _ptrs.size() - 1; i >= 0; i--)
+    {
+      Pointer p = _ptrs.get(i);
+      if (p.pointerId == -1)
+        continue;
+      stopLongPress(p);
+      if (p.hasFlagsAny(FLAG_P_LOCKED) && !p.hasFlagsAny(FLAG_P_SLIDING))
+      {
+        p.pointerId = -1;
+        p.flags |= FLAG_P_LATCHED;
+      }
+      else
+        _ptrs.remove(i);
+    }
     _handler.onPointerFlagsChanged(true);
   }
 

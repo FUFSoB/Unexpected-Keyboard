@@ -111,9 +111,21 @@ public class Keyboard2View extends View
     _shift_key = _keyboard.findKeyWithValue(KeyValue.SHIFT);
     _compose_key = _keyboard.findKeyWithValue(KeyValue.COMPOSE);
     KeyModifier.set_modmap(_keyboard.modmap);
-    reset();
+    refresh();
   }
 
+  /** Redraw the keyboard. The modifiers that are held or locked stay so:
+      the editor might restart the input, the settings might change, while
+      typing. */
+  public void refresh()
+  {
+    _pointers.keep_modifiers(_keyboard);
+    _mods = _pointers.getModifiers();
+    requestLayout();
+    invalidate();
+  }
+
+  /** Release every key, when the keyboard is hidden. */
   public void reset()
   {
     _mods = Pointers.Modifiers.EMPTY;

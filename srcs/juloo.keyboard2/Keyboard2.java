@@ -745,7 +745,7 @@ public class Keyboard2 extends InputMethodService
     bg.setAlpha(_config.keyboardOpacity);
     _keyboard_container_view.setBackground(bg);
     refresh_window_blur();
-    _keyboard_layout_view.reset();
+    _keyboard_layout_view.refresh();
     refresh_candidates_view();
   }
 
