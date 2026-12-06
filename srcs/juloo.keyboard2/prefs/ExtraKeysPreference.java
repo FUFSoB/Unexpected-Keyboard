@@ -25,6 +25,7 @@ public class ExtraKeysPreference extends PreferenceCategory
     "meta",
     "compose",
     "voice_typing",
+    "voice_typing_chooser",
     "switch_clipboard",
     "accent_aigu",
     "accent_grave",
@@ -46,6 +47,8 @@ public class ExtraKeysPreference extends PreferenceCategory
     "accent_horn",
     "accent_double_grave",
     "accent_small_caps",
+    "accent_arrow_right",
+    "ordinal",
     "€",
     "ß",
     "£",
@@ -57,14 +60,23 @@ public class ExtraKeysPreference extends PreferenceCategory
     "zwnj",
     "nbsp",
     "nnbsp",
+    "lrm",
+    "rlm",
     "tab",
     "esc",
     "page_up",
     "page_down",
     "home",
     "end",
+    "insert",
+    "delete",
+    "print",
+    "pause",
+    "num_lock",
     "switch_greekmath",
     "change_method",
+    "change_method_prev",
+    "change_method_next",
     "capslock",
     "copy",
     "paste",
@@ -72,16 +84,46 @@ public class ExtraKeysPreference extends PreferenceCategory
     "selectAll",
     "shareText",
     "pasteAsPlainText",
+    "autofill",
     "undo",
     "redo",
     "delete_word",
     "forward_delete_word",
     "superscript",
     "subscript",
+    "f1",
+    "f2",
+    "f3",
+    "f4",
+    "f5",
+    "f6",
+    "f7",
+    "f8",
+    "f9",
+    "f10",
     "f11_placeholder",
     "f12_placeholder",
+    "f13",
+    "f14",
+    "f15",
+    "f16",
+    "f17",
+    "f18",
+    "f19",
+    "f20",
+    "f21",
+    "f22",
+    "f23",
+    "f24",
     "menu",
     "scroll_lock",
+    "media_play_pause",
+    "media_previous",
+    "media_next",
+    "media_stop",
+    "volume_up",
+    "volume_down",
+    "volume_mute",
     "combining_dot_above",
     "combining_double_aigu",
     "combining_slash",
@@ -156,6 +198,44 @@ public class ExtraKeysPreference extends PreferenceCategory
       case "capslock": id = R.string.key_descr_capslock; break;
       case "change_method": id = R.string.key_descr_change_method; break;
       case "compose": id = R.string.key_descr_compose; break;
+      case "voice_typing_chooser": id = R.string.key_descr_voice_typing_chooser; break;
+      case "change_method_prev": id = R.string.key_descr_change_method_prev; break;
+      case "change_method_next": id = R.string.key_descr_change_method_next; break;
+      case "autofill": id = R.string.key_descr_autofill; break;
+      case "insert":
+        id = R.string.key_descr_insert;
+        additional_info = format_key_combination(new String[]{"fn", "esc"});
+        break;
+      case "delete": id = R.string.key_descr_delete; break;
+      case "print": id = R.string.key_descr_print; break;
+      case "pause": id = R.string.key_descr_pause; break;
+      case "num_lock": id = R.string.key_descr_num_lock; break;
+      case "scroll_lock": id = R.string.key_descr_scroll_lock; break;
+      case "menu": id = R.string.key_descr_menu; break;
+      case "media_play_pause": id = R.string.key_descr_media_play_pause; break;
+      case "media_previous": id = R.string.key_descr_media_previous; break;
+      case "media_next": id = R.string.key_descr_media_next; break;
+      case "media_stop": id = R.string.key_descr_media_stop; break;
+      case "volume_up": id = R.string.key_descr_volume_up; break;
+      case "volume_down": id = R.string.key_descr_volume_down; break;
+      case "volume_mute": id = R.string.key_descr_volume_mute; break;
+      case "lrm": id = R.string.key_descr_lrm; break;
+      case "rlm": id = R.string.key_descr_rlm; break;
+      case "ordinal": id = R.string.key_descr_ordinal; break;
+      case "f13":
+      case "f14":
+      case "f15":
+      case "f16":
+      case "f17":
+      case "f18":
+      case "f19":
+      case "f20":
+      case "f21":
+      case "f22":
+      case "f23":
+      case "f24":
+        id = R.string.key_descr_scancode_fkey;
+        break;
       case "copy": id = R.string.key_descr_copy; break;
       case "cut": id = R.string.key_descr_cut; break;
       case "end":
@@ -225,6 +305,7 @@ public class ExtraKeysPreference extends PreferenceCategory
       case "accent_horn":
       case "accent_double_grave":
       case "accent_small_caps":
+      case "accent_arrow_right":
         id = R.string.key_descr_dead_key;
         break;
 
@@ -339,6 +420,16 @@ public class ExtraKeysPreference extends PreferenceCategory
       case "undo": return mk_preferred_pos("z", 2, 1, true);
       case "selectAll": return mk_preferred_pos("a", 1, 0, true);
       case "redo": return mk_preferred_pos("y", 0, 5, true);
+      case "f1": return mk_preferred_pos("1", 0, 0, false);
+      case "f2": return mk_preferred_pos("2", 0, 1, false);
+      case "f3": return mk_preferred_pos("3", 0, 2, false);
+      case "f4": return mk_preferred_pos("4", 0, 3, false);
+      case "f5": return mk_preferred_pos("5", 0, 4, false);
+      case "f6": return mk_preferred_pos("6", 0, 5, false);
+      case "f7": return mk_preferred_pos("7", 0, 6, false);
+      case "f8": return mk_preferred_pos("8", 0, 7, false);
+      case "f9": return mk_preferred_pos("9", 0, 8, false);
+      case "f10": return mk_preferred_pos("0", 0, 9, false);
       case "f11_placeholder": return mk_preferred_pos("9", 0, 8, false);
       case "f12_placeholder": return mk_preferred_pos("0", 0, 9, false);
       case "delete_word": return mk_preferred_pos("backspace", -1, -1, false);

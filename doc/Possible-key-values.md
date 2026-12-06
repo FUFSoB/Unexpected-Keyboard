@@ -77,11 +77,16 @@ These keys are sent to apps, which are free to ignore them. The keyboard does no
 `home`, `end`,
 `backspace`, `delete`,
 `insert`, `scroll_lock`,
+`print`, `pause`,
+`num_lock`, `menu`,
 `f1`-`f12`,
+`f13`-`f24` (sent as Linux scancodes with `KEYCODE_UNKNOWN`, since Android has no keycode for them),
 `tab`, `copy`,
 `paste`, `cut`,
 `selectAll`, `pasteAsPlainText`,
 `undo`, `redo`
+
+Media and volume keys are not sent to the app: `media_play_pause`, `media_previous`, `media_next` and `media_stop` go to the active media session, and `volume_up`, `volume_down` and `volume_mute` change the volume like the hardware buttons.
 
 ## Keyboard editing actions
 In contrast, these keys perform editing on the text without sending anything to the app.

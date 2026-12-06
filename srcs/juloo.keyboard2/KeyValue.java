@@ -400,6 +400,11 @@ public final class KeyValue implements Comparable<KeyValue>
     return eventKey(String.valueOf((char)symbol), e, flags | FLAG_KEY_FONT);
   }
 
+  /** Set in the value of a [Kind.Keyevent] key that has no Android keycode
+      and is sent as [KeyEvent.KEYCODE_UNKNOWN] with a Linux scancode, which is
+      stored in the low bits. Used for F13 to F24. */
+  public static final int KEYEVENT_SCANCODE_FLAG = 0x80000;
+
   public static KeyValue keyeventKey(String symbol, int code, int flags)
   {
     return new KeyValue(symbol, Kind.Keyevent, code, flags | FLAG_SECONDARY);
@@ -717,6 +722,31 @@ public final class KeyValue implements Comparable<KeyValue>
       case "tab": return keyeventKey(0xE00F, KeyEvent.KEYCODE_TAB, FLAG_SMALLER_FONT);
       case "menu": return keyeventKey("Menu", KeyEvent.KEYCODE_MENU, FLAG_SMALLER_FONT);
       case "scroll_lock": return keyeventKey("Scrl", KeyEvent.KEYCODE_SCROLL_LOCK, FLAG_SMALLER_FONT);
+      case "print": return keyeventKey("PrtSc", KeyEvent.KEYCODE_SYSRQ, FLAG_SMALLER_FONT);
+      case "pause": return keyeventKey("Pause", KeyEvent.KEYCODE_BREAK, FLAG_SMALLER_FONT);
+      case "num_lock": return keyeventKey("NumLk", KeyEvent.KEYCODE_NUM_LOCK, FLAG_SMALLER_FONT);
+      /* F13 to F24 have no Android keycode, the Linux scancodes are sent
+         instead (KEY_F13 = 183). */
+      case "f13": return keyeventKey("F13", KEYEVENT_SCANCODE_FLAG | 183, FLAG_SMALLER_FONT);
+      case "f14": return keyeventKey("F14", KEYEVENT_SCANCODE_FLAG | 184, FLAG_SMALLER_FONT);
+      case "f15": return keyeventKey("F15", KEYEVENT_SCANCODE_FLAG | 185, FLAG_SMALLER_FONT);
+      case "f16": return keyeventKey("F16", KEYEVENT_SCANCODE_FLAG | 186, FLAG_SMALLER_FONT);
+      case "f17": return keyeventKey("F17", KEYEVENT_SCANCODE_FLAG | 187, FLAG_SMALLER_FONT);
+      case "f18": return keyeventKey("F18", KEYEVENT_SCANCODE_FLAG | 188, FLAG_SMALLER_FONT);
+      case "f19": return keyeventKey("F19", KEYEVENT_SCANCODE_FLAG | 189, FLAG_SMALLER_FONT);
+      case "f20": return keyeventKey("F20", KEYEVENT_SCANCODE_FLAG | 190, FLAG_SMALLER_FONT);
+      case "f21": return keyeventKey("F21", KEYEVENT_SCANCODE_FLAG | 191, FLAG_SMALLER_FONT);
+      case "f22": return keyeventKey("F22", KEYEVENT_SCANCODE_FLAG | 192, FLAG_SMALLER_FONT);
+      case "f23": return keyeventKey("F23", KEYEVENT_SCANCODE_FLAG | 193, FLAG_SMALLER_FONT);
+      case "f24": return keyeventKey("F24", KEYEVENT_SCANCODE_FLAG | 194, FLAG_SMALLER_FONT);
+      /* Media keys */
+      case "media_play_pause": return keyeventKey("Play", KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, FLAG_SMALLER_FONT);
+      case "media_previous": return keyeventKey("Prev", KeyEvent.KEYCODE_MEDIA_PREVIOUS, FLAG_SMALLER_FONT);
+      case "media_next": return keyeventKey("Next", KeyEvent.KEYCODE_MEDIA_NEXT, FLAG_SMALLER_FONT);
+      case "media_stop": return keyeventKey("Stop", KeyEvent.KEYCODE_MEDIA_STOP, FLAG_SMALLER_FONT);
+      case "volume_up": return keyeventKey("Vol+", KeyEvent.KEYCODE_VOLUME_UP, FLAG_SMALLER_FONT);
+      case "volume_down": return keyeventKey("Vol-", KeyEvent.KEYCODE_VOLUME_DOWN, FLAG_SMALLER_FONT);
+      case "volume_mute": return keyeventKey("Mute", KeyEvent.KEYCODE_VOLUME_MUTE, FLAG_SMALLER_FONT);
 
       /* Spaces */
       case "\\t": return charKey("\\t", '\t', 0); // Send the tab character

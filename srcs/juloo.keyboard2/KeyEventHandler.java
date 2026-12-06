@@ -1,6 +1,8 @@
 package juloo.keyboard2;
 
 import android.annotation.SuppressLint;
+import android.media.AudioManager;
+import android.os.Build.VERSION;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -434,7 +436,40 @@ public final class KeyEventHandler
     if (keyCode == KeyEvent.KEYCODE_V && mods == KeyEvent.META_CTRL_ON
         && paste_image_from_clipboard())
       return;
+    if (handle_media_key(keyCode))
+      return;
     send_key_down_up(keyCode);
+  }
+
+  /** Media and volume keys sent to the editor are ignored by the system, they
+      are sent to the active media session or change the volume instead.
+      Returns [false] if the key is not one of them. */
+  boolean handle_media_key(int keyCode)
+  {
+    int adjust;
+    switch (keyCode)
+    {
+      case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
+      case KeyEvent.KEYCODE_MEDIA_PREVIOUS:
+      case KeyEvent.KEYCODE_MEDIA_NEXT:
+      case KeyEvent.KEYCODE_MEDIA_STOP:
+        AudioManager audio = _recv.audio_manager();
+        long now = SystemClock.uptimeMillis();
+        audio.dispatchMediaKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0));
+        audio.dispatchMediaKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0));
+        return true;
+      case KeyEvent.KEYCODE_VOLUME_UP: adjust = AudioManager.ADJUST_RAISE; break;
+      case KeyEvent.KEYCODE_VOLUME_DOWN: adjust = AudioManager.ADJUST_LOWER; break;
+      case KeyEvent.KEYCODE_VOLUME_MUTE:
+        if (VERSION.SDK_INT < 23)
+          return false;
+        adjust = AudioManager.ADJUST_TOGGLE_MUTE;
+        break;
+      default: return false;
+    }
+    _recv.audio_manager().adjustSuggestedStreamVolume(adjust,
+        AudioManager.USE_DEFAULT_STREAM_TYPE, AudioManager.FLAG_SHOW_UI);
+    return true;
   }
 
   void send_key_down_up(int keyCode)
@@ -462,8 +497,15 @@ public final class KeyEventHandler
     if (eventAction == KeyEvent.ACTION_DOWN)
       _key_down_time.put(eventCode, now);
     long down_time = _key_down_time.get(eventCode, now);
-    conn.sendKeyEvent(new KeyEvent(down_time, now, eventAction, eventCode, 0,
-          metaState, KeyCharacterMap.VIRTUAL_KEYBOARD, 0,
+    int keyCode = eventCode;
+    int scanCode = 0;
+    if ((eventCode & KeyValue.KEYEVENT_SCANCODE_FLAG) != 0)
+    {
+      keyCode = KeyEvent.KEYCODE_UNKNOWN;
+      scanCode = eventCode & ~KeyValue.KEYEVENT_SCANCODE_FLAG;
+    }
+    conn.sendKeyEvent(new KeyEvent(down_time, now, eventAction, keyCode, 0,
+          metaState, KeyCharacterMap.VIRTUAL_KEYBOARD, scanCode,
           KeyEvent.FLAG_SOFT_KEYBOARD | KeyEvent.FLAG_KEEP_TOUCH_MODE));
     if (eventAction == KeyEvent.ACTION_UP)
     {
@@ -1384,6 +1426,7 @@ public final class KeyEventHandler
     public String current_ime();
     /** Kana to kanji conversion or [null] if the dictionary is missing. */
     public Composer.Converter japanese_converter();
+    public AudioManager audio_manager();
   }
 
   class Autocapitalisation_callback implements Autocapitalisation.Callback

@@ -8,6 +8,7 @@ import android.content.res.Configuration;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.inputmethodservice.InputMethodService;
+import android.media.AudioManager;
 import android.os.Build.VERSION;
 import android.os.Bundle;
 import android.os.Handler;
@@ -1103,6 +1104,11 @@ public class Keyboard2 extends InputMethodService
       if (_currentSpecialLayout != null && _currentSpecialLayout.ime != null)
         return _currentSpecialLayout.ime;
       return current_text_layout().ime;
+    }
+
+    public AudioManager audio_manager()
+    {
+      return (AudioManager)getSystemService(Context.AUDIO_SERVICE);
     }
 
     public Composer.Converter japanese_converter()
