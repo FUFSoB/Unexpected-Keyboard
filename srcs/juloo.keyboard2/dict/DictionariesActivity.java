@@ -164,9 +164,7 @@ public class DictionariesActivity extends Activity
       bytes = read_bounded(gzip ? new GZIPInputStream(inp) : inp);
     }
     // Throws if the file is not a dictionary.
-    if (bytes.length >= 4 && bytes[0] == 'D' && bytes[1] == 'i'
-        && bytes[2] == 'c')
-      check_structure(bytes);
+    Dictionaries.check_file(bytes);
     Cdict[] dicts = Cdict.of_bytes(bytes);
     if (Dictionaries.find_by_name(dicts, "main") == null)
       throw new Exception(getString(R.string.dictionaries_file_bad_name));

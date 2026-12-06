@@ -133,6 +133,15 @@ public final class ConversionHistory implements Lattice.History
     return true;
   }
 
+  /** Forget every choice. Not saved: the caller deletes the file. */
+  public void clear()
+  {
+    _counts.clear();
+    _order.clear();
+    _by_reading.clear();
+    _modified = false;
+  }
+
   public void set_on_modified(Runnable r)
   {
     _on_modified = r;

@@ -144,6 +144,7 @@
     <string name="clipboard_history_toggle">Запоминать скопированное</string>
     <string name="clipboard_history_empty">Здесь появятся скопированные текст и изображения</string>
     <string name="clipboard_history_off">История буфера обмена выключена</string>
+    <string name="clipboard_history_locked">Разблокируйте устройство, чтобы увидеть историю буфера обмена</string>
     <string name="clipboard_pin">Закрепить</string>
     <string name="clipboard_unpin">Открепить</string>
     <string name="clipboard_delete">Удалить</string>

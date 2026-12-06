@@ -329,6 +329,12 @@ public final class CurrentlyTypedWord
       [null] if the text is not known. */
   void set_current_word(CharSequence before, CharSequence after)
   {
+    // Editors might give more than requested.
+    if (before != null && before.length() > CONTEXT_LENGTH)
+      before = before.subSequence(before.length() - CONTEXT_LENGTH,
+          before.length());
+    if (after != null && after.length() > CONTEXT_LENGTH)
+      after = after.subSequence(0, CONTEXT_LENGTH);
     _w.setLength(0);
     _w_cursor = 0;
     _char_after = '\0';

@@ -13,6 +13,7 @@ import juloo.keyboard2.Config;
 import juloo.keyboard2.EmojiUsage;
 import juloo.keyboard2.dict.NextWords;
 import juloo.keyboard2.dict.PersonalDictionary;
+import juloo.keyboard2.dict.PersonalWords;
 import juloo.keyboard2.dict.UserHistory;
 
 /** Keep track of the word being typed and provide suggestions for
@@ -39,6 +40,8 @@ public final class Suggestions
   /** All the emojis suggested, the best first. Shown when the emoji
       suggestion is long pressed. */
   public final List<String> emojis = new ArrayList<String>();
+  /** Longer words are not searched for. */
+  static final int MAX_WORD_LENGTH = 48;
   /** Number of suggestions in [suggestions]. */
   public static final int MAX_COUNT = 3;
   /** More words, after the ones in [suggestions], shown when there's space or
@@ -161,6 +164,9 @@ public final class Suggestions
       whether it was known. */
   public boolean forget(String word)
   {
+    // Would tell whoever holds the device that the word was typed before.
+    if (_config.editor_config.device_locked)
+      return false;
     boolean in_history = _history.forget(word);
     boolean predicted = _next_words.forget(word);
     boolean picked = false;
@@ -170,16 +176,30 @@ public final class Suggestions
     return in_history || predicted || picked;
   }
 
+  /** Whether what was learned can be shown. Not on the lock screen. */
+  boolean show_learned()
+  {
+    return _config.learn_words && !_config.editor_config.device_locked;
+  }
+
+  /** The words of the personal dictionary: names, addresses, shortcuts. Not
+      on the lock screen. */
+  PersonalWords personal_words()
+  {
+    return _config.editor_config.device_locked ? PersonalWords.EMPTY
+      : _personal.words();
+  }
+
   /** The history that should be used for ranking. */
   UserHistory history()
   {
-    return _config.learn_words ? _history : UserHistory.EMPTY;
+    return show_learned() ? _history : UserHistory.EMPTY;
   }
 
   /** The history of the next words that should be used. */
   NextWords next_words()
   {
-    return _config.learn_words ? _next_words : NextWords.EMPTY;
+    return show_learned() ? _next_words : NextWords.EMPTY;
   }
 
   /** [before] is the text before the word, used to predict it. See
@@ -196,7 +216,7 @@ public final class Suggestions
     if (!_enabled)
       return;
     clear();
-    if (_clipboard != null)
+    if (_clipboard != null && !_config.editor_config.device_locked)
     {
       if (word.isEmpty())
         _clipboard_label = _clipboard.label();
@@ -206,7 +226,9 @@ public final class Suggestions
     List<String> context = NextWords.context(before);
     if (word.isEmpty())
       predict(context);
-    else if (word.length() >= 2 && _config.current_dictionary != null)
+    // Longer is not a word, the search would take long.
+    else if (word.length() >= 2 && word.length() <= MAX_WORD_LENGTH
+        && _config.current_dictionary != null)
       query_suggestions(word, context);
     if (original != null)
       add_first(original);
@@ -222,7 +244,7 @@ public final class Suggestions
   public void set_conversion(List<String> candidates, String selected)
   {
     clear();
-    if (_clipboard != null)
+    if (_clipboard != null && !_config.editor_config.device_locked)
     {
       if (candidates.isEmpty())
         _clipboard_label = _clipboard.label();
@@ -374,7 +396,7 @@ public final class Suggestions
   boolean is_known(String word)
   {
     String n = WordSearch.normalize(word);
-    if (_personal.words().find(n) != null || history().find(n) != null)
+    if (personal_words().find(n) != null || history().find(n) != null)
       return true;
     Cdict dict = _config.current_dictionary;
     return dict != null && (dict.find(word.toLowerCase(Locale.ROOT)).found
@@ -397,7 +419,7 @@ public final class Suggestions
   void query_suggestions(String word, List<String> context)
   {
     WordSearch s = WordSearch.search(_config.current_dictionary,
-        _personal.words(), history(), followers(context),
+        personal_words(), history(), followers(context),
         _config.key_neighbors, word, MAX_COUNT + MAX_MORE);
     List<String> results = s.results;
     if (!s.known && !s.is_prefix && can_add(word))
@@ -451,7 +473,7 @@ public final class Suggestions
       apply_variants(exact, usage);
       apply_variants(prefixed, usage);
     }
-    if (!_config.learn_words)
+    if (!show_learned())
       usage = null;
     List<String> ranked = rank_emojis(word, exact, prefixed, usage);
     if (ranked.isEmpty())

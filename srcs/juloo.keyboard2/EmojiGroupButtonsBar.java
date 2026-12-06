@@ -26,6 +26,16 @@ public class EmojiGroupButtonsBar extends LinearLayout
     }
   }
 
+  /** The button of the emojis used before, hidden on the lock screen. */
+  @Override
+  protected void onWindowVisibilityChanged(int visibility)
+  {
+    super.onWindowVisibilityChanged(visibility);
+    if (visibility == View.VISIBLE && getChildCount() > 0)
+      getChildAt(0).setVisibility(
+          EditorConfig.is_device_locked(getContext()) ? GONE : VISIBLE);
+  }
+
   void add_group(int id, String symbol)
   {
     addView(this.new EmojiGroupButton(getContext(), id, symbol),

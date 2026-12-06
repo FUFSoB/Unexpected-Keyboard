@@ -209,6 +209,7 @@
     <string name="clipboard_options">Clipboard history options</string>
     <string name="clipboard_history_empty">Copied text and images will appear here</string>
     <string name="clipboard_history_off">The clipboard history is off</string>
+    <string name="clipboard_history_locked">Unlock the device to see the clipboard history</string>
     <string name="clipboard_pin">Pin</string>
     <string name="clipboard_unpin">Unpin</string>
     <string name="clipboard_delete">Delete</string>

@@ -51,7 +51,23 @@ public class EmojiGridView extends GridView
 
   public int getDefaultEmojiGroup()
   {
-    return (_usage.is_empty()) ? 0 : GROUP_LAST_USE;
+    return (_usage.is_empty() || locked()) ? 0 : GROUP_LAST_USE;
+  }
+
+  /** The emojis used before are not shown on the lock screen, to whoever
+      holds the device. */
+  boolean locked()
+  {
+    return EditorConfig.is_device_locked(getContext());
+  }
+
+  @Override
+  protected void onWindowVisibilityChanged(int visibility)
+  {
+    super.onWindowVisibilityChanged(visibility);
+    // The pane might be kept from before the device was locked.
+    if (visibility == View.VISIBLE && !_apply_tones && locked())
+      setEmojiGroup(0);
   }
 
   @Override
@@ -99,7 +115,10 @@ public class EmojiGridView extends GridView
 
   void type(Emoji emoji)
   {
-    _usage.used(emoji.kv().getString());
+    // Not in private tabs nor on the lock screen, see
+    // [EditorConfig.personalized_learning].
+    if (Config.globalConfig().editor_config.personalized_learning)
+      _usage.used(emoji.kv().getString());
     Config.globalConfig().handler.key_up(emoji.kv(), Pointers.Modifiers.EMPTY);
   }
 
@@ -123,6 +142,8 @@ public class EmojiGridView extends GridView
   private List<Emoji> getLastEmojis()
   {
     List<Emoji> list = new ArrayList<Emoji>();
+    if (locked())
+      return list;
     for (String s : _usage.most_used())
     {
       Emoji e = Emoji.getEmojiByString(s);

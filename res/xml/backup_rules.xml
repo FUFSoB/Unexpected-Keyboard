@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The words learned from typing and the clipboard history might contain
-     private information. -->
+<!-- What is learned from typing and the clipboard might contain private
+     information: passwords, addresses, messages. -->
 <full-backup-content>
   <exclude domain="file" path="learned_words.txt"/>
   <exclude domain="file" path="learned_words.txt.tmp"/>
+  <exclude domain="file" path="learned_next_words.txt"/>
+  <exclude domain="file" path="learned_next_words.txt.tmp"/>
+  <exclude domain="file" path="ja_history.txt"/>
   <exclude domain="file" path="clipboard/"/>
+  <exclude domain="sharedpref" path="pinned_clipboards.xml"/>
+  <exclude domain="sharedpref" path="emoji_last_use.xml"/>
 </full-backup-content>

@@ -188,8 +188,13 @@ public class DictionaryListView extends LinearLayout
     // compression and force decompression.
     URLConnection con = url_of_dictionary(dict_name).openConnection();
     con.setRequestProperty("Accept-Encoding", "identity");
-    byte[] data = Utils.read_all_bytes(new GZIPInputStream(con.getInputStream()));
+    con.setConnectTimeout(15000);
+    con.setReadTimeout(30000);
+    // Bounded: the checksum is only known once everything is read.
+    byte[] data = DictionariesActivity.read_bounded(
+        new GZIPInputStream(con.getInputStream()));
     checksum(dict_name, data);
+    Dictionaries.check_file(data);
     Cdict.of_bytes(data); // Check that the dictionary can load.
     _dictionaries.install(dict_name, data);
   }

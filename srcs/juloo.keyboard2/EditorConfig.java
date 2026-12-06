@@ -1,5 +1,7 @@
 package juloo.keyboard2;
 
+import android.app.KeyguardManager;
+import android.content.Context;
 import android.content.res.Resources;
 import android.os.Build.VERSION;
 import android.text.InputType;
@@ -48,14 +50,19 @@ public final class EditorConfig
   public boolean autocorrect_allowed = true;
   // Whether typed words are allowed to be remembered. See [allows_learning].
   public boolean personalized_learning = true;
+  /** Whether the device is locked, for example when replying to a
+      notification from the lock screen. Whoever holds the device must not see
+      what was typed or copied before. */
+  public boolean device_locked = false;
   /** Whether text can be composed before being committed, as Japanese input
       does. Not in passwords, addresses and terminals. */
   public boolean composing_allowed = true;
 
   public EditorConfig() {}
 
-  public void refresh(EditorInfo info, Resources res)
+  public void refresh(EditorInfo info, Resources res, boolean locked)
   {
+    device_locked = locked;
     int inputType = info.inputType & InputType.TYPE_MASK_CLASS;
     int options = info.imeOptions;
     /* Selection mode.
@@ -118,8 +125,21 @@ public final class EditorConfig
     /* Suggestions */
     should_show_candidates_view = CandidatesView.should_show(info);
     autocorrect_allowed = !is_address(info) && expects_autocorrect(info);
-    personalized_learning = allows_learning(info);
+    personalized_learning = !locked && allows_learning(info);
     composing_allowed = allows_composing(info);
+  }
+
+  /** Whether a secure lock screen is shown or the device is locked. Without a
+      secure lock, anyone can unlock it anyway. */
+  public static boolean is_device_locked(Context ctx)
+  {
+    KeyguardManager km =
+      (KeyguardManager)ctx.getSystemService(Context.KEYGUARD_SERVICE);
+    if (km == null)
+      return false;
+    if (VERSION.SDK_INT >= 22)
+      return km.isDeviceLocked();
+    return km.isKeyguardLocked() && km.isKeyguardSecure();
   }
 
   /** Whether the words typed can be remembered. Not in passwords, when the
@@ -221,7 +241,8 @@ public final class EditorConfig
           InputType.TYPE_TEXT_VARIATION_PASSWORD) != 0)
       return true;
     // Godot editor: Doesn't handle setSelection() but returns true.
-    return info.packageName.startsWith("org.godotengine.editor");
+    return info.packageName != null
+      && info.packageName.startsWith("org.godotengine.editor");
   }
 
   /** Whether the caps state should be updated when input starts. [inputType]

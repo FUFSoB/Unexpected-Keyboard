@@ -128,6 +128,22 @@ public class Keyboard2 extends InputMethodService
       overwrite the file. */
   private boolean _ja_history_saveable = false;
 
+  /** The running keyboard, for the settings, which run in the same
+      process. */
+  static Keyboard2 _running = null;
+
+  /** Forget the Japanese conversions chosen before, from the settings. */
+  public static void forget_conversion_history(Context ctx)
+  {
+    Keyboard2 k = _running;
+    if (k != null && k._ja_history != null)
+    {
+      k._handler.removeCallbacks(k._save_ja_history);
+      k._ja_history.clear();
+    }
+    ctx.deleteFile(JA_HISTORY_FILE);
+  }
+
   private ConversionHistory conversion_history()
   {
     if (_ja_history == null)
@@ -265,6 +281,7 @@ public class Keyboard2 extends InputMethodService
   @Override
   public void onCreate()
   {
+    _running = this;
     // Must be set before the window is created in [super.onCreate()].
     if (VERSION.SDK_INT >= 31)
       setTheme(R.style.imeTheme);
@@ -302,6 +319,8 @@ public class Keyboard2 extends InputMethodService
   @Override
   public void onDestroy() {
     super.onDestroy();
+    if (_running == this)
+      _running = null;
 
     _foldStateTracker.close();
     save_conversion_history();
@@ -765,9 +784,21 @@ public class Keyboard2 extends InputMethodService
   @Override
   public void onStartInputView(EditorInfo info, boolean restarting)
   {
-    _config.editor_config.refresh(info, getResources());
+    boolean locked = EditorConfig.is_device_locked(this);
+    _config.editor_config.refresh(info, getResources(), locked);
+    // What was chosen before is not shown on the lock screen.
+    if (_ja_converter instanceof Lattice)
+      ((Lattice)_ja_converter).set_history(locked ? null
+          : conversion_history());
     // Not available until the device is unlocked, retried every time.
     EmojiUsage.instance(this);
+    ClipboardHistoryService clipboard = ClipboardHistoryService.instance();
+    if (clipboard != null)
+    {
+      clipboard.clear_expired();
+      // What was copied while the device was locked couldn't be read.
+      clipboard.unlocked();
+    }
     refresh_config();
     _currentSpecialLayout = refresh_special_layout();
     _keyboard_layout_view.setKeyboard(current_layout());
@@ -1118,7 +1149,8 @@ public class Keyboard2 extends InputMethodService
         JaDictionary d = DictionaryLoader.load(Keyboard2.this);
         Lattice l = (d == null) ? null : new Lattice(d);
         if (l != null)
-          l.set_history(conversion_history());
+          l.set_history(_config.editor_config.device_locked ? null
+              : conversion_history());
         _ja_converter = l;
         // Retried later if the device is locked.
         _ja_converter_loaded = d != null;

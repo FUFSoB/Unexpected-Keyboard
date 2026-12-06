@@ -33,10 +33,12 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -101,6 +103,10 @@ public final class ClipboardHistoryService
   public static final int MAX_HISTORY_SIZE = 50;
   /** Bigger images are not copied. */
   static final long MAX_IMAGE_BYTES = 32 * 1024 * 1024;
+  /** The images of the history, together. The oldest are removed first. */
+  static final long MAX_IMAGES_TOTAL_BYTES = 256 * 1024 * 1024;
+  /** Items of a clip that are looked at, the others are ignored. */
+  static final int MAX_CLIP_ITEMS = 4;
   /** Largest side of the thumbnails, in pixels. */
   static final int THUMBNAIL_SIZE = 384;
   /** Directory, in the app's files, where the images and the history are
@@ -116,8 +122,14 @@ public final class ClipboardHistoryService
   final Context _ctx;
   final ClipboardManager _cm;
   final Handler _main;
-  /** Copies images and writes the history. Tasks run in order. */
+  /** Writes the history, removes and loads files. Tasks run in order. */
   final ExecutorService _io = Executors.newSingleThreadExecutor();
+  /** Copies images from other apps, which might never finish: apart from
+      [_io], not to hold back the history. */
+  final ExecutorService _copy = Executors.newSingleThreadExecutor();
+  /** The clipboard changed while the device was locked, when it can't be
+      read. It is read again once unlocked. */
+  boolean _missed_while_locked = false;
   /** [null] if the storage is not available, in direct boot mode. */
   File _dir = null;
   SharedPreferences _pinned_store = null;
@@ -146,14 +158,23 @@ public final class ClipboardHistoryService
     _cm = (ClipboardManager)ctx.getSystemService(Context.CLIPBOARD_SERVICE);
     load();
     _cm.addPrimaryClipChangedListener(this.new SystemListener());
+    clear_expired();
     capture_current_clip();
   }
 
   /** The history without the expired entries. */
   public synchronized List<Clip> clear_expired_and_get_history()
   {
-    if (_dir == null)
-      load();
+    clear_expired();
+    return new ArrayList<Clip>(_history);
+  }
+
+  /** Remove the expired entries, from the file too. Not only when the history
+      is shown: what was copied must not stay on the storage longer than the
+      user chose. */
+  public synchronized void clear_expired()
+  {
+    ensure_loaded();
     long ttl = get_history_ttl_ms();
     long now = System.currentTimeMillis();
     boolean changed = false;
@@ -172,7 +193,6 @@ public final class ClipboardHistoryService
       save_history();
       collect_files();
     }
-    return new ArrayList<Clip>(_history);
   }
 
   public synchronized List<Clip> get_pinned()
@@ -276,9 +296,32 @@ public final class ClipboardHistoryService
     _history.add(0, clip);
     while (_history.size() > MAX_HISTORY_SIZE)
       _history.remove(_history.size() - 1);
+    if (clip.is_image())
+      limit_images_size();
     save_history();
     collect_files();
     changed();
+  }
+
+  /** Remove the oldest images while they take more than
+      [MAX_IMAGES_TOTAL_BYTES]. The newest is kept. */
+  void limit_images_size()
+  {
+    if (_dir == null)
+      return;
+    long total = 0;
+    for (int i = 0; i < _history.size(); i++)
+    {
+      Clip c = _history.get(i);
+      if (!c.is_image())
+        continue;
+      total += new File(_dir, c.image).length();
+      if (i > 0 && total > MAX_IMAGES_TOTAL_BYTES)
+      {
+        _history.remove(i);
+        i--;
+      }
+    }
   }
 
   public void add_on_clipboard_history_change(OnClipboardHistoryChange l)
@@ -300,13 +343,17 @@ public final class ClipboardHistoryService
       image or its copy is not finished. */
   public synchronized Clip current_image()
   {
+    // Whoever holds the locked device must not paste what was copied.
+    if (EditorConfig.is_device_locked(_ctx))
+      return null;
     return (_current != null && _current.is_image()) ? _current : null;
   }
 
   /** The URI of an image, readable by the editors it's given to. */
   public Uri uri_of(Clip clip)
   {
-    if (_dir == null || !clip.is_image())
+    // Never the other files of the directory, like the history.
+    if (_dir == null || !clip.is_image() || !is_image_name(clip.image))
       return null;
     try
     {
@@ -317,6 +364,60 @@ public final class ClipboardHistoryService
   }
 
   String authority() { return _ctx.getPackageName() + ".clipboard"; }
+
+  /** Names given to the images by [copy_image]. */
+  static final Pattern IMAGE_NAME = Pattern.compile("[0-9a-f]{40}\\.[a-z0-9]{1,8}");
+
+  static boolean is_image_name(String name)
+  {
+    return name != null && IMAGE_NAME.matcher(name).matches();
+  }
+
+  /** Whether an image can be copied from [uri]. The keyboard reads it with
+      its own rights: an app that can't read the keyboard's files could
+      otherwise put their address in the clipboard and have them pasted into
+      its editor. Only content from other apps. */
+  boolean can_copy_from(Uri uri)
+  {
+    String auth = provider_of(uri);
+    String pkg = _ctx.getPackageName().toLowerCase(Locale.ROOT);
+    return "content".equals(uri.getScheme()) && auth != null
+      && !auth.equals(pkg) && !auth.startsWith(pkg + ".");
+  }
+
+  /** The authority of [uri] without the user it might start with, as in
+      [content://0@authority/], which still names the keyboard's own provider.
+      [null] if there's none. */
+  static String provider_of(Uri uri)
+  {
+    // Decoded, [content://0%40authority/] names it too.
+    String auth = uri.getAuthority();
+    if (auth == null)
+      return null;
+    auth = auth.substring(auth.lastIndexOf('@') + 1);
+    return auth.toLowerCase(Locale.ROOT);
+  }
+
+  /** Whether [uri] is one of the keyboard's images, put in the clipboard by
+      [copy_to_system_clipboard]. Not the other files of the directory. */
+  boolean is_own_image(Uri uri)
+  {
+    return "content".equals(uri.getScheme())
+      && authority().toLowerCase(Locale.ROOT).equals(provider_of(uri))
+      && is_image_name(uri.getLastPathSegment());
+  }
+
+  /** Whether the clip says it holds an image. Doesn't ask the app that owns
+      [uri], which might never answer. */
+  static boolean declares_image(ClipDescription desc)
+  {
+    if (desc == null)
+      return false;
+    for (int i = 0; i < desc.getMimeTypeCount(); i++)
+      if (desc.getMimeType(i).startsWith("image/"))
+        return true;
+    return false;
+  }
 
   /** Whether the editor accepts images of the type of [clip] through
       [commitContent]. */
@@ -334,7 +435,8 @@ public final class ClipboardHistoryService
       accept it. */
   public boolean commit_image(InputConnection conn, EditorInfo info, Clip clip)
   {
-    if (conn == null || !editor_accepts(info, clip))
+    if (conn == null || !editor_accepts(info, clip)
+        || EditorConfig.is_device_locked(_ctx))
       return false;
     Uri uri = uri_of(clip);
     if (uri == null)
@@ -361,6 +463,8 @@ public final class ClipboardHistoryService
       images from the keyboard but that can paste them. */
   public void copy_to_system_clipboard(Clip clip)
   {
+    if (EditorConfig.is_device_locked(_ctx))
+      return;
     Uri uri = uri_of(clip);
     if (uri == null)
       return;
@@ -435,39 +539,109 @@ public final class ClipboardHistoryService
     try { return _cm.getPrimaryClip(); } catch (Exception _e) { return null; }
   }
 
+  /** Since Android 13, the system clears the clipboard an hour after the copy.
+      A clip cleared sooner was cleared on purpose. */
+  static final long SYSTEM_CLEAR_DELAY_MS = TimeUnit.MINUTES.toMillis(55);
+
+  /** Whether the clipboard was cleared: nothing in it or an empty text.
+      Password managers clear the passwords they copied, with
+      [clearPrimaryClip()] or, before Android 9, an empty text. [null] if it
+      can't be read. */
+  Boolean is_cleared()
+  {
+    if (EditorConfig.is_device_locked(_ctx))
+      return null;
+    try
+    {
+      ClipData clip = _cm.getPrimaryClip();
+      if (clip == null || clip.getItemCount() == 0)
+        return _cm.hasPrimaryClip() ? null : true;
+      ClipData.Item item = clip.getItemAt(0);
+      CharSequence t = item.getText();
+      return clip.getItemCount() == 1 && item.getUri() == null
+        && item.getIntent() == null && t != null && t.length() == 0;
+    }
+    catch (Exception _e) { return null; }
+  }
+
+  /** The clipboard held [prev] and was cleared: [prev] was a secret, such as a
+      password, it must not stay in the history. Pinned clips stay. */
+  void forget_cleared(Clip prev)
+  {
+    if (prev == null
+        || System.currentTimeMillis() - prev.time >= SYSTEM_CLEAR_DELAY_MS)
+      return;
+    remove_history_entry_no_clear(prev);
+  }
+
   /** Add what is currently in the system clipboard into the history. */
   void add_current_clip()
   {
     capture_current_clip();
   }
 
+  /** The device was unlocked: read the clipboard if it changed meanwhile. */
+  public synchronized void unlocked()
+  {
+    if (!_missed_while_locked || EditorConfig.is_device_locked(_ctx))
+      return;
+    _missed_while_locked = false;
+    capture_current_clip();
+    changed();
+  }
+
+  /** The entry of the history with the same content as [c], which keeps the
+      time it was copied, or [c]. */
+  Clip known(Clip c)
+  {
+    for (Clip h : _history)
+      if (h.same_content(c))
+        return h;
+    return c;
+  }
+
   /** Read the system clipboard. Text is added to the history right away,
       images once they are copied. */
   synchronized void capture_current_clip()
   {
+    // Nothing can be read while the device is locked: an empty clipboard
+    // doesn't mean that it was cleared.
+    if (EditorConfig.is_device_locked(_ctx))
+    {
+      _missed_while_locked = true;
+      return;
+    }
     final int gen = ++_generation;
+    clear_expired();
+    Clip prev = _current;
     _current = null;
+    if (Boolean.TRUE.equals(is_cleared()))
+    {
+      forget_cleared(prev);
+      return;
+    }
     ClipData clip = get_current_clip();
     if (clip == null)
       return;
     ClipDescription desc = clip.getDescription();
     if (is_sensitive(desc))
       return;
-    int count = clip.getItemCount();
+    // An app could put many items, each to be copied.
+    int count = Math.min(clip.getItemCount(), MAX_CLIP_ITEMS);
     for (int i = 0; i < count; i++)
     {
       ClipData.Item item = clip.getItemAt(i);
       Uri uri = item.getUri();
-      String mime = (uri == null) ? null : image_mime(desc, uri);
-      if (mime != null)
+      if (uri != null && (is_own_image(uri)
+            || (can_copy_from(uri) && declares_image(desc))))
       {
-        capture_image(uri, mime, gen, i == 0);
+        capture_image(uri, desc, gen, i == 0);
         continue;
       }
       CharSequence text = item.getText();
       if (text == null)
         continue;
-      Clip c = Clip.of_text(text.toString());
+      Clip c = known(Clip.of_text(text.toString()));
       if (i == 0)
         _current = c;
       add_clip(c);
@@ -476,15 +650,18 @@ public final class ClipboardHistoryService
     collect_files();
   }
 
-  void capture_image(final Uri uri, final String mime, final int gen,
+  void capture_image(final Uri uri, final ClipDescription desc, final int gen,
       final boolean is_current)
   {
     if (_dir == null)
       return;
-    // Set by [copy_to_system_clipboard].
-    if (authority().equals(uri.getAuthority()))
+    // Set by [copy_to_system_clipboard], in this process.
+    if (is_own_image(uri))
     {
-      Clip c = Clip.of_image(uri.getLastPathSegment(), mime);
+      String mime = image_mime(desc, uri);
+      if (mime == null)
+        return;
+      Clip c = known(Clip.of_image(uri.getLastPathSegment(), mime));
       if (!new File(_dir, c.image).exists())
         return;
       if (is_current)
@@ -492,9 +669,15 @@ public final class ClipboardHistoryService
       add_clip(c);
       return;
     }
-    _io.execute(new Runnable() {
+    if (!can_copy_from(uri))
+      return;
+    _copy.execute(new Runnable() {
       public void run()
       {
+        // Asks the app that owns [uri], away from the main thread.
+        final String mime = image_mime(desc, uri);
+        if (mime == null)
+          return;
         final String name = copy_image(uri, mime);
         if (name == null)
           return;
@@ -510,7 +693,7 @@ public final class ClipboardHistoryService
                 collect_files();
                 return;
               }
-              Clip c = Clip.of_image(name, mime);
+              Clip c = known(Clip.of_image(name, mime));
               if (is_current)
                 _current = c;
               add_clip(c);
@@ -524,7 +707,7 @@ public final class ClipboardHistoryService
   }
 
   /** Copy an image into [_dir], named after its content. Returns the name of
-      the file or [null]. Called on the [_io] thread. */
+      the file or [null]. Called on the [_copy] thread. */
   String copy_image(Uri uri, String mime)
   {
     File tmp = new File(_dir, "copy.tmp");
@@ -548,7 +731,7 @@ public final class ClipboardHistoryService
           out.write(buf, 0, n);
         }
       }
-      if (size == 0)
+      if (size == 0 || !is_image(tmp))
         return null;
       StringBuilder name = new StringBuilder();
       for (byte b : digest.digest())
@@ -572,6 +755,16 @@ public final class ClipboardHistoryService
     {
       tmp.delete();
     }
+  }
+
+  /** Whether the file is an image Android can decode, not any file announced
+      as an image. */
+  static boolean is_image(File f)
+  {
+    BitmapFactory.Options opts = new BitmapFactory.Options();
+    opts.inJustDecodeBounds = true;
+    BitmapFactory.decodeFile(f.getPath(), opts);
+    return opts.outWidth > 0 && opts.outHeight > 0;
   }
 
   /** The type of the image at [uri] or [null] if it's not an image. */
@@ -616,6 +809,22 @@ public final class ClipboardHistoryService
       l.on_clipboard_history_change();
   }
 
+  /** Load the history if it wasn't, for example because the keyboard started
+      before the device was first unlocked. The clips captured meanwhile are
+      kept and everything is saved. */
+  void ensure_loaded()
+  {
+    if (_dir != null)
+      return;
+    load();
+    if (_dir == null)
+      return;
+    while (_history.size() > MAX_HISTORY_SIZE)
+      _history.remove(_history.size() - 1);
+    save_history();
+    collect_files();
+  }
+
   /** Load the history and the pinned clips. The storage is not available in
       direct boot mode. */
   void load()
@@ -639,10 +848,11 @@ public final class ClipboardHistoryService
             off += n;
         }
         JSONArray arr = new JSONArray(new String(data, "UTF-8"));
+        // Clips captured before the storage was available are newer.
         for (int i = 0; i < arr.length(); i++)
         {
           Clip c = Clip.of_json(arr.get(i), 0);
-          if (c != null)
+          if (c != null && known(c) == c)
             _history.add(c);
         }
       }
@@ -839,8 +1049,10 @@ public final class ClipboardHistoryService
       JSONObject o = (JSONObject)v;
       long time = o.optLong("time", default_time);
       String image = o.optString("image", null);
+      // An entry naming another file was planted, see [capture_image].
       if (image != null)
-        return new Clip(null, image, o.optString("mime", "image/*"), time);
+        return is_image_name(image) ?
+          new Clip(null, image, o.optString("mime", "image/*"), time) : null;
       String text = o.optString("text", null);
       return (text == null) ? null : new Clip(text, null, null, time);
     }

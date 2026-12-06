@@ -38,6 +38,9 @@ public final class ClipboardSection extends LinearLayout
   final TextView _heading;
   final TextView _empty;
   final Grid _grid;
+  /** The button for the options of the history, [null] in the pinned
+      section. */
+  View _menu_button = null;
   final int _card_color;
   final int _label_color;
   final int _sublabel_color;
@@ -104,6 +107,7 @@ public final class ClipboardSection extends LinearLayout
     more.setPadding(dp(12), dp(6), dp(6), 0);
     more.setContentDescription(ctx.getString(R.string.clipboard_options));
     more.setOnClickListener(this::show_history_menu);
+    _menu_button = more;
     row.addView(more, new LayoutParams(LayoutParams.WRAP_CONTENT,
           LayoutParams.WRAP_CONTENT));
     return row;
@@ -218,7 +222,11 @@ public final class ClipboardSection extends LinearLayout
   void update()
   {
     List<Clip> clips = Collections.emptyList();
-    if (_service != null)
+    // Whoever holds the locked device must not see what was copied.
+    boolean locked = EditorConfig.is_device_locked(getContext());
+    if (_menu_button != null)
+      _menu_button.setVisibility(locked ? GONE : VISIBLE);
+    if (_service != null && !locked)
       clips = _pinned ? _service.get_pinned()
         : _service.clear_expired_and_get_history();
     _grid.removeAllViews();
@@ -234,7 +242,8 @@ public final class ClipboardSection extends LinearLayout
       return;
     }
     _empty.setVisibility(empty ? VISIBLE : GONE);
-    _empty.setText(Config.globalConfig().clipboard_history_enabled ?
+    _empty.setText(locked ? R.string.clipboard_history_locked
+        : Config.globalConfig().clipboard_history_enabled ?
         R.string.clipboard_history_empty : R.string.clipboard_history_off);
   }
 

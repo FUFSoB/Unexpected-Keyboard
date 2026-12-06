@@ -26,9 +26,30 @@ public class SettingsActivity extends PreferenceActivity
   /** Avoid loading a big unrelated file selected by mistake. */
   static final int MAX_IMPORT_LENGTH = 8000000;
 
+  /** Extras of [PreferenceActivity] that show a fragment named by the caller.
+      The activity is exported and runs in the keyboard's process: another
+      app could crash the keyboard with them. */
+  static final String[] FRAGMENT_EXTRAS = new String[]{
+    ":android:show_fragment", ":android:show_fragment_args",
+    ":android:show_fragment_title", ":android:show_fragment_short_title",
+    ":android:no_headers"
+  };
+
   @Override
   public void onCreate(Bundle savedInstanceState)
   {
+    try
+    {
+      Intent intent = new Intent(getIntent());
+      for (String e : FRAGMENT_EXTRAS)
+        intent.removeExtra(e);
+      setIntent(intent);
+    }
+    catch (RuntimeException _e)
+    {
+      // Extras that can't be read, from another app.
+      setIntent(new Intent(this, SettingsActivity.class));
+    }
     super.onCreate(savedInstanceState);
     // The preferences can't be read when in direct-boot mode. Avoid crashing
     // and don't allow changing the settings.
@@ -176,6 +197,12 @@ public class SettingsActivity extends PreferenceActivity
         + " (" + e.getMessage() + ")");
   }
 
+  @Override
+  protected boolean isValidFragment(String name)
+  {
+    return false;
+  }
+
   void confirm_forget_learned_words()
   {
     new AlertDialog.Builder(this)
@@ -187,6 +214,7 @@ public class SettingsActivity extends PreferenceActivity
           juloo.keyboard2.dict.UserHistory.forget_all(SettingsActivity.this);
           juloo.keyboard2.dict.NextWords.forget_all(SettingsActivity.this);
           EmojiUsage.instance(SettingsActivity.this).forget_all();
+          Keyboard2.forget_conversion_history(SettingsActivity.this);
           show_toast(getString(R.string.forget_learned_words_done));
         }
       })

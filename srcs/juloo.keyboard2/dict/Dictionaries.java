@@ -183,13 +183,34 @@ public final class Dictionaries
     return (i < 0) ? dict_name : dict_name.substring(0, i);
   }
 
+  /** Written to a temporary file first: a file cut short by a full disk or
+      the process being killed would crash the keyboard every time it's
+      loaded. */
   public void install(String dict_name, byte[] data) throws IOException
   {
-    FileOutputStream outp = _context.openFileOutput(dict_file_name(dict_name),
-        Context.MODE_PRIVATE);
-    outp.write(data);
-    outp.close();
+    String tmp_name = dict_file_name(dict_name) + ".tmp";
+    try (FileOutputStream outp =
+          _context.openFileOutput(tmp_name, Context.MODE_PRIVATE))
+    {
+      outp.write(data);
+    }
+    File tmp = _context.getFileStreamPath(tmp_name);
+    if (!tmp.renameTo(get_install_location(dict_name)))
+    {
+      tmp.delete();
+      throw new IOException("Failed to install " + dict_name);
+    }
     set_installed(dict_name);
+  }
+
+  /** Throws if [data] can't be given to the native code: it doesn't check the
+      offsets in the file. */
+  static void check_file(byte[] data) throws Exception
+  {
+    if (data.length < 5)
+      throw new Exception("Truncated file");
+    if (data[0] == 'D' && data[1] == 'i' && data[2] == 'c')
+      DictionariesActivity.check_structure(data);
   }
 
   /** Return the absolute path used to store the dictionary with the given
@@ -288,10 +309,14 @@ public final class Dictionaries
         : _context.openFileInput(dict_file_name(dict_name));
       byte[] data = Utils.read_all_bytes(inp);
       inp.close();
+      check_file(data);
       return Cdict.of_bytes(data);
     }
-    catch (IOException e) { return null; }
-    catch (Cdict.ConstructionError e) { return null; }
+    catch (Exception e)
+    {
+      Logs.exn("Failed to load the dictionary " + dict_name, e);
+      return null;
+    }
   }
 
   void save()
