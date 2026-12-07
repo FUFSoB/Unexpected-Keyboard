@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import juloo.cdict.Cdict;
 import juloo.keyboard2.dict.Dictionaries;
+import juloo.keyboard2.prefs.AppsPrivateModePreference;
 import juloo.keyboard2.prefs.CustomExtraKeysPreference;
 import juloo.keyboard2.prefs.ExtraKeysPreference;
 import juloo.keyboard2.prefs.LayoutsPreference;
@@ -53,11 +54,15 @@ public final class Config
   /** Whether the words typed by the user are remembered to improve the
       suggestions. */
   public boolean learn_words;
-  /** Private mode, set from the keyboard and kept until turned off, one of
-      the [PRIVATE_*] levels. [suggestions_enabled] is [false] at
-      [PRIVATE_FULL]. Apps can ask for a level too, see
-      [EditorConfig.private_mode]. */
+  /** Private mode in the current app, one of the [PRIVATE_*] levels: the
+      one set by the user, raised or replaced by the rule for the app.
+      [suggestions_enabled] is [false] at [PRIVATE_FULL]. Editors can ask for
+      a level too, see [EditorConfig.private_mode]. */
   public int private_mode;
+  /** Private mode set from the keyboard and kept until turned off. */
+  public int private_mode_user;
+  /** The rule set for the current app in the settings, [null] if none. */
+  public AppsPrivateModePreference.Rule private_mode_app;
   /** Words are suggested and learned. */
   public static final int PRIVATE_OFF = 0;
   /** Words are suggested but what's typed is not remembered. */
@@ -199,9 +204,10 @@ public final class Config
     String number_row = _prefs.getString("number_row", "no_number_row");
     add_number_row = !number_row.equals("no_number_row");
     number_row_symbols = number_row.equals("symbols");
-    private_mode = _prefs.getInt("private_mode", PRIVATE_OFF);
-    suggestions_enabled = _prefs.getBoolean("suggestions", true)
-      && private_mode < PRIVATE_FULL;
+    private_mode_user = _prefs.getInt("private_mode", PRIVATE_OFF);
+    private_mode_app = AppsPrivateModePreference.get(_prefs,
+        editor_config.package_name);
+    update_private_mode();
     suggestions_add_space = _prefs.getBoolean("suggestions_add_space", true);
     suggestions_height = _prefs.getInt("suggestions_height", 60);
     learn_words = _prefs.getBoolean("learn_words", true);
@@ -351,14 +357,32 @@ public final class Config
     e.apply();
   }
 
-  /** See [private_mode]. The keyboard is refreshed by the preference
+  /** See [private_mode_user]. The keyboard is refreshed by the preference
       listener. */
   public void set_private_mode(int level)
   {
     _prefs.edit().putInt("private_mode", level).apply();
-    private_mode = level;
+    private_mode_user = level;
+    update_private_mode();
+  }
+
+  /** Whether the private mode in the current app is set in the settings and
+      can't be changed from the keyboard. */
+  public boolean private_mode_forced()
+  {
+    return private_mode_app != null && private_mode_app.forced;
+  }
+
+  void update_private_mode()
+  {
+    if (private_mode_app == null)
+      private_mode = private_mode_user;
+    else if (private_mode_app.forced)
+      private_mode = private_mode_app.level;
+    else
+      private_mode = Math.max(private_mode_user, private_mode_app.level);
     suggestions_enabled = _prefs.getBoolean("suggestions", true)
-      && level < PRIVATE_FULL;
+      && private_mode < PRIVATE_FULL;
   }
 
   public void set_clipboard_history_enabled(boolean e)

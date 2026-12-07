@@ -522,13 +522,14 @@ public class Keyboard2View extends View
     return sublabel ? _theme.subLabelColor : _theme.labelColor;
   }
 
-  static final int PRIVATE_NO_LEARNING_COLOR = 0xFF43A047;
+  static final int PRIVATE_NO_LEARNING_COLOR = 0xFFFBC02D;
   static final int PRIVATE_FULL_COLOR = 0xFFE53935;
 
-  /** The color of the private mode key [k], depending on the level set by the
-      user or asked by the editor if higher, see [Config.private_mode]. The
-      editor's level is shown less contrasted. [0] for other keys or when the
-      private mode is off. */
+  /** The color of the private mode key [k], depending on the level in the
+      current app or asked by the editor if higher, see [Config.private_mode].
+      Shown less contrasted when it's not the level set from the keyboard,
+      which the key can't turn off. [0] for other keys or when the private
+      mode is off. */
   int private_mode_color(KeyValue k)
   {
     if (k.getKind() != KeyValue.Kind.Event)
@@ -538,12 +539,12 @@ public class Keyboard2View extends View
       case PRIVATE_MODE: case PRIVATE_MODE_FULL: break;
       default: return 0;
     }
-    int user = _config.private_mode;
-    int editor = _config.editor_config.private_mode();
-    int level = Math.max(user, editor);
+    int user = _config.private_mode_user;
+    int level = Math.max(_config.private_mode,
+        _config.editor_config.private_mode());
     int c = (level == Config.PRIVATE_FULL) ? PRIVATE_FULL_COLOR
       : (level == Config.PRIVATE_NO_LEARNING) ? PRIVATE_NO_LEARNING_COLOR : 0;
-    if (c == 0 || user >= editor)
+    if (c == 0 || (!_config.private_mode_forced() && user >= level))
       return c;
     return blend_colors(c, _theme.colorKey, 0.45f);
   }

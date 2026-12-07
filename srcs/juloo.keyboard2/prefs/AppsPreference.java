@@ -51,11 +51,12 @@ public class AppsPreference extends MultiSelectListPreference
   protected void onPrepareDialogBuilder(AlertDialog.Builder builder)
   {
     // The list of [MultiSelectListPreference] is replaced.
-    _selected = new HashSet<String>(getSharedPreferences()
+    load_value(getSharedPreferences()
         .getStringSet(getKey(), new HashSet<String>()));
     load_apps();
     final Context ctx = getContext();
     final Adapter adapter = new Adapter();
+    _adapter = adapter;
     LinearLayout layout = new LinearLayout(ctx);
     layout.setOrientation(LinearLayout.VERTICAL);
     int pad = dp(16);
@@ -71,10 +72,7 @@ public class AppsPreference extends MultiSelectListPreference
     ListView list = new ListView(ctx);
     list.setAdapter(adapter);
     list.setOnItemClickListener((parent, view, position, id) -> {
-      App app = adapter.getItem(position);
-      if (!_selected.remove(app.pkg))
-        _selected.add(app.pkg);
-      ((Row)view.getTag()).checkbox.setChecked(_selected.contains(app.pkg));
+      clicked(adapter.getItem(position));
     });
     layout.addView(list, new LinearLayout.LayoutParams(
           ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.f));
@@ -95,8 +93,62 @@ public class AppsPreference extends MultiSelectListPreference
   protected void onDialogClosed(boolean positive)
   {
     // Not calling super, which would save the values of the replaced list.
-    if (positive && callChangeListener(_selected))
-      setValues(_selected);
+    Set<String> value = value();
+    if (positive && callChangeListener(value))
+      setValues(value);
+  }
+
+  /** The adapter of the dialog being shown. */
+  Adapter _adapter = null;
+
+  /** Start editing [value], the saved preference. */
+  protected void load_value(Set<String> value)
+  {
+    _selected = new HashSet<String>(value);
+  }
+
+  /** The value being edited, to be saved. */
+  protected Set<String> value()
+  {
+    return _selected;
+  }
+
+  /** The apps for which [is_selected] is true are listed first. */
+  protected boolean is_selected(String pkg)
+  {
+    return _selected.contains(pkg);
+  }
+
+  /** Change the value when [app] is clicked. [changed()] must be called
+      after the value is changed. */
+  protected void clicked(App app)
+  {
+    if (!_selected.remove(app.pkg))
+      _selected.add(app.pkg);
+    changed();
+  }
+
+  /** Refresh the list after the value changed. */
+  protected void changed()
+  {
+    if (_adapter != null)
+      _adapter.notifyDataSetChanged();
+  }
+
+  /** The view at the end of each row, showing the state of the app. */
+  protected View create_state_view()
+  {
+    CheckBox checkbox = new CheckBox(getContext());
+    // Clicks are handled by the list.
+    checkbox.setClickable(false);
+    checkbox.setFocusable(false);
+    return checkbox;
+  }
+
+  /** Show the state of [app] on [state], see [create_state_view]. */
+  protected void bind_state(View state, App app)
+  {
+    ((CheckBox)state).setChecked(is_selected(app.pkg));
   }
 
   void load_apps()
@@ -114,7 +166,7 @@ public class AppsPreference extends MultiSelectListPreference
       apps.add(new App(ri.loadLabel(pm).toString(), pkg, ri));
     }
     // Keep the uninstalled apps that were selected.
-    for (String pkg : _selected)
+    for (String pkg : selected_apps())
       if (seen.add(pkg))
         apps.add(new App(pkg, pkg, null));
     final Collator collator = Collator.getInstance();
@@ -122,13 +174,19 @@ public class AppsPreference extends MultiSelectListPreference
         {
           public int compare(App a, App b)
           {
-            boolean sa = _selected.contains(a.pkg);
-            if (sa != _selected.contains(b.pkg))
+            boolean sa = is_selected(a.pkg);
+            if (sa != is_selected(b.pkg))
               return sa ? -1 : 1;
             return collator.compare(a.label, b.label);
           }
         });
     _apps = apps;
+  }
+
+  /** The apps in the value being edited, even if they are not installed. */
+  protected Set<String> selected_apps()
+  {
+    return _selected;
   }
 
   int dp(float v)
@@ -165,7 +223,8 @@ public class AppsPreference extends MultiSelectListPreference
     public ImageView icon;
     public TextView label;
     public TextView pkg;
-    public CheckBox checkbox;
+    /** See [create_state_view]. */
+    public View state;
   }
 
   final class Adapter extends BaseAdapter
@@ -216,7 +275,7 @@ public class AppsPreference extends MultiSelectListPreference
       row.icon.setImageDrawable(app.icon);
       row.label.setText(app.label);
       row.pkg.setText(app.pkg);
-      row.checkbox.setChecked(_selected.contains(app.pkg));
+      bind_state(row.state, app);
       return view;
     }
 
@@ -248,11 +307,8 @@ public class AppsPreference extends MultiSelectListPreference
       texts.addView(row.pkg);
       v.addView(texts, new LinearLayout.LayoutParams(0,
             ViewGroup.LayoutParams.WRAP_CONTENT, 1.f));
-      row.checkbox = new CheckBox(ctx);
-      // Clicks are handled by the list.
-      row.checkbox.setClickable(false);
-      row.checkbox.setFocusable(false);
-      v.addView(row.checkbox);
+      row.state = create_state_view();
+      v.addView(row.state);
       return v;
     }
   }

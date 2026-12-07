@@ -60,6 +60,20 @@
     <string name="pref_learn_words_summary">Words and emoji you use often are suggested first, and the next word is predicted from what you usually type after the previous ones. New words are suggested once you have typed them twice. Not in private fields</string>
     <string name="pref_forget_learned_words_title">Forget learned words</string>
     <string name="pref_forget_learned_words_summary">Words added to the system\'s personal dictionary are kept</string>
+    <string name="pref_private_mode_apps_title">Private mode in some apps</string>
+    <string name="pref_private_mode_apps_summary">The lowest private mode level in an app, or the only one: the private mode key then changes nothing there. Password fields and private tabs still turn suggestions or learning off.</string>
+    <string name="pref_private_mode_apps_default">Default</string>
+    <string name="pref_private_mode_apps_min_no_learning">At least: words not remembered</string>
+    <string name="pref_private_mode_apps_min_full">At least: no suggestions</string>
+    <string name="pref_private_mode_apps_only_off">Always: off</string>
+    <string name="pref_private_mode_apps_only_no_learning">Always: words not remembered</string>
+    <string name="pref_private_mode_apps_only_full">Always: no suggestions</string>
+    <string name="pref_private_mode_apps_min_no_learning_short">≥ not remembered</string>
+    <string name="pref_private_mode_apps_min_full_short">≥ no suggestions</string>
+    <string name="pref_private_mode_apps_only_off_short">= off</string>
+    <string name="pref_private_mode_apps_only_no_learning_short">= not remembered</string>
+    <string name="pref_private_mode_apps_only_full_short">= no suggestions</string>
+    <string name="private_mode_forced">The private mode for this app is set in the settings</string>
     <string name="learned_word_forgotten">Forgot \"%s\"</string>
     <string name="forget_learned_words_confirm">Forget the words and emoji learned from typing?</string>
     <string name="forget_learned_words_done">Learned words forgotten</string>

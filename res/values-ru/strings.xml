@@ -216,6 +216,20 @@
     <string name="pref_learn_words_summary">Слова и эмодзи, которые вы часто используете, показываются первыми, а следующее слово предсказывается по тому, что вы обычно пишете после предыдущих. Новое слово начинает подсказываться после того, как вы набрали его дважды. Не работает в приватных полях</string>
     <string name="pref_forget_learned_words_title">Забыть изученные слова</string>
     <string name="pref_forget_learned_words_summary">Слова в системном личном словаре останутся</string>
+    <string name="pref_private_mode_apps_title">Приватный режим в приложениях</string>
+    <string name="pref_private_mode_apps_summary">Наименьший уровень приватного режима в приложении или единственный: тогда клавиша приватного режима там ничего не меняет. Поля паролей и приватные вкладки по-прежнему отключают подсказки или запоминание.</string>
+    <string name="pref_private_mode_apps_default">По умолчанию</string>
+    <string name="pref_private_mode_apps_min_no_learning">Не ниже: слова не запоминаются</string>
+    <string name="pref_private_mode_apps_min_full">Не ниже: без подсказок</string>
+    <string name="pref_private_mode_apps_only_off">Всегда: выключен</string>
+    <string name="pref_private_mode_apps_only_no_learning">Всегда: слова не запоминаются</string>
+    <string name="pref_private_mode_apps_only_full">Всегда: без подсказок</string>
+    <string name="pref_private_mode_apps_min_no_learning_short">≥ не запоминать</string>
+    <string name="pref_private_mode_apps_min_full_short">≥ без подсказок</string>
+    <string name="pref_private_mode_apps_only_off_short">= выключен</string>
+    <string name="pref_private_mode_apps_only_no_learning_short">= не запоминать</string>
+    <string name="pref_private_mode_apps_only_full_short">= без подсказок</string>
+    <string name="private_mode_forced">Приватный режим для этого приложения задан в настройках</string>
     <string name="learned_word_forgotten">Слово «%s» забыто</string>
     <string name="forget_learned_words_confirm">Забыть слова и эмодзи, изученные при наборе?</string>
     <string name="forget_learned_words_done">Изученные слова забыты</string>

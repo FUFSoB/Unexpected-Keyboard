@@ -27,6 +27,7 @@ import android.view.inputmethod.InputMethodManager;
 import android.view.inputmethod.InputMethodSubtype;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.Toast;
 import java.util.AbstractMap.SimpleEntry;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -1129,12 +1130,12 @@ public class Keyboard2 extends InputMethodService
         // Swiping turns learning off, long pressing turns suggestions off too.
         // Either turns the private mode off when it's already on.
         case PRIVATE_MODE:
-          set_private_mode(_config.private_mode == Config.PRIVATE_OFF ?
+          set_private_mode(_config.private_mode_user == Config.PRIVATE_OFF ?
               Config.PRIVATE_NO_LEARNING : Config.PRIVATE_OFF);
           break;
 
         case PRIVATE_MODE_FULL:
-          set_private_mode(_config.private_mode == Config.PRIVATE_FULL ?
+          set_private_mode(_config.private_mode_user == Config.PRIVATE_FULL ?
               Config.PRIVATE_OFF : Config.PRIVATE_FULL);
           break;
       }
@@ -1142,6 +1143,13 @@ public class Keyboard2 extends InputMethodService
 
     void set_private_mode(int level)
     {
+      // The level for this app is set in the settings.
+      if (_config.private_mode_forced())
+      {
+        Toast.makeText(Keyboard2.this, R.string.private_mode_forced,
+            Toast.LENGTH_SHORT).show();
+        return;
+      }
       _config.set_private_mode(level);
       _keyeventhandler.suggestions_changed();
       _keyboard_layout_view.invalidate();
