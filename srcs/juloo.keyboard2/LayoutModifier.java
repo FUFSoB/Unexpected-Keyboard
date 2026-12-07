@@ -28,6 +28,14 @@ public final class LayoutModifier
    */
   public static KeyboardData modify_layout(KeyboardData kw)
   {
+    return modify_layout(globalConfig, kw);
+  }
+
+  /** [modify_layout] with another config than the keyboard's, see
+      [Config.preview()]. */
+  public static KeyboardData modify_layout(final Config globalConfig,
+      KeyboardData kw)
+  {
     // Extra keys are removed from the set as they are encountered during the
     // first iteration then automatically added.
     final TreeMap<KeyValue, KeyboardData.PreferredPos> extra_keys = new TreeMap<KeyValue, KeyboardData.PreferredPos>();
@@ -43,18 +51,24 @@ public final class LayoutModifier
     KeyboardData added_numpad = null;
     if (globalConfig.show_numpad)
     {
-      added_numpad = modify_numpad(num_pad, kw);
+      added_numpad = modify_numpad(globalConfig,
+          globalConfig.apply_overrides(num_pad), kw);
     }
     else if (globalConfig.add_number_row && !kw.embedded_number_row) // The numpad removes the number row
     {
-      added_number_row = modify_number_row(globalConfig.number_row_symbols ? number_row_symbols : number_row_no_symbols, kw);
+      added_number_row = modify_number_row(globalConfig.number_row_symbols ?
+          globalConfig.apply_overrides(LayoutOverrides.NUMBER_ROW, number_row_symbols)
+          : globalConfig.apply_overrides(LayoutOverrides.NUMBER_ROW_NO_SYMBOLS, number_row_no_symbols),
+          kw);
       if (globalConfig.split_layout && kw.splittable)
         added_number_row = LayoutLandscapeModifier.transform_number_row(added_number_row);
       remove_keys.addAll(added_number_row.getKeys(0).keySet());
     }
     // Add the bottom row before computing the extra keys
     if (kw.bottom_row)
-      kw = kw.insert_row(bottom_row, kw.rows.size());
+      kw = kw.insert_row(
+          globalConfig.apply_overrides(LayoutOverrides.BOTTOM_ROW, bottom_row),
+          kw.rows.size());
     // Split the layout in landscape orientation
     if (globalConfig.split_layout && kw.splittable)
       kw = LayoutLandscapeModifier.transform_to_landscape(kw);
@@ -87,7 +101,7 @@ public final class LayoutModifier
           return null;
         if (remove_keys.contains(key))
           return null;
-        return modify_key(key);
+        return modify_key(globalConfig, key);
       }
     });
     if (added_numpad != null)
@@ -116,6 +130,12 @@ public final class LayoutModifier
       the main layout's script. */
   public static KeyboardData modify_numpad(KeyboardData kw, KeyboardData main_kw)
   {
+    return modify_numpad(globalConfig, kw, main_kw);
+  }
+
+  static KeyboardData modify_numpad(final Config globalConfig,
+      KeyboardData kw, KeyboardData main_kw)
+  {
     final int map_digit = KeyModifier.modify_numpad_script(main_kw.numpad_script);
     return kw.mapKeys(new KeyboardData.MapKeyValues() {
       public KeyValue apply(KeyValue key, boolean localized)
@@ -137,7 +157,7 @@ public final class LayoutModifier
               return key.withChar(c);
             return key; // Don't fallback into [modify_key]
         }
-        return modify_key(key);
+        return modify_key(globalConfig, key);
       }
     });
   }
@@ -174,7 +194,7 @@ public final class LayoutModifier
 
   /** Modify keys on the main layout and on the numpad according to the config.
    */
-  static KeyValue modify_key(KeyValue orig)
+  static KeyValue modify_key(Config globalConfig, KeyValue orig)
   {
     EditorConfig ec = globalConfig.editor_config;
     switch (orig.getKind())
@@ -227,12 +247,22 @@ public final class LayoutModifier
   public static void init(Config globalConfig_, Resources res)
   {
     globalConfig = globalConfig_;
+    load_rows(res);
+  }
+
+  /** Load the rows that are added to the layouts. Does nothing if they are
+      already loaded. */
+  public static void load_rows(Resources res)
+  {
+    if (bottom_row != null)
+      return;
     try
     {
       number_row_no_symbols = KeyboardData.load_row(res, R.xml.number_row_no_symbols);
       number_row_symbols = KeyboardData.load_row(res, R.xml.number_row);
       bottom_row = KeyboardData.load_row(res, R.xml.bottom_row);
-      num_pad = KeyboardData.load_num_pad(res);
+      num_pad = KeyboardData.load_num_pad(res)
+        .with_layout_id(LayoutOverrides.NUMPAD);
       split_middle_column = KeyboardData.load_row(res, R.xml.split_middle_column);
     }
     catch (Exception e)

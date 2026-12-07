@@ -15,6 +15,7 @@ import android.preference.PreferenceCategory;
 import android.preference.PreferenceGroup;
 import android.preference.TwoStatePreference;
 import android.view.WindowManager;
+import juloo.keyboard2.prefs.LayoutOverridesPreference;
 import juloo.keyboard2.prefs.ListGroupPreference;
 import android.widget.Toast;
 import java.io.InputStream;
@@ -121,6 +122,11 @@ public class SettingsActivity extends PreferenceActivity
     if (getPreferenceScreen() != null
         && !ScreenshotWatcher.has_permission(this))
       set_suggest_screenshots(false);
+    // Changed in [LayoutEditorActivity].
+    Preference overrides = (getPreferenceScreen() == null) ? null
+      : findPreference(LayoutOverrides.PREF);
+    if (overrides instanceof LayoutOverridesPreference)
+      ((LayoutOverridesPreference)overrides).refresh_summary();
   }
 
   @Override

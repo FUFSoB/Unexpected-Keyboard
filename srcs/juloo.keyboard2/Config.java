@@ -138,6 +138,12 @@ public final class Config
   public boolean use_wide_layouts;
   /** Space types the full-width space when not composing Japanese text. */
   public boolean ja_full_width_space;
+  /** Changes made by the user to the layouts, see [apply_overrides]. */
+  public LayoutOverrides layout_overrides = new LayoutOverrides();
+  /** The original layouts, for [layout_overrides]. */
+  public LayoutOverrides.Bases layout_bases;
+  /** The value [layout_overrides] was parsed from. */
+  private String _layout_overrides_src = null;
 
   private Config(SharedPreferences prefs, Resources res,
       Boolean foldableUnfolded, Dictionaries dicts)
@@ -181,6 +187,14 @@ public final class Config
       keyboardHeightPercent = _prefs.getInt(foldable_unfolded ? "keyboard_height_unfolded" : "keyboard_height", 35);
     }
     layouts = LayoutsPreference.load_from_preferences(res, _prefs);
+    layout_bases = new LayoutOverrides.ResourceBases(res, layouts);
+    String overrides_src = _prefs.getString(LayoutOverrides.PREF, null);
+    if (_layout_overrides_src == null
+        || !_layout_overrides_src.equals(overrides_src))
+    {
+      layout_overrides = LayoutOverrides.parse_or_empty(overrides_src);
+      _layout_overrides_src = overrides_src;
+    }
     inverse_numpad = _prefs.getString("numpad_layout", "default").equals("low_first");
     String number_row = _prefs.getString("number_row", "no_number_row");
     add_number_row = !number_row.equals("no_number_row");
@@ -262,6 +276,36 @@ public final class Config
     split_layout = get_split_layout();
     use_wide_layouts = _prefs.getBoolean("use_wide_layouts", true);
     ja_full_width_space = _prefs.getBoolean("ja_full_width_space", false);
+  }
+
+  /** Apply the user's changes to a layout, see [LayoutOverrides]. Must be
+      called on layouts that are not already modified. */
+  public KeyboardData apply_overrides(KeyboardData kw)
+  {
+    return layout_overrides.apply(kw, layout_bases);
+  }
+
+  /** Apply the user's changes to one of the rows added to the layouts. */
+  public KeyboardData.Row apply_overrides(String target, KeyboardData.Row row)
+  {
+    return layout_overrides.apply_row(target, row, layout_bases);
+  }
+
+  /** A config that is not the keyboard's, used to show the layouts in the
+      settings as they are on the keyboard. The layouts are not split. */
+  public static Config preview(SharedPreferences prefs, Resources res,
+      DeviceLocales locales)
+  {
+    Config c = new Config(prefs, res, false, null);
+    c.split_layout = false;
+    c.shouldOfferVoiceTyping = true;
+    if (locales != null)
+    {
+      c.device_locales = locales;
+      c.extra_keys_subtype = locales.extra_keys();
+    }
+    LayoutModifier.load_rows(res);
+    return c;
   }
 
   public int get_current_layout()

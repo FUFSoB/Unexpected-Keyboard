@@ -113,7 +113,18 @@ public class Keyboard2 extends InputMethodService
       if (wide != null)
         layout = wide;
     }
-    return layout;
+    return _config.apply_overrides(layout);
+  }
+
+  /** [layout_id] of the text layout in use, for the settings, which run in
+      the same process. [null] if the keyboard is not running. */
+  public static String current_layout_id()
+  {
+    Keyboard2 k = _running;
+    if (k == null || k._config == null || k._localeTextLayout == null)
+      return null;
+    try { return k.current_text_layout().layout_id; }
+    catch (Exception e) { return null; }
   }
 
   /** Kana to kanji conversion, loaded when Japanese input is first used. */
@@ -254,15 +265,16 @@ public class Keyboard2 extends InputMethodService
     _keyeventhandler.refresh_ime();
   }
 
+  /** Load a layout and apply the user's changes, see [LayoutOverrides]. */
   KeyboardData loadLayout(int layout_id)
   {
-    return KeyboardData.load(getResources(), layout_id);
+    return _config.apply_overrides(KeyboardData.load(getResources(), layout_id));
   }
 
   /** Load a layout that contains a numpad. */
   KeyboardData loadNumpad(int layout_id)
   {
-    return LayoutModifier.modify_numpad(KeyboardData.load(getResources(), layout_id),
+    return LayoutModifier.modify_numpad(loadLayout(layout_id),
         current_layout_unmodified());
   }
 
@@ -274,7 +286,7 @@ public class Keyboard2 extends InputMethodService
 
   KeyboardData loadPinentry(int layout_id)
   {
-    return LayoutModifier.modify_pinentry(KeyboardData.load(getResources(), layout_id),
+    return LayoutModifier.modify_pinentry(loadLayout(layout_id),
         current_layout_unmodified());
   }
 
@@ -416,7 +428,7 @@ public class Keyboard2 extends InputMethodService
         first = kb;
     }
     _localeTextLayout = (first != null) ? first
-      : loadLayout(R.xml.latn_qwerty_us);
+      : KeyboardData.load(getResources(), R.xml.latn_qwerty_us);
   }
 
   private void refresh_current_dictionary()

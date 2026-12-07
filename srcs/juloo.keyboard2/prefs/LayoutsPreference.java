@@ -267,6 +267,11 @@ public class LayoutsPreference extends ListGroupPreference<LayoutsPreference.Lay
       KeyboardData parsed = null;
       try { parsed = KeyboardData.load_string_exn(xml); }
       catch (Exception e) {}
+      // Named custom layouts can be changed like the built-in layouts, see
+      // [LayoutOverrides].
+      if (parsed != null && parsed.name != null && !parsed.name.equals(""))
+        parsed = parsed.with_layout_id(LayoutOverrides.CUSTOM_PREFIX
+            + parsed.name);
       return new CustomLayout(xml, parsed);
     }
   }

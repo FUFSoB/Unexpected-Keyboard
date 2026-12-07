@@ -52,6 +52,10 @@ public final class KeyboardData
       Compose, accents) can be added to the layout as extra keys. They are of
       no use on layouts that type kana. */
   public final boolean modifiers;
+  /** Identifies the layout for [LayoutOverrides]: the name of the resource
+      for built-in layouts and panes, ["custom:" + name] for named custom
+      layouts. Might be null. */
+  public final String layout_id;
   /** Position of every keys on the layout, see [getKeys()]. */
   private Map<KeyValue, KeyPos> _key_pos = null;
 
@@ -222,6 +226,11 @@ public final class KeyboardData
     }
     if (parser != null)
       parser.close();
+    if (l != null)
+    {
+      try { l = l.with_layout_id(res.getResourceEntryName(id)); }
+      catch (Resources.NotFoundException _e) {}
+    }
     _layoutCache.put(id, l);
     return l;
   }
@@ -289,7 +298,7 @@ public final class KeyboardData
       }
     }
     float kw = (specified_kw != 0f) ? specified_kw : compute_max_width(rows);
-    return new KeyboardData(rows, kw, modmap, script, numpad_script, name, bottom_row, embedded_number_row, locale_extra_keys, ime, splittable, wide_layout, standard_height, modifiers);
+    return new KeyboardData(rows, kw, modmap, script, numpad_script, name, bottom_row, embedded_number_row, locale_extra_keys, ime, splittable, wide_layout, standard_height, modifiers, null);
   }
 
   private static float compute_max_width(List<Row> rows)
@@ -310,7 +319,7 @@ public final class KeyboardData
   protected KeyboardData(List<Row> rows_, float kw, Modmap mm, String sc,
       String npsc, String name_, boolean bottom_row_, boolean embedded_number_row_, boolean locale_extra_keys_,
       String ime_, boolean splittable_, String wide_layout_,
-      boolean standard_height_, boolean modifiers_)
+      boolean standard_height_, boolean modifiers_, String layout_id_)
   {
     float kh = 0.f;
     for (Row r : rows_)
@@ -330,6 +339,7 @@ public final class KeyboardData
     wide_layout = wide_layout_;
     standard_height = standard_height_;
     modifiers = modifiers_;
+    layout_id = layout_id_;
   }
 
   /** Copies the fields of a keyboard, with rows changed. */
@@ -338,7 +348,25 @@ public final class KeyboardData
     return new KeyboardData(rows_, compute_max_width(rows_), modmap, script,
         numpad_script, name, bottom_row, embedded_number_row,
         locale_extra_keys, ime, splittable, wide_layout, standard_height,
-        modifiers);
+        modifiers, layout_id);
+  }
+
+  /** Copies the keyboard with [layout_id] changed. */
+  public KeyboardData with_layout_id(String id)
+  {
+    return new KeyboardData(rows, keysWidth, modmap, script, numpad_script,
+        name, bottom_row, embedded_number_row, locale_extra_keys, ime,
+        splittable, wide_layout, standard_height, modifiers, id);
+  }
+
+  /** A keyboard made of a single row, used to edit the rows that are added
+      to the layouts, like the bottom row. */
+  public static KeyboardData of_row(Row row, String layout_id)
+  {
+    List<Row> rows = new ArrayList<Row>();
+    rows.add(row);
+    return new KeyboardData(rows, row.keysWidth, null, null, null, null,
+        false, false, false, null, false, null, false, true, layout_id);
   }
 
   /** Scale the height of the rows so that the layout is [h] units high. */
@@ -576,10 +604,18 @@ public final class KeyboardData
 
     public Key withKeyValue(int i, KeyValue kv)
     {
+      return withKeyValue(i, kv, false);
+    }
+
+    /** [loc] is whether the value is a "loc" key, see [F_LOC]. */
+    public Key withKeyValue(int i, KeyValue kv, boolean loc)
+    {
       KeyValue[] ks = new KeyValue[keys.length];
       for (int j = 0; j < keys.length; j++) ks[j] = keys[j];
       ks[i] = kv;
       int flags = (keysflags & ~(ALL_FLAGS << i));
+      if (loc && kv != null)
+        flags |= (F_LOC << i);
       return new Key(ks, anticircle, flags, width, shift, indication, role);
     }
 

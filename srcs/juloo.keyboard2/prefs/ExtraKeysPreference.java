@@ -191,7 +191,7 @@ public class ExtraKeysPreference extends PreferenceCategory
   }
 
   /** Text that describe a key. Might be null. */
-  static String key_description(Resources res, String name)
+  public static String key_description(Resources res, String name)
   {
     int id = 0;
     String additional_info = null;

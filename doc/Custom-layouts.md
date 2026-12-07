@@ -10,6 +10,11 @@ Put initial contents into your file in one of these ways:
 
 When you have prepared suitable XML code in one of these ways, copy it to the clipboard and paste it into Unexpected Keyboard.
 
+## Moving keys without writing a layout
+To only move a few keys or swipes of a layout you already use, a custom layout isn't needed: open _Move keys_ in the Settings. Pick a layout, or one of the rows shared by all layouts (bottom row, number row, numpad), tap a key on the preview, then a position on the 3×3 grid: the middle is a tap, the others are swipes. You can choose any key for it, move or copy a key to another position, clear a position or restore it.
+
+The changes are stored apart from the layout. They apply to that layout everywhere (portrait, landscape, the split keyboard of wide screens), they are kept when the layout is updated by a new version of the app, and they are included in the exported settings. Keys added by _Add keys to the keyboard_ can also be moved: they then stay at the chosen place. Custom layouts can be changed this way too if they have a `name`.
+
 ## XML language overview
 A layout XML file comprises tags that start with `<` and end with `>`.
 * Every layout file starts with this declaration:

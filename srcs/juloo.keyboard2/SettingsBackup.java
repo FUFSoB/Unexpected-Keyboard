@@ -17,6 +17,7 @@ import java.util.TreeMap;
 import juloo.keyboard2.dict.Dictionaries;
 import juloo.keyboard2.prefs.ExtraKeysPreference;
 import juloo.keyboard2.prefs.IntSlideBarPreference;
+import juloo.keyboard2.prefs.LayoutOverridesPreference;
 import juloo.keyboard2.prefs.ListGroupPreference;
 import juloo.keyboard2.prefs.SlideBarPreference;
 import org.json.JSONArray;
@@ -190,6 +191,8 @@ public final class SettingsBackup
       not valid. */
   static Object check_value(Preference p, Object v)
   {
+    if (p instanceof LayoutOverridesPreference)
+      return LayoutOverridesPreference.check_saved_value(v);
     if (p instanceof TwoStatePreference)
       return (v instanceof Boolean) ? v : null;
     if (p instanceof MultiSelectListPreference)

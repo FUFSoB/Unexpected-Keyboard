@@ -8,6 +8,7 @@
       </PreferenceCategory>
       <juloo.keyboard2.prefs.ExtraKeysPreference android:title="@string/pref_extra_keys_internal"/>
     </PreferenceScreen>
+    <juloo.keyboard2.prefs.LayoutOverridesPreference android:title="@string/pref_layout_overrides_title" android:summary="@string/pref_layout_overrides_summary" android:icon="@drawable/ic_pref_move_keys"/>
   </PreferenceCategory>
   <PreferenceCategory android:title="@string/pref_category_settings">
     <PreferenceScreen android:title="@string/pref_category_layout" android:summary="@string/pref_section_layout_summary" android:icon="@drawable/ic_pref_layout">
