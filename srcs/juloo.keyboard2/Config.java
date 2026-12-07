@@ -53,6 +53,17 @@ public final class Config
   /** Whether the words typed by the user are remembered to improve the
       suggestions. */
   public boolean learn_words;
+  /** Private mode, set from the keyboard and kept until turned off, one of
+      the [PRIVATE_*] levels. [suggestions_enabled] is [false] at
+      [PRIVATE_FULL]. Apps can ask for a level too, see
+      [EditorConfig.private_mode]. */
+  public int private_mode;
+  /** Words are suggested and learned. */
+  public static final int PRIVATE_OFF = 0;
+  /** Words are suggested but what's typed is not remembered. */
+  public static final int PRIVATE_NO_LEARNING = 1;
+  /** No suggestions and nothing is remembered. */
+  public static final int PRIVATE_FULL = 2;
   // Let the system handle vibration when false.
   public boolean vibrate_custom;
   // Control the vibration if [vibrate_custom] is true.
@@ -174,7 +185,9 @@ public final class Config
     String number_row = _prefs.getString("number_row", "no_number_row");
     add_number_row = !number_row.equals("no_number_row");
     number_row_symbols = number_row.equals("symbols");
-    suggestions_enabled = _prefs.getBoolean("suggestions", true);
+    private_mode = _prefs.getInt("private_mode", PRIVATE_OFF);
+    suggestions_enabled = _prefs.getBoolean("suggestions", true)
+      && private_mode < PRIVATE_FULL;
     suggestions_add_space = _prefs.getBoolean("suggestions_add_space", true);
     suggestions_height = _prefs.getInt("suggestions_height", 60);
     learn_words = _prefs.getBoolean("learn_words", true);
@@ -290,6 +303,16 @@ public final class Config
     e.putInt("current_layout_portrait", current_layout_narrow);
     e.putInt("current_layout_landscape", current_layout_wide);
     e.apply();
+  }
+
+  /** See [private_mode]. The keyboard is refreshed by the preference
+      listener. */
+  public void set_private_mode(int level)
+  {
+    _prefs.edit().putInt("private_mode", level).apply();
+    private_mode = level;
+    suggestions_enabled = _prefs.getBoolean("suggestions", true)
+      && level < PRIVATE_FULL;
   }
 
   public void set_clipboard_history_enabled(boolean e)

@@ -78,6 +78,7 @@ public class ExtraKeysPreference extends PreferenceCategory
     "change_method_prev",
     "change_method_next",
     "capslock",
+    "private_mode",
     "copy",
     "paste",
     "cut",
@@ -182,6 +183,7 @@ public class ExtraKeysPreference extends PreferenceCategory
       case "esc":
       case "f11_placeholder":
       case "f12_placeholder":
+      case "private_mode":
         return true;
       default:
         return false;
@@ -202,6 +204,7 @@ public class ExtraKeysPreference extends PreferenceCategory
       case "change_method_prev": id = R.string.key_descr_change_method_prev; break;
       case "change_method_next": id = R.string.key_descr_change_method_next; break;
       case "autofill": id = R.string.key_descr_autofill; break;
+      case "private_mode": id = R.string.key_descr_private_mode; break;
       case "insert":
         id = R.string.key_descr_insert;
         additional_info = format_key_combination(new String[]{"fn", "esc"});
@@ -434,6 +437,8 @@ public class ExtraKeysPreference extends PreferenceCategory
       case "f12_placeholder": return mk_preferred_pos("0", 0, 9, false);
       case "delete_word": return mk_preferred_pos("backspace", -1, -1, false);
       case "forward_delete_word": return mk_preferred_pos("backspace", -1, -1, true);
+      // Swipe down-left on shift.
+      case "private_mode": return mk_preferred_pos("shift", 2, 0, false);
     }
     return KeyboardData.PreferredPos.DEFAULT;
   }

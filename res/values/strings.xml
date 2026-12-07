@@ -180,6 +180,7 @@
     <string name="key_descr_change_method_prev">Previous keyboard</string>
     <string name="key_descr_change_method_next">Next keyboard</string>
     <string name="key_descr_autofill">Autofill</string>
+    <string name="key_descr_private_mode">Private mode: the typed words are not remembered. Long press to turn suggestions off too</string>
     <string name="key_descr_insert">Insert</string>
     <string name="key_descr_delete">Forward delete</string>
     <string name="key_descr_print">Print Screen / SysRq</string>

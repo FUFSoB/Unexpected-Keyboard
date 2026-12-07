@@ -157,6 +157,18 @@ public final class EditorConfig
       || (t & InputType.TYPE_TEXT_FLAG_AUTO_CORRECT) != 0;
   }
 
+  /** The private mode the editor asks for, one of [Config.PRIVATE_*]: no
+      suggestions in passwords, no learning in private tabs. Shown on the
+      private mode key when it's above the one set by the user. */
+  public int private_mode()
+  {
+    if (!should_show_candidates_view)
+      return Config.PRIVATE_FULL;
+    if (!personalized_learning)
+      return Config.PRIVATE_NO_LEARNING;
+    return Config.PRIVATE_OFF;
+  }
+
   static boolean allows_composing(EditorInfo info)
   {
     int t = info.inputType;

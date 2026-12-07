@@ -51,8 +51,8 @@ Also used in place of the flick layout on wide screens. -->
     <!-- The usual bottom row, with the space bar labelled in Japanese. Keep
          the keys at the same place, the layout switching key must stay where
          it is on the other layouts. -->
-    <key width="1.7" role="action" c="ctrl" nw="fn" ne="loc meta" sw="loc switch_clipboard" se="switch_numeric"/>
-    <key width="1.1" role="action" c="switch_recent" n="loc switch_greekmath" nw="loc alt" ne="loc change_method" sw="switch_emoji" se="config"/>
+    <key width="1.7" role="action" c="ctrl" nw="loc change_method" ne="switch_emoji" sw="loc switch_clipboard" se="switch_numeric"/>
+    <key width="1.1" role="action" c="switch_recent" n="loc switch_greekmath" nw="loc alt" ne="loc meta" sw="fn" se="config"/>
     <key width="4.4" role="space_bar" c="ja_space_named" n="switch_forward" s="switch_backward" w="cursor_left" e="cursor_right"/>
     <key width="1.1" role="action" c="loc compose" n="up" e="right" w="left" s="down" nw="loc home" ne="loc page_up" sw="loc end" se="loc page_down"/>
     <key width="1.7" role="action" c="enter" nw="loc voice_typing" ne="action"/>

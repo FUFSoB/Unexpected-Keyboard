@@ -112,6 +112,8 @@ public final class KeyModifier
             return KeyValue.CHANGE_METHOD;
           case SWITCH_VOICE_TYPING:
             return KeyValue.VOICE_TYPING_CHOOSER;
+          case PRIVATE_MODE:
+            return KeyValue.PRIVATE_MODE_FULL;
         }
         break;
     }

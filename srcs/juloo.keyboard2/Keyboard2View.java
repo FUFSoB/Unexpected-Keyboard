@@ -510,6 +510,9 @@ public class Keyboard2View extends View
       }
       return _theme.pressedColor;
     }
+    int private_color = private_mode_color(k);
+    if (private_color != 0)
+      return private_color;
     if (k.hasFlagsAny(KeyValue.FLAG_SECONDARY | KeyValue.FLAG_GREYED))
     {
       if (k.hasFlagsAny(KeyValue.FLAG_GREYED))
@@ -517,6 +520,45 @@ public class Keyboard2View extends View
       return _theme.secondaryLabelColor;
     }
     return sublabel ? _theme.subLabelColor : _theme.labelColor;
+  }
+
+  static final int PRIVATE_NO_LEARNING_COLOR = 0xFF43A047;
+  static final int PRIVATE_FULL_COLOR = 0xFFE53935;
+
+  /** The color of the private mode key [k], depending on the level set by the
+      user or asked by the editor if higher, see [Config.private_mode]. The
+      editor's level is shown less contrasted. [0] for other keys or when the
+      private mode is off. */
+  int private_mode_color(KeyValue k)
+  {
+    if (k.getKind() != KeyValue.Kind.Event)
+      return 0;
+    switch (k.getEvent())
+    {
+      case PRIVATE_MODE: case PRIVATE_MODE_FULL: break;
+      default: return 0;
+    }
+    int user = _config.private_mode;
+    int editor = _config.editor_config.private_mode();
+    int level = Math.max(user, editor);
+    int c = (level == Config.PRIVATE_FULL) ? PRIVATE_FULL_COLOR
+      : (level == Config.PRIVATE_NO_LEARNING) ? PRIVATE_NO_LEARNING_COLOR : 0;
+    if (c == 0 || user >= editor)
+      return c;
+    return blend_colors(c, _theme.colorKey, 0.45f);
+  }
+
+  /** [a] mixed with [b] in proportion [r] of [b]. */
+  static int blend_colors(int a, int b, float r)
+  {
+    int out = 0xFF000000;
+    for (int shift = 0; shift < 24; shift += 8)
+    {
+      int ca = (a >> shift) & 0xFF;
+      int cb = (b >> shift) & 0xFF;
+      out |= ((int)(ca + (cb - ca) * r) & 0xFF) << shift;
+    }
+    return out;
   }
 
   /** Stateful keys can have an icon from the key font as label, which is in

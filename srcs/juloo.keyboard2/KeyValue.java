@@ -34,6 +34,11 @@ public final class KeyValue implements Comparable<KeyValue>
     JA_MODE_LATIN,
     JA_MODE_NUMBER,
     JA_MODE_KANA,
+    /** Set the private mode, see [Config.private_mode]. The key turns
+        learning off and becomes [PRIVATE_MODE_FULL] when long pressed, which
+        also turns suggestions off. */
+    PRIVATE_MODE,
+    PRIVATE_MODE_FULL,
   }
 
   // Must be evaluated in the reverse order of their values.
@@ -564,6 +569,7 @@ public final class KeyValue implements Comparable<KeyValue>
   public static final KeyValue CHANGE_METHOD = eventKey(0xE009, Event.CHANGE_METHOD_PICKER, FLAG_SMALLER_FONT);
   public static final KeyValue CHANGE_METHOD_PREV = eventKey(0xE009, Event.CHANGE_METHOD_PREV, FLAG_SMALLER_FONT);
   public static final KeyValue CHANGE_METHOD_NEXT = eventKey(0xE009, Event.CHANGE_METHOD_NEXT, FLAG_SMALLER_FONT);
+  public static final KeyValue PRIVATE_MODE_FULL = eventKey(0xE01F, Event.PRIVATE_MODE_FULL, 0);
   public static final KeyValue VOICE_TYPING_CHOOSER = eventKey(0xE015, Event.SWITCH_VOICE_TYPING_CHOOSER, FLAG_SMALLER_FONT);
   public static final KeyValue COMPOSE_CANCEL = placeholderKey(0xE01A, Placeholder.COMPOSE_CANCEL, FLAG_SECONDARY);
 
@@ -693,6 +699,7 @@ public final class KeyValue implements Comparable<KeyValue>
       case "latin_case_or_switch": return statefulKey(Stateful.Latin_case_or_switch);
       case "hide_self": return eventKey("⊻", Event.HIDE_SELF, FLAG_SMALLER_FONT);
       case "change_dictionary": return eventKey(0xE01D, Event.CHANGE_DICTIONARY, 0);
+      case "private_mode": return eventKey(0xE01F, Event.PRIVATE_MODE, 0);
 
       /* Key events */
       case "esc": return keyeventKey("Esc", KeyEvent.KEYCODE_ESCAPE, FLAG_SMALLER_FONT);

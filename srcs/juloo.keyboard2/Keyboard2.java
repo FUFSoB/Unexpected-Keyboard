@@ -1113,7 +1113,26 @@ public class Keyboard2 extends InputMethodService
         case CHANGE_DICTIONARY:
           new DictionarySwitcher(Keyboard2.this, _dictionaries, this).choose();
           break;
+
+        // Swiping turns learning off, long pressing turns suggestions off too.
+        // Either turns the private mode off when it's already on.
+        case PRIVATE_MODE:
+          set_private_mode(_config.private_mode == Config.PRIVATE_OFF ?
+              Config.PRIVATE_NO_LEARNING : Config.PRIVATE_OFF);
+          break;
+
+        case PRIVATE_MODE_FULL:
+          set_private_mode(_config.private_mode == Config.PRIVATE_FULL ?
+              Config.PRIVATE_OFF : Config.PRIVATE_FULL);
+          break;
       }
+    }
+
+    void set_private_mode(int level)
+    {
+      _config.set_private_mode(level);
+      _keyeventhandler.suggestions_changed();
+      _keyboard_layout_view.invalidate();
     }
 
     public void set_shift_state(boolean state, boolean lock)

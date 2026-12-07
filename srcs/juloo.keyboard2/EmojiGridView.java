@@ -115,9 +115,11 @@ public class EmojiGridView extends GridView
 
   void type(Emoji emoji)
   {
-    // Not in private tabs nor on the lock screen, see
-    // [EditorConfig.personalized_learning].
-    if (Config.globalConfig().editor_config.personalized_learning)
+    // Not in private tabs, on the lock screen nor in private mode, see
+    // [EditorConfig.personalized_learning] and [Config.private_mode].
+    Config conf = Config.globalConfig();
+    if (conf.editor_config.personalized_learning
+        && conf.private_mode == Config.PRIVATE_OFF)
       _usage.used(emoji.kv().getString());
     Config.globalConfig().handler.key_up(emoji.kv(), Pointers.Modifiers.EMPTY);
   }

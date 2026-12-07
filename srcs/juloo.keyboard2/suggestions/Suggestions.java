@@ -100,12 +100,14 @@ public final class Suggestions
   }
 
   /** Whether the words typed in the current editor should be remembered. Not
-      when suggestions are off, in password fields and when the editor asks for
-      it, see [EditorConfig.allows_learning]. */
+      when suggestions are off, in password fields, when the editor asks for
+      it, see [EditorConfig.allows_learning], nor in private mode, see
+      [Config.private_mode]. */
   public boolean learning()
   {
     return _enabled && _config.learn_words
-      && _config.editor_config.personalized_learning;
+      && _config.editor_config.personalized_learning
+      && _config.private_mode == Config.PRIVATE_OFF;
   }
 
   /** The user typed or chose [word]. It might contain spaces. [before] is the

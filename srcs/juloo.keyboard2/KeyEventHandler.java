@@ -104,6 +104,15 @@ public final class KeyEventHandler
     refresh_ime();
   }
 
+  /** Suggestions were turned on or off while editing, see
+      [Config.private_mode]. */
+  public void suggestions_changed()
+  {
+    _suggestions.started();
+    _composer.learning = _suggestions.learning();
+    dictionary_changed();
+  }
+
   /** Selection has been updated. */
   public void selection_updated(int oldSelStart, int newSelStart, int newSelEnd,
       int candidatesStart, int candidatesEnd)

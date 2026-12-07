@@ -116,6 +116,7 @@
     <string name="key_descr_paste">Вставить</string>
     <string name="key_descr_cut">Вырезать</string>
     <string name="key_descr_selectAll">Выбрать все</string>
+    <string name="key_descr_private_mode">Приватный режим: набранные слова не запоминаются. Долгое нажатие — ещё и без подсказок</string>
     <string name="key_descr_pasteAsPlainText">Вставить как простой текст</string>
     <string name="key_descr_undo">Отменить</string>
     <string name="key_descr_redo">Повторить</string>
