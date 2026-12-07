@@ -9,6 +9,7 @@ import android.graphics.Insets;
 import android.inputmethodservice.InputMethodService;
 import android.os.Build.VERSION;
 import android.os.IBinder;
+import android.preference.Preference;
 import android.view.ContextThemeWrapper;
 import android.view.View;
 import android.view.Window;
@@ -22,6 +23,17 @@ import java.util.Locale;
 
 public final class Utils
 {
+  /** The settings list reuses the views of the rows of framework preferences
+      only: the rows of the preferences defined in the app are inflated again
+      every time they scroll into view, which makes scrolling stutter. Call
+      from the constructor of preferences that set up their views in
+      [onBindView] only. */
+  public static void allow_view_recycling(Preference p)
+  {
+    if (VERSION.SDK_INT >= 26)
+      p.setRecycleEnabled(true);
+  }
+
   /** Turn the first letter of a string uppercase. */
   public static String capitalize_string(String s)
   {

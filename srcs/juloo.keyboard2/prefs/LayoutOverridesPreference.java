@@ -16,6 +16,7 @@ public class LayoutOverridesPreference extends Preference
   public LayoutOverridesPreference(Context ctx, AttributeSet attrs)
   {
     super(ctx, attrs);
+    Utils.allow_view_recycling(this);
     setKey(LayoutOverrides.PREF);
     setPersistent(false);
   }

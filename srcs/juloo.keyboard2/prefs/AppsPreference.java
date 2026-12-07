@@ -5,7 +5,12 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.Process;
 import android.preference.MultiSelectListPreference;
 import android.text.Editable;
 import android.text.InputType;
@@ -31,7 +36,12 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.LinkedBlockingDeque;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import juloo.keyboard2.Logs;
 import juloo.keyboard2.R;
+import juloo.keyboard2.Utils;
 
 /** Choose among the installed applications. The dialog shows the icons of the
     applications and can be filtered by name. */
@@ -45,6 +55,7 @@ public class AppsPreference extends MultiSelectListPreference
   public AppsPreference(Context ctx, AttributeSet attrs)
   {
     super(ctx, attrs);
+    Utils.allow_view_recycling(this);
   }
 
   @Override
@@ -57,6 +68,8 @@ public class AppsPreference extends MultiSelectListPreference
     final Context ctx = getContext();
     final Adapter adapter = new Adapter();
     _adapter = adapter;
+    if (_icons != null)
+      _icons.stop();
     LinearLayout layout = new LinearLayout(ctx);
     layout.setOrientation(LinearLayout.VERTICAL);
     int pad = dp(16);
@@ -71,6 +84,10 @@ public class AppsPreference extends MultiSelectListPreference
     layout.addView(search, search_params);
     ListView list = new ListView(ctx);
     list.setAdapter(adapter);
+    _icons = new IconLoader(list);
+    // Load every icons, in the order of the list.
+    for (int i = _apps.size() - 1; i >= 0; i--)
+      _icons.request(_apps.get(i));
     list.setOnItemClickListener((parent, view, position, id) -> {
       clicked(adapter.getItem(position));
     });
@@ -93,6 +110,10 @@ public class AppsPreference extends MultiSelectListPreference
   protected void onDialogClosed(boolean positive)
   {
     // Not calling super, which would save the values of the replaced list.
+    if (_icons != null)
+      _icons.stop();
+    _icons = null;
+    _adapter = null;
     Set<String> value = value();
     if (positive && callChangeListener(value))
       setValues(value);
@@ -100,6 +121,8 @@ public class AppsPreference extends MultiSelectListPreference
 
   /** The adapter of the dialog being shown. */
   Adapter _adapter = null;
+  /** Loads the icons of the dialog being shown. */
+  IconLoader _icons = null;
 
   /** Start editing [value], the saved preference. */
   protected void load_value(Set<String> value)
@@ -201,8 +224,8 @@ public class AppsPreference extends MultiSelectListPreference
     public final String pkg;
     /** [null] if the app is not installed. */
     public final ResolveInfo info;
-    /** Loaded when first shown. */
-    public Drawable icon = null;
+    /** Loaded by [IconLoader], [null] until then. */
+    public volatile Bitmap icon = null;
 
     public App(String l, String p, ResolveInfo i)
     {
@@ -225,6 +248,81 @@ public class AppsPreference extends MultiSelectListPreference
     public TextView pkg;
     /** See [create_state_view]. */
     public View state;
+    /** The app shown in the row. */
+    public App app;
+  }
+
+  /** Loading the icons and drawing them at their size is too slow to be done
+      while scrolling. The icons are loaded in the background and shown when
+      loaded. The last requested icon is loaded first: the visible rows are
+      requested again when bound. */
+  final class IconLoader
+  {
+    final ListView _list;
+    final PackageManager _pm;
+    final int _size;
+    final Handler _main = new Handler(Looper.getMainLooper());
+    final ThreadPoolExecutor _executor = new ThreadPoolExecutor(1, 1,
+        0, TimeUnit.MILLISECONDS,
+        new LinkedBlockingDeque<Runnable>() {
+          @Override
+          public boolean offer(Runnable r) { return offerFirst(r); }
+        },
+        r -> new Thread(() -> {
+          Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
+          r.run();
+        }, "AppsPreference icons"));
+
+    IconLoader(ListView list)
+    {
+      _list = list;
+      _pm = getContext().getPackageManager();
+      _size = dp(40);
+    }
+
+    void request(final App app)
+    {
+      if (_executor.isShutdown())
+        return;
+      _executor.execute(() -> {
+        if (app.icon != null || _executor.isShutdown())
+          return;
+        try
+        {
+          app.icon = render((app.info != null) ? app.info.loadIcon(_pm)
+              : _pm.getDefaultActivityIcon());
+        }
+        // This runs in the keyboard's process, don't let an icon crash it.
+        catch (Exception e) { Logs.exn("AppsPreference icon", e); return; }
+        _main.post(() -> show(app));
+      });
+    }
+
+    void stop()
+    {
+      _executor.shutdownNow();
+      _main.removeCallbacksAndMessages(null);
+    }
+
+    /** Draw the icon once at the size it is shown. */
+    Bitmap render(Drawable d)
+    {
+      Bitmap b = Bitmap.createBitmap(_size, _size, Bitmap.Config.ARGB_8888);
+      d.setBounds(0, 0, _size, _size);
+      d.draw(new Canvas(b));
+      return b;
+    }
+
+    /** Update the visible row of [app]. */
+    void show(App app)
+    {
+      for (int i = 0; i < _list.getChildCount(); i++)
+      {
+        Object tag = _list.getChildAt(i).getTag();
+        if (tag instanceof Row && ((Row)tag).app == app)
+          ((Row)tag).icon.setImageBitmap(app.icon);
+      }
+    }
   }
 
   final class Adapter extends BaseAdapter
@@ -268,11 +366,12 @@ public class AppsPreference extends MultiSelectListPreference
       else
         row = (Row)view.getTag();
       App app = getItem(i);
-      PackageManager pm = getContext().getPackageManager();
-      if (app.icon == null)
-        app.icon = (app.info != null) ? app.info.loadIcon(pm)
-          : pm.getDefaultActivityIcon();
-      row.icon.setImageDrawable(app.icon);
+      row.app = app;
+      Bitmap icon = app.icon;
+      row.icon.setImageBitmap(icon);
+      // Shown when loaded, loaded first as it is visible.
+      if (icon == null && _icons != null)
+        _icons.request(app);
       row.label.setText(app.label);
       row.pkg.setText(app.pkg);
       bind_state(row.state, app);

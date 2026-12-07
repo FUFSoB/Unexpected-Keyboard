@@ -6,7 +6,6 @@ import android.preference.Preference;
 import android.preference.PreferenceGroup;
 import android.util.AttributeSet;
 import android.view.View;
-import android.view.ViewGroup;
 import java.util.ArrayList;
 import java.util.List;
 import juloo.keyboard2.*;
@@ -221,12 +220,15 @@ public abstract class ListGroupPreference<E> extends PreferenceGroup
         setIcon(item_icon());
       if (should_allow_remove_item(value))
         setWidgetLayoutResource(R.layout.pref_listgroup_item_widget);
+      Utils.allow_view_recycling(this);
     }
 
+    /** The listeners are set here, the view might have been created for
+        another item. */
     @Override
-    protected View onCreateView(ViewGroup parent)
+    protected void onBindView(View v)
     {
-      View v = super.onCreateView(parent);
+      super.onBindView(v);
       View remove_btn = v.findViewById(R.id.pref_listgroup_remove_btn);
       if (remove_btn != null)
         remove_btn.setOnClickListener(new View.OnClickListener() {
@@ -253,7 +255,6 @@ public abstract class ListGroupPreference<E> extends PreferenceGroup
           }, _value);
         }
       });
-      return v;
     }
   }
 
@@ -264,6 +265,7 @@ public abstract class ListGroupPreference<E> extends PreferenceGroup
       super(ctx);
       setPersistent(false);
       setLayoutResource(R.layout.pref_listgroup_add_btn);
+      Utils.allow_view_recycling(this);
     }
 
     @Override

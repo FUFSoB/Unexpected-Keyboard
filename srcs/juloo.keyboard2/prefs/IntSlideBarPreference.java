@@ -9,6 +9,7 @@ import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.SeekBar;
+import juloo.keyboard2.Utils;
 
 /*
  ** IntSlideBarPreference
@@ -36,6 +37,7 @@ public class IntSlideBarPreference extends DialogPreference
   public IntSlideBarPreference(Context context, AttributeSet attrs)
   {
     super(context, attrs);
+    Utils.allow_view_recycling(this);
     _initialSummary = getSummary().toString();
     _textView = new TextView(context);
     _textView.setPadding(48, 40, 48, 40);

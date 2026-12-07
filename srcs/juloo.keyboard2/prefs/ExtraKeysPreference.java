@@ -487,6 +487,7 @@ public class ExtraKeysPreference extends PreferenceCategory
         boolean default_checked)
     {
       super(ctx);
+      Utils.allow_view_recycling(this);
       KeyValue kv = KeyValue.getKeyByName(key_name);
       String title = key_title(key_name, kv);
       String descr = key_description(ctx.getResources(), key_name);
