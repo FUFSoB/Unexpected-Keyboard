@@ -191,7 +191,7 @@
     <string name="pref_clipboard_history_duration_1440">Не более 1 дня</string>
     <string name="pref_clipboard_history_duration_never">Не забывать</string>
     <string name="pref_suggest_screenshots_title">Предлагать недавние скриншоты</string>
-    <string name="pref_suggest_screenshots_summary">Вставить скриншот, сделанный в последние несколько минут, из подсказок. Нужен доступ к фото.</string>
+    <string name="pref_suggest_screenshots_summary">Вставить скриншот, сделанный в последние несколько минут, из подсказок. Скриншоты хранятся в истории буфера обмена столько же, сколько скопированное. Нужен доступ к фото.</string>
     <string name="pref_suggest_screenshots_denied">Доступ к фото запрещён. Его можно разрешить в настройках приложения.</string>
     <string name="dictionaries_from_internet">Загрузить словарь из Интернета</string>
     <string name="dictionaries_install_file">Установить из файла…</string>

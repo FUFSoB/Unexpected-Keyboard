@@ -139,8 +139,8 @@ public final class ClipboardHistoryService
   /** What is in the system clipboard if it's known. Images are known once
       they are copied. Not necessarily in the history. */
   Clip _current = null;
-  /** The screenshot just taken, suggested for pasting, or [null]. Not in the
-      history. See [ScreenshotWatcher]. */
+  /** The screenshot just taken, suggested for pasting, or [null]. It's also
+      in the history if it keeps it. See [ScreenshotWatcher]. */
   Clip _screenshot = null;
   final ScreenshotWatcher _screenshots;
   /** Incremented when the system clipboard changes, to ignore images whose
@@ -290,6 +290,13 @@ public final class ClipboardHistoryService
       it's the same, which happens when the keyboard starts. */
   synchronized void add_clip(Clip clip)
   {
+    add_clip(clip, false);
+  }
+
+  /** [by_time]: The entry is put among the others by its time rather than at
+      the top, for the screenshots found after what was copied since. */
+  synchronized void add_clip(Clip clip, boolean by_time)
+  {
     if (!Config.globalConfig().clipboard_history_enabled)
       return;
     if (clip.text != null && clip.text.isEmpty())
@@ -299,7 +306,11 @@ public final class ClipboardHistoryService
     for (int i = _history.size() - 1; i >= 0; i--)
       if (_history.get(i).same_content(clip))
         _history.remove(i);
-    _history.add(0, clip);
+    int pos = 0;
+    if (by_time)
+      while (pos < _history.size() && _history.get(pos).time > clip.time)
+        pos++;
+    _history.add(pos, clip);
     while (_history.size() > MAX_HISTORY_SIZE)
       _history.remove(_history.size() - 1);
     if (clip.is_image())
@@ -378,8 +389,9 @@ public final class ClipboardHistoryService
     _screenshots.set_shown(shown);
   }
 
-  /** Copy a screenshot taken at [time] to suggest it. Returns [false] if it
-      couldn't be copied. Called on the [_copy] thread. */
+  /** Copy a screenshot taken at [time] into the history, which keeps it as
+      long as what is copied, and suggest it if it's recent. Returns [false]
+      if it couldn't be copied. Called on the [_copy] thread. */
   boolean copy_screenshot(Uri uri, final String mime, final long time)
   {
     if (_dir == null)
@@ -394,7 +406,14 @@ public final class ClipboardHistoryService
         synchronized (ClipboardHistoryService.this)
         {
           _pending_files.remove(name);
-          _screenshot = new Clip(null, name, mime, time);
+          Clip c = new Clip(null, name, mime, time);
+          long ttl = get_history_ttl_ms();
+          if (ttl < 0 || System.currentTimeMillis() - time <= ttl)
+            add_clip(c, true);
+          if ((_screenshot == null || time >= _screenshot.time)
+              && System.currentTimeMillis() - time
+              <= ClipboardSuggestion.MAX_AGE_MS)
+            _screenshot = c;
           collect_files();
           changed();
         }

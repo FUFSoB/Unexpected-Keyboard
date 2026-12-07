@@ -105,6 +105,8 @@ public class SettingsActivity extends PreferenceActivity
           @Override
           public boolean onPreferenceChange(Preference _p, Object v)
           {
+            if (Boolean.TRUE.equals(v))
+              ScreenshotWatcher.forget_seen(SettingsActivity.this);
             if (Boolean.TRUE.equals(v)
                 && !ScreenshotWatcher.has_permission(SettingsActivity.this))
               requestPermissions(new String[]{ ScreenshotWatcher.permission() },

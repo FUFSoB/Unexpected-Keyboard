@@ -226,7 +226,7 @@
     <string name="pref_clipboard_history_duration_1440">At most 1 day</string>
     <string name="pref_clipboard_history_duration_never">Don\'t forget</string>
     <string name="pref_suggest_screenshots_title">Suggest recent screenshots</string>
-    <string name="pref_suggest_screenshots_summary">Paste a screenshot taken in the last few minutes from the suggestions. Requires access to the photos.</string>
+    <string name="pref_suggest_screenshots_summary">Paste a screenshot taken in the last few minutes from the suggestions. Screenshots are kept in the clipboard history as long as what is copied. Requires access to the photos.</string>
     <string name="pref_suggest_screenshots_denied">Access to the photos was denied. It can be allowed in the app\'s settings.</string>
     <string name="pref_dialog_edit_text">Custom definition</string>
     <string name="dictionaries_from_internet">Download a dictionary from the Internet</string>
