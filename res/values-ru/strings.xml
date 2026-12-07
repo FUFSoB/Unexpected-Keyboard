@@ -253,7 +253,7 @@
     <string name="layout_overrides_all_layouts">Общий для всех раскладок</string>
     <string name="layout_overrides_bottom_row_summary">Добавляется в раскладки без собственного нижнего ряда</string>
     <string name="layout_overrides_reset_all">Восстановить все раскладки</string>
-    <string name="layout_overrides_reset_all_confirm">Отменить изменения во всех раскладках и рядах?</string>
+    <string name="layout_overrides_reset_all_confirm">Отменить изменения во всех раскладках и рядах и удалить клавиши, добавленные на все раскладки?</string>
     <string name="layout_target_bottom_row">Нижний ряд</string>
     <string name="layout_target_number_row">Ряд цифр с символами</string>
     <string name="layout_target_number_row_no_symbols">Ряд цифр</string>
@@ -294,6 +294,122 @@
     <string name="layout_editor_reset">Восстановить раскладку</string>
     <string name="layout_editor_reset_confirm">Отменить все изменения в «%s»?</string>
     <string name="layout_editor_unavailable">Эта раскладка больше недоступна, её изменения не используются.</string>
+    <string name="layout_editor_key_custom">Добавлена в «Клавишах на всех раскладках»: нажмите на позицию, чтобы изменить её там.</string>
+    <string name="layout_editor_custom">на всех</string>
+    <string name="custom_keys_title">Клавиши на всех раскладках</string>
+    <string name="custom_keys_summary">Добавить клавишу сразу на все раскладки, остальные клавиши сдвигаются</string>
+    <string name="custom_keys_none">Клавиш не добавлено</string>
+    <plurals name="custom_keys_count">
+        <item quantity="one">%d клавиша</item>
+        <item quantity="few">%d клавиши</item>
+        <item quantity="many">%d клавиш</item>
+        <item quantity="other">%d клавиши</item>
+    </plurals>
+    <string name="custom_keys_intro">Добавьте клавишу: она появится на всех ваших раскладках, где это имеет смысл, а остальные клавиши ряда сдвинутся, освобождая ей место.</string>
+    <string name="custom_keys_select_hint">Нажмите на добавленную клавишу (она подсвечена на превью), чтобы изменить её. Удерживайте, чтобы перетащить в другое место.</string>
+    <string name="custom_keys_list_title">Добавленные клавиши</string>
+    <string name="custom_keys_add">Добавить клавишу…</string>
+    <string name="custom_keys_key_title">Клавиша «%s»</string>
+    <string name="custom_keys_width">Ширина</string>
+    <string name="custom_keys_place">Поставить на клавиатуру</string>
+    <string name="custom_keys_place_summary">Нажмите на превью рядом с клавишей, к которой она относится, или удерживайте клавишу и перетащите</string>
+    <string name="custom_keys_placing">Ставим «%s»: нажмите на левую половину клавиши, перед которой она встанет, или на правую половину клавиши, после которой.</string>
+    <string name="custom_keys_anchor">Рядом с</string>
+    <string name="custom_keys_anchor_none_summary">Ни с какой: всегда в ряду и позиции ниже</string>
+    <string name="custom_keys_after">После «%s»</string>
+    <string name="custom_keys_before">Перед «%s»</string>
+    <string name="custom_keys_anchor_choose">Выбрать клавишу…</string>
+    <string name="custom_keys_anchor_before">Перед ней</string>
+    <string name="custom_keys_anchor_after">После неё</string>
+    <string name="custom_keys_anchor_none">Не привязывать к клавише</string>
+    <string name="custom_keys_position">Ряд и позиция</string>
+    <string name="custom_keys_position_otherwise">Иначе — ряд и позиция</string>
+    <string name="custom_keys_own_position">Своя позиция на «%s»</string>
+    <string name="custom_keys_own_position_edited">Позиция ниже используется только на этой раскладке. Нажмите, чтобы использовать ту же позицию, что на других раскладках.</string>
+    <string name="custom_keys_own_position_hint">Нажмите, чтобы использовать ту же позицию, что на других раскладках</string>
+    <string name="custom_keys_use_common_position">Использовать на «%s» ту же позицию, что на других раскладках?</string>
+    <string name="custom_keys_conflicts">Конфликты</string>
+    <string name="custom_keys_on_existing">Если на раскладке уже есть «%s»</string>
+    <string name="custom_keys_on_no_anchor">Если на раскладке нет «%s»</string>
+    <string name="custom_keys_on_no_anchor_any">Если на раскладке нет клавиши, рядом с которой она стоит</string>
+    <string name="custom_keys_fit">Как освободить место</string>
+    <string name="custom_keys_layouts">Раскладки</string>
+    <string name="custom_keys_layouts_title">Раскладки с «%s»</string>
+    <string name="custom_keys_other_layouts">Все раскладки…</string>
+    <string name="custom_keys_earlier">Раньше</string>
+    <string name="custom_keys_later">Позже</string>
+    <string name="custom_keys_delete">Удалить</string>
+    <string name="custom_keys_order_hint">Клавиши добавляются в порядке списка, так что клавишу можно поставить рядом с добавленной раньше.</string>
+    <string name="custom_keys_delete_confirm">Убрать «%s» со всех раскладок?</string>
+    <string name="custom_keys_tap_place_first">Чтобы переставить клавишу, нажмите «Поставить на клавиатуру»</string>
+    <string name="custom_keys_tap_other_key">Нажмите на клавишу, рядом с которой она встанет</string>
+    <string name="custom_keys_cant_place_here">В этот ряд нельзя добавлять клавиши</string>
+    <string name="custom_keys_scope_title">%s\n\nГде использовать эту позицию?</string>
+    <string name="custom_keys_scope_all">На всех раскладках</string>
+    <string name="custom_keys_scope_this">Только на «%s»</string>
+    <string name="custom_keys_choose_row">Ряд (нижний ряд не считается)</string>
+    <string name="custom_keys_choose_index">Позиция в ряду</string>
+    <string name="custom_keys_row_bottom">Нижний ряд</string>
+    <string name="custom_keys_row_last">Последний ряд</string>
+    <string name="custom_keys_row_from_bottom">Ряд %d снизу</string>
+    <string name="custom_keys_row_from_top">Ряд %d сверху</string>
+    <string name="custom_keys_at_start">в начале</string>
+    <string name="custom_keys_at_end">в конце</string>
+    <plurals name="custom_keys_after_n">
+        <item quantity="one">после %d клавиши</item>
+        <item quantity="few">после %d клавиш</item>
+        <item quantity="many">после %d клавиш</item>
+        <item quantity="other">после %d клавиш</item>
+    </plurals>
+    <plurals name="custom_keys_before_end">
+        <item quantity="one">за %d клавишу до конца</item>
+        <item quantity="few">за %d клавиши до конца</item>
+        <item quantity="many">за %d клавиш до конца</item>
+        <item quantity="other">за %d клавиши до конца</item>
+    </plurals>
+    <string name="custom_keys_otherwise">иначе %s</string>
+    <string name="custom_keys_otherwise_skip">иначе не добавлять</string>
+    <plurals name="custom_keys_on_layouts">
+        <item quantity="one">На %1$d из %2$d раскладки</item>
+        <item quantity="few">На %1$d из %2$d раскладок</item>
+        <item quantity="many">На %1$d из %2$d раскладок</item>
+        <item quantity="other">На %1$d из %2$d раскладки</item>
+    </plurals>
+    <string name="custom_keys_status_added">Добавлена: %s</string>
+    <string name="custom_keys_status_added_bottom">Добавлена в нижний ряд, клавиша %d</string>
+    <string name="custom_keys_status_added_at">Добавлена: ряд %1$d, клавиша %2$d</string>
+    <string name="custom_keys_status_not_suitable">По умолчанию не добавляется: на этой раскладке нет места для других клавиш</string>
+    <string name="custom_keys_status_disabled">Выключена для этой раскладки</string>
+    <string name="custom_keys_status_exists_key">Не добавлена: на раскладке уже есть клавиша «%s»</string>
+    <string name="custom_keys_status_exists_swipe">Не добавлена: «%s» уже есть на свайпе</string>
+    <string name="custom_keys_status_no_anchor">Не добавлена: на раскладке нет «%s»</string>
+    <string name="custom_keys_status_invalid">Не добавлена: у клавиши нет значения</string>
+    <string-array name="custom_keys_existing">
+        <item>Не добавлять, если её набирает клавиша; добавлять, если она только на свайпе</item>
+        <item>Не добавлять</item>
+        <item>Всё равно добавить</item>
+        <item>Перенести сюда: убрать оттуда, где она есть</item>
+    </string-array>
+    <string-array name="custom_keys_no_anchor">
+        <item>Использовать ряд и позицию</item>
+        <item>Не добавлять</item>
+    </string-array>
+    <string-array name="custom_keys_fit">
+        <item>Сначала сузить широкие клавиши (Shift, Backspace, пробел)</item>
+        <item>Сузить все клавиши ряда</item>
+        <item>Удлинить ряд (клавиши других рядов станут уже)</item>
+    </string-array>
+    <string name="custom_keys_tab_all">Все раскладки</string>
+    <string name="custom_keys_copying">Копируем свайпы в «%s»: нажмите на клавишу, с которой их взять.</string>
+    <string name="custom_keys_copy_swipes">Скопировать свайпы с клавиши</string>
+    <string name="custom_keys_copy_swipes_summary">Нажмите на клавишу на превью: её свайпы заменят свайпы этой клавиши</string>
+    <string name="custom_keys_position_header">Позиция</string>
+    <string name="custom_keys_no_swipes">У этой клавиши нет свайпов</string>
+    <string name="custom_keys_narrower">Уже</string>
+    <string name="custom_keys_wider">Шире</string>
+    <string name="custom_keys_redo">Повторить</string>
+    <string name="custom_keys_own_position_short">своя позиция</string>
+    <string name="custom_keys_help">Добавленная здесь клавиша появляется на всех раскладках, где это имеет смысл: в портретной и альбомной ориентации и на разделённой клавиатуре. Остальные клавиши ряда сдвигаются, освобождая ей место.\n\nПоставьте её, нажав на превью рядом с какой-нибудь клавишей или перетащив её, удерживая. На каждой раскладке она встанет рядом с этой клавишей, если она там есть, а иначе — в тот же ряд (считая снизу) и на ту же позицию. Рядом с буквой используются только ряд и позиция: на других раскладках буквы стоят в других местах. На вкладке «Все раскладки» позиция задаётся для всех раскладок, а на вкладке раскладки можно задать ей свою позицию через «Только …». Чтобы отменить перетаскивание, отпустите клавишу за пределами превью.\n\nКонфликты: выберите, что делать, если на раскладке уже есть такая клавиша, если нет клавиши, рядом с которой она должна стоять, и как освобождать место в ряду. В «Раскладках» клавишу можно включить или выключить для каждой раскладки. На раскладки, где кана набирается флик-жестами, клавиши не добавляются, пока вы их не включите. На разделённой клавиатуре клавиша в середине ряда с нечётным числом клавиш показывается на обеих половинах.\n\nКлавиши хранятся вместе с остальными изменениями раскладок и экспортируются с настройками.</string>
     <string name="key_picker_title">Выберите клавишу</string>
     <string name="key_picker_search">Поиск или символ</string>
     <string name="key_picker_use_typed">Использовать «%s»</string>

@@ -285,10 +285,12 @@ public final class Config
     return layout_overrides.apply(kw, layout_bases);
   }
 
-  /** Apply the user's changes to one of the rows added to the layouts. */
-  public KeyboardData.Row apply_overrides(String target, KeyboardData.Row row)
+  /** Apply the user's changes to one of the rows added to [layout], which
+      was returned by [apply_overrides]. */
+  public KeyboardData.Row apply_overrides(String target, KeyboardData.Row row,
+      KeyboardData layout)
   {
-    return layout_overrides.apply_row(target, row, layout_bases);
+    return layout_overrides.apply_row(target, row, layout_bases, layout);
   }
 
   /** A config that is not the keyboard's, used to show the layouts in the

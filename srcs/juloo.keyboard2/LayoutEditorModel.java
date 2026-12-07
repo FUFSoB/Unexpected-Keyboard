@@ -50,16 +50,25 @@ final class LayoutEditorModel
         keys that are not used are removed. */
     final KeyValue shown;
     final boolean overridden;
+    /** The key added to all layouts that this position is on, [null] if
+        it's not one. */
+    final CustomKey custom;
 
     SlotInfo(LayoutOverrides.Slot s, KeyValue b, boolean bl, KeyValue c,
         boolean cl, KeyValue sh, boolean o)
     {
+      this(s, b, bl, c, cl, sh, o, null);
+    }
+
+    SlotInfo(LayoutOverrides.Slot s, KeyValue b, boolean bl, KeyValue c,
+        boolean cl, KeyValue sh, boolean o, CustomKey ck)
+    {
       slot = s; base = b; base_loc = bl; current = c; current_loc = cl;
-      shown = sh; overridden = o;
+      shown = sh; overridden = o; custom = ck;
     }
 
     /** Added automatically from the "Add keys to the keyboard" option. */
-    boolean is_auto() { return shown != null && current == null; }
+    boolean is_auto() { return shown != null && current == null && custom == null; }
 
     /** On the layout but not shown, for example a "loc" key that is not
         enabled. */
@@ -72,19 +81,24 @@ final class LayoutEditorModel
   final Context _ctx;
   final Resources _res;
   final SharedPreferences _prefs;
-  final String target;
+  String target;
   final LayoutOverrides.Bases bases;
   final Config _cfg;
   LayoutOverrides overrides;
   /** Name of the keys that can be added, to pin the extra keys. */
-  final Map<KeyValue, String> _names = new HashMap<KeyValue, String>();
+  final Map<KeyValue, String> _names;
   /** Previous states, for undo. Serialized. */
   final ArrayList<String> undo_stack = new ArrayList<String>();
+  /** States undone, for redo. Serialized. */
+  final ArrayList<String> redo_stack = new ArrayList<String>();
 
   /** Layout shown, [null] if the layout couldn't be loaded. */
   KeyboardData shown;
   /** Indexed by row, column and position. */
   SlotInfo[][][] infos;
+  /** Where each row shown comes from: the target and its row. */
+  String[] row_targets;
+  int[] row_trows;
 
   LayoutEditorModel(Context ctx, SharedPreferences prefs, String target_)
   {
@@ -92,6 +106,7 @@ final class LayoutEditorModel
     _res = ctx.getResources();
     _prefs = prefs;
     target = target_;
+    _names = new HashMap<KeyValue, String>();
     List<KeyboardData> layouts =
       LayoutsPreference.load_from_preferences(_res, prefs);
     bases = new LayoutOverrides.ResourceBases(_res,
@@ -105,6 +120,28 @@ final class LayoutEditorModel
     _cfg.layout_overrides = overrides;
     _cfg.layout_bases = bases;
     init_names(prefs);
+    compose();
+  }
+
+  /** Shows another layout with the same changes as [main], which is the
+      model that is changed. Call [follow] after a change. */
+  LayoutEditorModel(LayoutEditorModel main, String target_)
+  {
+    _ctx = main._ctx;
+    _res = main._res;
+    _prefs = main._prefs;
+    target = target_;
+    bases = main.bases;
+    _cfg = main._cfg;
+    overrides = main.overrides;
+    _names = main._names;
+    compose();
+  }
+
+  /** Show the changes of [main], see the constructor above. */
+  void follow(LayoutEditorModel main)
+  {
+    overrides = main.overrides;
     compose();
   }
 
@@ -173,6 +210,21 @@ final class LayoutEditorModel
     return null;
   }
 
+  /** Show another layout. */
+  void set_target(String t)
+  {
+    target = t;
+    compose();
+  }
+
+  /** The custom keys inserted into the layout shown, [null] if none. */
+  CustomKeyInserter.Result insertions()
+  {
+    if (is_pane(target))
+      return null;
+    return overrides.insertions(bases.get(target), bases);
+  }
+
   /** Recompute the layout shown after a change. */
   void compose()
   {
@@ -181,7 +233,10 @@ final class LayoutEditorModel
     KeyboardData base = bases.get(target);
     if (base == null)
       return;
-    KeyboardData cur = overrides.apply(base, bases);
+    CustomKeyInserter.Result ins = is_pane(target) ? null
+      : overrides.insertions(base, bases);
+    KeyboardData cur = (ins != null) ? ins.layout
+      : overrides.apply_slots(base, bases);
     KeyboardData fin = cur;
     int off = 0;
     boolean structured = false;
@@ -205,6 +260,8 @@ final class LayoutEditorModel
     }
     shown = fin;
     infos = new SlotInfo[fin.rows.size()][][];
+    row_targets = new String[fin.rows.size()];
+    row_trows = new int[fin.rows.size()];
     for (int i = 0; i < fin.rows.size(); i++)
     {
       List<KeyboardData.Key> keys = fin.rows.get(i).keys;
@@ -222,11 +279,20 @@ final class LayoutEditorModel
       { t = target; trow = i - off; }
       else
       { t = LayoutOverrides.BOTTOM_ROW; trow = 0; }
+      row_targets[i] = t;
+      row_trows[i] = trow;
+      // Columns of the row before the custom keys were inserted.
+      int[] cols = null;
+      if (ins != null && t.equals(target) && trow < ins.layout_cols.length)
+        cols = ins.layout_cols[trow];
+      else if (ins != null && t.equals(LayoutOverrides.BOTTOM_ROW))
+        cols = ins.bottom_cols;
       for (int c = 0; c < keys.size(); c++)
       {
         String kt = t; int krow = trow, kcol = c;
         KeyboardData tb = bases.get(kt);
-        int row_size = (tb == null || krow >= tb.rows.size()) ? 0
+        int row_size = (cols != null) ? cols.length
+          : (tb == null || krow >= tb.rows.size()) ? 0
           : tb.rows.get(krow).keys.size();
         if (c >= row_size && structured && _cfg.show_numpad)
         {
@@ -236,9 +302,32 @@ final class LayoutEditorModel
           kcol = c - row_size;
           tb = bases.get(kt);
         }
+        else if (cols != null && c < cols.length)
+        {
+          if (cols[c] < 0)
+          {
+            infos[i][c] = custom_infos(
+                overrides.custom_keys.get(-1 - cols[c]), keys.get(c));
+            continue;
+          }
+          kcol = cols[c];
+        }
         infos[i][c] = slot_infos(kt, tb, krow, kcol, keys.get(c));
       }
     }
+  }
+
+  /** Positions of a custom key, they are changed in [CustomKeysActivity].
+      */
+  SlotInfo[] custom_infos(CustomKey ck, KeyboardData.Key shown_key)
+  {
+    SlotInfo[] r = new SlotInfo[9];
+    for (int d = 0; d < 9; d++)
+    {
+      KeyValue sh = shown_key.keys[d];
+      r[d] = new SlotInfo(null, null, false, sh, false, sh, false, ck);
+    }
+    return r;
   }
 
   SlotInfo[] slot_infos(String t, KeyboardData tb, int row, int col,
@@ -250,7 +339,7 @@ final class LayoutEditorModel
         && col >= 0 && col < tb.rows.get(row).keys.size())
     {
       bk = tb.rows.get(row).keys.get(col);
-      KeyboardData tc = overrides.apply(tb, bases);
+      KeyboardData tc = overrides.apply_slots(tb, bases);
       ck = tc.rows.get(row).keys.get(col);
     }
     for (int d = 0; d < 9; d++)
@@ -333,6 +422,77 @@ final class LayoutEditorModel
     return true;
   }
 
+  /** Read the changes again, they might have been changed by another
+      activity. Returns whether they changed. The undo history is then
+      forgotten. */
+  boolean reload()
+  {
+    String cur = overrides.serialize();
+    LayoutOverrides o = LayoutOverrides.parse_or_empty(
+        _prefs.getString(LayoutOverrides.PREF, null));
+    if (o.serialize().equals(cur))
+      return false;
+    set_overrides(o);
+    undo_stack.clear();
+    redo_stack.clear();
+    compose();
+    return true;
+  }
+
+  /** Save the undo history with an activity. Only the most recent states
+      are saved, the size of the saved state of an activity is limited. */
+  void save_history(android.os.Bundle out)
+  {
+    out.putStringArrayList("undo", recent(undo_stack, true));
+    out.putStringArrayList("redo", recent(redo_stack, false));
+    out.putString("history_of", overrides.serialize());
+  }
+
+  /** Restore the history saved by [save_history], unless the changes were
+      modified since, by another activity. */
+  void restore_history(android.os.Bundle saved)
+  {
+    String of = saved.getString("history_of");
+    if (of == null || !of.equals(overrides.serialize()))
+      return;
+    ArrayList<String> undo = saved.getStringArrayList("undo");
+    if (undo != null)
+      undo_stack.addAll(undo);
+    ArrayList<String> redo = saved.getStringArrayList("redo");
+    if (redo != null)
+      redo_stack.addAll(redo);
+  }
+
+  /** At most 100k characters of the states that are the closest to the
+      current one, the end of [undo] or the end of [redo]. */
+  static ArrayList<String> recent(ArrayList<String> stack, boolean undo)
+  {
+    ArrayList<String> r = new ArrayList<String>();
+    int total = 0;
+    for (int i = stack.size() - 1; i >= 0; i--)
+    {
+      String st = stack.get(i);
+      total += st.length();
+      if (total > 100000 || r.size() >= 30)
+        break;
+      r.add(0, st);
+    }
+    return r;
+  }
+
+  /** Save the state before changing the custom keys, then call
+      [custom_keys_changed]. */
+  void before_change()
+  {
+    push_undo();
+  }
+
+  void custom_keys_changed()
+  {
+    overrides.invalidate();
+    commit();
+  }
+
   void reset_target()
   {
     push_undo();
@@ -345,7 +505,20 @@ final class LayoutEditorModel
     if (undo_stack.isEmpty())
       return false;
     String prev = undo_stack.remove(undo_stack.size() - 1);
+    redo_stack.add(overrides.serialize());
     set_overrides(LayoutOverrides.parse_or_empty(prev));
+    save();
+    compose();
+    return true;
+  }
+
+  boolean redo()
+  {
+    if (redo_stack.isEmpty())
+      return false;
+    String next = redo_stack.remove(redo_stack.size() - 1);
+    undo_stack.add(overrides.serialize());
+    set_overrides(LayoutOverrides.parse_or_empty(next));
     save();
     compose();
     return true;
@@ -365,6 +538,7 @@ final class LayoutEditorModel
   void push_undo()
   {
     undo_stack.add(overrides.serialize());
+    redo_stack.clear();
     // Keep the memory bounded.
     if (undo_stack.size() > 200)
       undo_stack.remove(0);

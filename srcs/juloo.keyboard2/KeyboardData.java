@@ -67,6 +67,46 @@ public final class KeyboardData
     return with_rows(rows_);
   }
 
+  /** Remove the keys added by the user that have no values left, after
+      [mapKeys] removed the values that are not shown. The other keys of the
+      row take their space. */
+  public KeyboardData remove_empty_added_keys()
+  {
+    ArrayList<Row> rows_ = new ArrayList<Row>();
+    boolean changed = false;
+    for (Row r : rows)
+    {
+      ArrayList<Key> keys_ = new ArrayList<Key>();
+      float carry = 0f, removed = 0f;
+      for (Key k : r.keys)
+      {
+        if (k.is_added() && k.is_empty())
+        {
+          carry += k.shift;
+          removed += k.width;
+          continue;
+        }
+        keys_.add((carry > 0f) ? k.withShift(k.shift + carry) : k);
+        carry = 0f;
+      }
+      if (keys_.size() == r.keys.size() || keys_.isEmpty())
+      {
+        rows_.add(r);
+        continue;
+      }
+      changed = true;
+      float w = 0f;
+      for (Key k : keys_)
+        w += k.width;
+      final float s = (w > 0f) ? (w + removed) / w : 1f;
+      ArrayList<Key> scaled = new ArrayList<Key>();
+      for (Key k : keys_)
+        scaled.add(k.scaleWidth(s));
+      rows_.add(r.with_keys(scaled));
+    }
+    return changed ? with_rows(rows_) : this;
+  }
+
   /** Add keys from the given iterator into the keyboard. Preferred position is
       specified via [PreferredPos]. */
   public KeyboardData addExtraKeys(Iterator<Map.Entry<KeyValue, PreferredPos>> extra_keys)
@@ -490,6 +530,9 @@ public final class KeyboardData
     /** Whether a key was declared with the 'loc' prefix. */
     public static final int F_LOC = 1;
     public static final int ALL_FLAGS = F_LOC;
+    /** Flag of the whole key: it was added by the user to every layouts, see
+        [LayoutOverrides.custom_keys]. */
+    static final int F_ADDED = 1 << 16;
 
     protected Key(KeyValue[] ks, KeyValue antic, int f, float w, float s, String i, Role role_)
     {
@@ -504,6 +547,29 @@ public final class KeyboardData
 
     static final Key EMPTY =
       new Key(new KeyValue[9], null, 0, 1.f, 1.f, null, Role.Normal);
+
+    /** A key with the values [ks], indexed by direction. */
+    public static Key of_values(KeyValue[] ks, float width, Role role)
+    {
+      return new Key(ks, null, 0, width, 0f, null, role);
+    }
+
+    /** A copy marked as added by the user, see [F_ADDED]. */
+    public Key as_added()
+    {
+      return new Key(keys, anticircle, keysflags | F_ADDED, width, shift, indication, role);
+    }
+
+    public boolean is_added() { return (keysflags & F_ADDED) != 0; }
+
+    /** Whether the key has no values. */
+    public boolean is_empty()
+    {
+      for (KeyValue kv : keys)
+        if (kv != null)
+          return false;
+      return anticircle == null;
+    }
 
     /** Read a key value attribute that have a synonym. Having both synonyms
         present at the same time is an error.

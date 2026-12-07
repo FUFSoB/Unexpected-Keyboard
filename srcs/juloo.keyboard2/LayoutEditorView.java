@@ -7,9 +7,13 @@ import android.graphics.DashPathEffect;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.TypedValue;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import java.util.List;
 
 /** Draws the layout edited in [LayoutEditorActivity]. Changed positions are
@@ -23,6 +27,21 @@ public class LayoutEditorView extends View
     void key_selected(int row, int col);
   }
 
+  /** Keys can be dragged to another place with a long press. While a key
+      is dragged or in insert mode, a caret shows where it would go: before
+      or after the key under the finger. */
+  public interface DragListener
+  {
+    /** Whether the key can be dragged. */
+    boolean can_drag(int row, int col);
+    void drag_started(int row, int col);
+    /** Dropped before the key at [row, col], or after it if
+        [right_half]. */
+    void dropped(int row, int col, boolean right_half);
+    /** Released away from the preview. */
+    void drag_cancelled();
+  }
+
   LayoutEditorModel _model;
   Listener _listener;
   int _sel_row = -1;
@@ -31,6 +50,27 @@ public class LayoutEditorView extends View
   int _src_row = -1;
   int _src_col = -1;
   int _src_dir = -1;
+  /** [CustomKey.id] of the custom key that is outlined, [null] if none. */
+  String _highlight = null;
+  /** Whether the last tap was on the right half of the key. */
+  boolean _tap_right_half = false;
+  DragListener _drag_listener = null;
+  /** The caret follows the finger and a tap is released where it is. */
+  boolean _insert_mode = false;
+  /** Where the caret is, [{row, col, right_half}], [null] if not shown. */
+  int[] _caret = null;
+  /** The key being dragged, [-1] if none, and the position of the finger.
+      */
+  int _drag_row = -1;
+  int _drag_col = -1;
+  float _touch_x, _touch_y, _down_x, _down_y;
+  /** Smaller keys, to show several layouts at once. */
+  boolean _compact = false;
+  final Handler _handler = new Handler(Looper.getMainLooper());
+  final Runnable _long_press = new Runnable() {
+    public void run() { start_drag(); }
+  };
+  final Paint _caret_paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
   final Paint _key_paint = new Paint(Paint.ANTI_ALIAS_FLAG);
   final Paint _stroke_paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -64,8 +104,30 @@ public class LayoutEditorView extends View
     _src_paint.setPathEffect(new DashPathEffect(
           new float[]{ 4 * _density, 3 * _density }, 0));
     _label_paint.setTextAlign(Paint.Align.CENTER);
+    _caret_paint.setColor(_accent);
     setFocusable(false);
   }
+
+  public void set_drag_listener(DragListener l)
+  {
+    _drag_listener = l;
+  }
+
+  public void set_insert_mode(boolean m)
+  {
+    _insert_mode = m;
+    if (!m)
+      _caret = null;
+    invalidate();
+  }
+
+  public void set_compact(boolean c)
+  {
+    _compact = c;
+    requestLayout();
+  }
+
+  public boolean is_dragging() { return _drag_row >= 0; }
 
   public void set_model(LayoutEditorModel m, Listener l)
   {
@@ -79,6 +141,12 @@ public class LayoutEditorView extends View
   {
     _sel_row = row;
     _sel_col = col;
+    invalidate();
+  }
+
+  public void set_highlight(String custom_key_id)
+  {
+    _highlight = custom_key_id;
     invalidate();
   }
 
@@ -110,7 +178,9 @@ public class LayoutEditorView extends View
     float unit_w = (w - getPaddingLeft() - getPaddingRight()) / kw.keysWidth;
     // Keys are about as high as wide, not too small to be tapped and not
     // too big on wide screens.
-    float unit_h = Math.max(40 * _density, Math.min(unit_w * 1.15f, 62 * _density));
+    float unit_h = _compact
+      ? Math.max(32 * _density, Math.min(unit_w * 1.0f, 44 * _density))
+      : Math.max(40 * _density, Math.min(unit_w * 1.15f, 62 * _density));
     int h = (int)(unit_h * kw.keysHeight) + getPaddingTop() + getPaddingBottom();
     setMeasuredDimension(w, h);
   }
@@ -141,19 +211,65 @@ public class LayoutEditorView extends View
         float kw_ = k.width * _unit_w;
         _rect.set(x + _margin, y + _margin, x + kw_ - _margin, y + kh - _margin);
         boolean selected = (r == _sel_row && c == _sel_col);
-        _key_paint.setColor(with_alpha(selected ? _accent : _fg,
-              selected ? 0.18f : (k.role == KeyboardData.Key.Role.Normal ? 0.07f : 0.13f)));
+        CustomKey custom = (r < _model.infos.length && c < _model.infos[r].length)
+          ? _model.infos[r][c][0].custom : null;
+        boolean outlined = selected
+          || (custom != null && custom.id.equals(_highlight));
+        if (r == _drag_row && c == _drag_col)
+        {
+          // The key being dragged is a hole until it's dropped.
+          canvas.drawRoundRect(_rect, radius, radius, _src_paint);
+          if (_caret != null && _caret[0] == r && _caret[1] == c)
+            draw_caret(canvas, _caret[2] != 0 ? x + kw_ : x, y, kh);
+          x += kw_;
+          continue;
+        }
+        _key_paint.setColor(with_alpha((selected || custom != null) ? _accent : _fg,
+              (selected || custom != null) ? 0.18f : (k.role == KeyboardData.Key.Role.Normal ? 0.07f : 0.13f)));
         canvas.drawRoundRect(_rect, radius, radius, _key_paint);
-        if (selected)
+        if (outlined)
           canvas.drawRoundRect(_rect, radius, radius, _stroke_paint);
         else if (r == _src_row && c == _src_col)
           canvas.drawRoundRect(_rect, radius, radius, _src_paint);
         if (r < _model.infos.length && c < _model.infos[r].length)
           draw_labels(canvas, _model.infos[r][c], _rect);
+        if (_caret != null && _caret[0] == r && _caret[1] == c)
+          draw_caret(canvas, _caret[2] != 0 ? x + kw_ : x, y, kh);
         x += kw_;
       }
       y += kh;
     }
+    if (_drag_row >= 0)
+      draw_ghost(canvas, radius);
+  }
+
+  /** Where the key will be inserted. */
+  void draw_caret(Canvas canvas, float x, float y, float kh)
+  {
+    float w = 2f * _density;
+    _rect.set(x - w, y + _margin, x + w, y + kh - _margin);
+    canvas.drawRoundRect(_rect, w, w, _caret_paint);
+  }
+
+  /** The key being dragged, under the finger, above it to be visible. */
+  void draw_ghost(Canvas canvas, float radius)
+  {
+    KeyboardData kw = _model.shown;
+    if (_drag_row >= kw.rows.size()
+        || _drag_col >= kw.rows.get(_drag_row).keys.size())
+      return;
+    KeyboardData.Key k = kw.rows.get(_drag_row).keys.get(_drag_col);
+    KeyboardData.Row row = kw.rows.get(_drag_row);
+    float gw = Math.max(k.width, 1f) * _unit_w;
+    float gh = row.height * _unit_h;
+    float cy = _touch_y - gh * 0.9f;
+    _rect.set(_touch_x - gw / 2f, cy - gh / 2f, _touch_x + gw / 2f, cy + gh / 2f);
+    _key_paint.setColor(with_alpha(_accent, 0.45f));
+    canvas.drawRoundRect(_rect, radius, radius, _key_paint);
+    canvas.drawRoundRect(_rect, radius, radius, _stroke_paint);
+    if (_drag_row < _model.infos.length
+        && _drag_col < _model.infos[_drag_row].length)
+      draw_labels(canvas, _model.infos[_drag_row][_drag_col], _rect);
   }
 
   /** Vertical position of each direction: -1 top, 0 middle, 1 bottom. */
@@ -276,20 +392,114 @@ public class LayoutEditorView extends View
   {
     if (_model == null || _model.shown == null)
       return false;
+    _touch_x = ev.getX();
+    _touch_y = ev.getY();
     switch (ev.getActionMasked())
     {
       case MotionEvent.ACTION_DOWN:
+        _down_x = _touch_x;
+        _down_y = _touch_y;
+        if (_insert_mode)
+        {
+          // The caret follows the finger. The page scrolls if the finger
+          // moves up or down quickly, it doesn't if it's held first.
+          update_caret();
+          _handler.postDelayed(_hold, ViewConfiguration.getLongPressTimeout());
+        }
+        else if (_drag_listener != null)
+          _handler.postDelayed(_long_press,
+              ViewConfiguration.getLongPressTimeout());
+        return true;
+      case MotionEvent.ACTION_MOVE:
+        if (_insert_mode || _drag_row >= 0)
+          update_caret();
+        else if (Math.hypot(_touch_x - _down_x, _touch_y - _down_y)
+            > ViewConfiguration.get(getContext()).getScaledTouchSlop())
+          _handler.removeCallbacks(_long_press);
         return true;
       case MotionEvent.ACTION_UP:
-        int[] k = key_at(ev.getX(), ev.getY());
+        _handler.removeCallbacks(_long_press);
+        _handler.removeCallbacks(_hold);
+        // Released away from the preview: cancelled.
+        int[] k = is_near(_touch_x, _touch_y) ? key_at(_touch_x, _touch_y)
+          : null;
+        _tap_right_half = (k != null && k[2] != 0);
+        if (_drag_row >= 0)
+        {
+          _drag_row = _drag_col = -1;
+          _caret = null;
+          invalidate();
+          if (k != null)
+            _drag_listener.dropped(k[0], k[1], k[2] != 0);
+          else
+            _drag_listener.drag_cancelled();
+          return true;
+        }
+        _caret = null;
+        invalidate();
         if (k != null && _listener != null)
         {
           performClick();
           _listener.key_selected(k[0], k[1]);
         }
         return true;
+      case MotionEvent.ACTION_CANCEL:
+        _handler.removeCallbacks(_long_press);
+        _handler.removeCallbacks(_hold);
+        if (_drag_row >= 0 && _drag_listener != null)
+          _drag_listener.drag_cancelled();
+        _drag_row = _drag_col = -1;
+        _caret = null;
+        invalidate();
+        return true;
     }
     return false;
+  }
+
+  /** Whether a point is on the view or close to it. */
+  boolean is_near(float x, float y)
+  {
+    float m = 24f * getResources().getDisplayMetrics().density;
+    return x >= -m && x <= getWidth() + m && y >= -m && y <= getHeight() + m;
+  }
+
+  /** The finger is held in insert mode: the page doesn't scroll anymore. */
+  final Runnable _hold = new Runnable() {
+    public void run()
+    {
+      if (getParent() != null)
+        getParent().requestDisallowInterceptTouchEvent(true);
+    }
+  };
+
+  @Override
+  protected void onDetachedFromWindow()
+  {
+    _handler.removeCallbacks(_long_press);
+    _handler.removeCallbacks(_hold);
+    super.onDetachedFromWindow();
+  }
+
+  void update_caret()
+  {
+    int[] k = is_near(_touch_x, _touch_y) ? key_at(_touch_x, _touch_y) : null;
+    _caret = k;
+    invalidate();
+  }
+
+  /** The finger stayed on a key that can be dragged. */
+  void start_drag()
+  {
+    int[] k = key_at(_down_x, _down_y);
+    if (k == null || _drag_listener == null
+        || !_drag_listener.can_drag(k[0], k[1]) || getParent() == null)
+      return;
+    getParent().requestDisallowInterceptTouchEvent(true);
+    performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+    _drag_row = k[0];
+    _drag_col = k[1];
+    _drag_listener.drag_started(k[0], k[1]);
+    update_caret();
   }
 
   @Override
@@ -298,7 +508,9 @@ public class LayoutEditorView extends View
     return super.performClick();
   }
 
-  /** [{row, col}] of the key at a point, the nearest key in the row. */
+  /** [{row, col, right_half}] of the key at a point, the nearest key in
+      the row. [right_half] is [1] if the point is on the right half of the
+      key. */
   int[] key_at(float px, float py)
   {
     KeyboardData kw = _model.shown;
@@ -315,6 +527,7 @@ public class LayoutEditorView extends View
         float x = getPaddingLeft();
         int best = -1;
         float best_d = Float.MAX_VALUE;
+        boolean best_right = false;
         for (int c = 0; c < row.keys.size(); c++)
         {
           KeyboardData.Key k = row.keys.get(c);
@@ -325,10 +538,11 @@ public class LayoutEditorView extends View
           {
             best_d = d;
             best = c;
+            best_right = px > (x + right) / 2f;
           }
           x = right;
         }
-        return (best < 0) ? null : new int[]{ r, best };
+        return (best < 0) ? null : new int[]{ r, best, best_right ? 1 : 0 };
       }
       y = bottom;
     }

@@ -28,7 +28,10 @@ import org.json.JSONObject;
 
     Positions remember the key in the center of the key that they are on
     ([Slot.anchor]), so that changes still apply to the right key if the
-    layout changes in an update. */
+    layout changes in an update.
+
+    Keys can also be added to every text layouts, see [CustomKey]. They are
+    inserted after the positions are changed. */
 public final class LayoutOverrides
 {
   public static final String PREF = "layout_overrides";
@@ -42,6 +45,29 @@ public final class LayoutOverrides
 
   /** Prefix of the [layout_id] of named custom layouts. */
   public static final String CUSTOM_PREFIX = "custom:";
+
+  /** Whether a target is a text layout, to which the [CustomKey]s are
+      added. */
+  public static boolean is_text_layout(String target)
+  {
+    if (target == null || is_shared_row(target))
+      return false;
+    switch (target)
+    {
+      case "numeric":
+      case "numeric_landscape":
+      case "greekmath":
+      case "ja_12key_latin":
+      case "ja_12key_number":
+      case "pin":
+      case "pin_landscape":
+      case "emoji_bottom_row":
+      case "clipboard_bottom_row":
+        return false;
+      default:
+        return true;
+    }
+  }
 
   /** Targets that are rows added to every text layouts. */
   public static boolean is_shared_row(String target)
@@ -180,9 +206,26 @@ public final class LayoutOverrides
   final Map<String, LinkedHashMap<Slot, Value>> _targets =
     new HashMap<String, LinkedHashMap<Slot, Value>>();
 
-  /** Layouts already modified, by original layout. See [apply]. */
-  final Map<KeyboardData, KeyboardData> _applied =
-    new IdentityHashMap<KeyboardData, KeyboardData>();
+  /** Keys added to every text layouts, in the order they are inserted. */
+  public final List<CustomKey> custom_keys = new ArrayList<CustomKey>();
+
+  /** A layout with the changes applied. */
+  static final class Applied
+  {
+    /** The original layout. */
+    KeyboardData src;
+    /** With the changed positions. */
+    KeyboardData slots;
+    /** The custom keys inserted, [null] if none. */
+    CustomKeyInserter.Result ins;
+    /** The result of [apply]. */
+    KeyboardData out;
+  }
+
+  /** Layouts already modified, by [layout_id] (the empty string for the
+      custom layouts without a name). Only the last version of each layout
+      is kept: custom layouts are parsed again when the config changes. */
+  final Map<String, Applied> _applied = new HashMap<String, Applied>();
   final Map<KeyboardData.Row, KeyboardData.Row> _applied_rows =
     new IdentityHashMap<KeyboardData.Row, KeyboardData.Row>();
 
@@ -193,10 +236,21 @@ public final class LayoutOverrides
     LayoutOverrides o = new LayoutOverrides();
     for (Map.Entry<String, LinkedHashMap<Slot, Value>> e : _targets.entrySet())
       o._targets.put(e.getKey(), new LinkedHashMap<Slot, Value>(e.getValue()));
+    for (CustomKey k : custom_keys)
+      o.custom_keys.add(k.copy());
     return o;
   }
 
-  public boolean is_empty() { return _targets.isEmpty(); }
+  public boolean is_empty() { return _targets.isEmpty() && custom_keys.isEmpty(); }
+
+  /** The custom key with this id, [null] if not found. */
+  public CustomKey custom_key(String id)
+  {
+    for (CustomKey k : custom_keys)
+      if (k.id.equals(id))
+        return k;
+    return null;
+  }
 
   /** Targets that have changes, sorted. */
   public Set<String> targets() { return new TreeSet<String>(_targets.keySet()); }
@@ -208,10 +262,10 @@ public final class LayoutOverrides
     return (m == null) ? 0 : m.size();
   }
 
-  /** Total number of changed positions. */
+  /** Total number of changed positions and custom keys. */
   public int count()
   {
-    int n = 0;
+    int n = custom_keys.size();
     for (Map<Slot, Value> m : _targets.values())
       n += m.size();
     return n;
@@ -251,7 +305,8 @@ public final class LayoutOverrides
     invalidate();
   }
 
-  void invalidate()
+  /** Must be called after [custom_keys] are changed. */
+  public void invalidate()
   {
     _applied.clear();
     _applied_rows.clear();
@@ -295,23 +350,94 @@ public final class LayoutOverrides
       == original_key.keyHasFlag(s.dir, KeyboardData.Key.F_LOC);
   }
 
-  /** Apply the changes of the layout's target, [kw.layout_id]. The result
-      is cached until the changes are modified. */
+  /** Apply the changes of the layout's target, [kw.layout_id], and insert
+      the custom keys. The result is cached until the changes are modified.
+      A layout already modified is returned as it is. */
   public KeyboardData apply(KeyboardData kw, Bases bases)
+  {
+    if (kw == null)
+      return kw;
+    Applied a = applied(kw, bases);
+    return (a.src == kw) ? a.out : kw;
+  }
+
+  /** The custom keys inserted into a layout, [null] if there are none or if
+      it's not a text layout. [kw] is the original layout or the result of
+      [apply]. The changed positions are applied first. */
+  public CustomKeyInserter.Result insertions(KeyboardData kw, Bases bases)
+  {
+    if (kw == null || !gets_custom_keys(kw))
+      return null;
+    Applied a = applied(kw, bases);
+    return (a.src == kw || a.out == kw) ? a.ins : null;
+  }
+
+  /** Text layouts get the custom keys, including the custom layouts without
+      a name. */
+  boolean gets_custom_keys(KeyboardData kw)
+  {
+    return !custom_keys.isEmpty()
+      && (kw.layout_id == null || is_text_layout(kw.layout_id));
+  }
+
+  /** Apply only the changes of the positions, not the custom keys. */
+  public KeyboardData apply_slots(KeyboardData kw, Bases bases)
   {
     if (kw == null || kw.layout_id == null
         || !_targets.containsKey(kw.layout_id))
       return kw;
-    KeyboardData r = _applied.get(kw);
-    if (r == null)
+    Applied a = applied(kw, bases);
+    return (a.src == kw) ? a.slots : kw;
+  }
+
+  /** The cached result for [kw], computed if [kw] is a new layout. */
+  Applied applied(KeyboardData kw, Bases bases)
+  {
+    String k = (kw.layout_id == null) ? "" : kw.layout_id;
+    Applied a = _applied.get(k);
+    if (a != null && (a.src == kw || a.slots == kw || a.out == kw))
+      return a;
+    a = new Applied();
+    a.src = kw;
+    a.slots = (kw.layout_id != null && _targets.containsKey(kw.layout_id))
+      ? apply_uncached(kw, bases) : kw;
+    if (gets_custom_keys(kw))
+      a.ins = CustomKeyInserter.insert(custom_keys, a.slots,
+          kw.bottom_row ? shared_bottom_row(bases) : null);
+    a.out = (a.ins != null) ? a.ins.layout : a.slots;
+    _applied.put(k, a);
+    return a;
+  }
+
+  /** The bottom row added to the layouts, with its changed positions. The
+      keyboard's copy is used if loaded, it's not parsed again. */
+  KeyboardData.Row shared_bottom_row(Bases bases)
+  {
+    KeyboardData.Row row = LayoutModifier.bottom_row;
+    if (row == null)
     {
-      // Already modified, changes must not be applied twice.
-      if (_applied.containsValue(kw))
-        return kw;
-      r = apply_uncached(kw, bases);
-      _applied.put(kw, r);
+      KeyboardData b = bases.get(BOTTOM_ROW);
+      if (b == null || b.rows.isEmpty())
+        return null;
+      row = b.rows.get(0);
     }
-    return r;
+    return apply_row(BOTTOM_ROW, row, bases);
+  }
+
+  /** Apply the changes of [target] to a row that is added to every layouts
+      and, for the bottom row, insert the custom keys that go there on
+      [layout], the result of [apply]. */
+  public KeyboardData.Row apply_row(String target, KeyboardData.Row row,
+      Bases bases, KeyboardData layout)
+  {
+    if (BOTTOM_ROW.equals(target) && layout != null
+        && gets_custom_keys(layout))
+    {
+      Applied a = applied(layout, bases);
+      if (a.ins != null && a.ins.bottom != null)
+        return a.ins.bottom;
+    }
+    return apply_row(target, row, bases);
   }
 
   /** Apply the changes of [target] to a row that is added to every layouts.
@@ -325,6 +451,9 @@ public final class LayoutOverrides
     if (r == null)
     {
       r = apply_uncached(KeyboardData.of_row(row, target), bases).rows.get(0);
+      // The rows loaded by the editor are not kept.
+      if (_applied_rows.size() > 16)
+        _applied_rows.clear();
       _applied_rows.put(row, r);
     }
     return r;
@@ -426,7 +555,8 @@ public final class LayoutOverrides
       {"version": 1, "targets": {"<target>": [<change>, ...], ...}}
       Changes are objects with the fields "row", "col", "dir", "anchor" and
       either "key" (a key definition or null for an empty position) or
-      "from" (a position, without "key") and optionally "loc". */
+      "from" (a position, without "key") and optionally "loc".
+      The custom keys are in the "custom_keys" array, see [CustomKey]. */
 
   static final int VERSION = 1;
 
@@ -454,8 +584,16 @@ public final class LayoutOverrides
         }
         targets.put(t, a);
       }
-      return new JSONObject().put("version", VERSION)
-        .put("targets", targets).toString();
+      JSONObject doc = new JSONObject().put("version", VERSION)
+        .put("targets", targets);
+      if (!custom_keys.isEmpty())
+      {
+        JSONArray keys = new JSONArray();
+        for (CustomKey k : custom_keys)
+          keys.put(k.to_json());
+        doc.put("custom_keys", keys);
+      }
+      return doc.toString();
     }
     catch (JSONException e)
     {
@@ -470,6 +608,14 @@ public final class LayoutOverrides
   {
     LayoutOverrides o = new LayoutOverrides();
     JSONObject doc = new JSONObject(s);
+    JSONArray keys = doc.optJSONArray("custom_keys");
+    if (keys != null)
+      for (int i = 0; i < keys.length(); i++)
+      {
+        CustomKey k = CustomKey.of_json(keys.optJSONObject(i));
+        if (k != null && o.custom_key(k.id) == null)
+          o.custom_keys.add(k);
+      }
     JSONObject targets = doc.optJSONObject("targets");
     if (targets == null)
       return o;

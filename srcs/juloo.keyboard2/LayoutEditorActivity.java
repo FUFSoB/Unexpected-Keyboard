@@ -93,14 +93,24 @@ public class LayoutEditorActivity extends Activity
     setTitle(LayoutOverridesActivity.target_name(this, target));
     if (saved != null)
     {
-      ArrayList<String> undo = saved.getStringArrayList("undo");
-      if (undo != null)
-        _model.undo_stack.addAll(undo);
+      _model.restore_history(saved);
       _sel_row = saved.getInt("sel_row", -1);
       _sel_col = saved.getInt("sel_col", -1);
     }
     setContentView(build_views());
     refresh();
+  }
+
+  /** The keys added to all layouts might have been changed. */
+  @Override
+  protected void onRestart()
+  {
+    super.onRestart();
+    if (_model != null && _model.reload())
+    {
+      _move_src = null;
+      refresh();
+    }
   }
 
   @Override
@@ -109,7 +119,7 @@ public class LayoutEditorActivity extends Activity
     super.onSaveInstanceState(out);
     if (_model == null)
       return;
-    out.putStringArrayList("undo", _model.undo_stack);
+    _model.save_history(out);
     out.putInt("sel_row", _sel_row);
     out.putInt("sel_col", _sel_col);
   }
@@ -264,6 +274,8 @@ public class LayoutEditorActivity extends Activity
       layouts. */
   String key_status(LayoutEditorModel.SlotInfo si)
   {
+    if (si.custom != null)
+      return getString(R.string.layout_editor_key_custom);
     if (si.slot == null)
       return getString(R.string.layout_editor_key_fixed);
     if (!si.slot.target.equals(_model.target))
@@ -283,6 +295,11 @@ public class LayoutEditorActivity extends Activity
     {
       status = getString(kv == null ? R.string.layout_editor_cleared
           : R.string.layout_editor_changed);
+      color = _accent;
+    }
+    else if (si.custom != null && kv != null)
+    {
+      status = getString(R.string.layout_editor_custom);
       color = _accent;
     }
     else if (si.is_auto())
@@ -358,6 +375,11 @@ public class LayoutEditorActivity extends Activity
     if (_move_src != null)
     {
       finish_moving(si);
+      return;
+    }
+    if (si.custom != null)
+    {
+      CustomKeysActivity.start(this, _model.target, si.custom.id);
       return;
     }
     if (si.slot == null)

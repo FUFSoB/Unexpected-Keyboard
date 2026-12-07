@@ -57,8 +57,8 @@ public final class LayoutModifier
     else if (globalConfig.add_number_row && !kw.embedded_number_row) // The numpad removes the number row
     {
       added_number_row = modify_number_row(globalConfig.number_row_symbols ?
-          globalConfig.apply_overrides(LayoutOverrides.NUMBER_ROW, number_row_symbols)
-          : globalConfig.apply_overrides(LayoutOverrides.NUMBER_ROW_NO_SYMBOLS, number_row_no_symbols),
+          globalConfig.apply_overrides(LayoutOverrides.NUMBER_ROW, number_row_symbols, kw)
+          : globalConfig.apply_overrides(LayoutOverrides.NUMBER_ROW_NO_SYMBOLS, number_row_no_symbols, kw),
           kw);
       if (globalConfig.split_layout && kw.splittable)
         added_number_row = LayoutLandscapeModifier.transform_number_row(added_number_row);
@@ -67,7 +67,8 @@ public final class LayoutModifier
     // Add the bottom row before computing the extra keys
     if (kw.bottom_row)
       kw = kw.insert_row(
-          globalConfig.apply_overrides(LayoutOverrides.BOTTOM_ROW, bottom_row),
+          globalConfig.apply_overrides(LayoutOverrides.BOTTOM_ROW, bottom_row,
+              kw),
           kw.rows.size());
     // Split the layout in landscape orientation
     if (globalConfig.split_layout && kw.splittable)
@@ -104,6 +105,8 @@ public final class LayoutModifier
         return modify_key(globalConfig, key);
       }
     });
+    // Keys added by the user with only values that are not shown.
+    kw = kw.remove_empty_added_keys();
     if (added_numpad != null)
       kw = kw.addNumPad(added_numpad);
     // Add extra keys that are not on the layout (including 'loc' keys)

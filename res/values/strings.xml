@@ -279,7 +279,7 @@
     <string name="layout_overrides_all_layouts">Shared by all layouts</string>
     <string name="layout_overrides_bottom_row_summary">Added to the layouts that have no bottom row of their own</string>
     <string name="layout_overrides_reset_all">Restore all layouts</string>
-    <string name="layout_overrides_reset_all_confirm">Undo the changes made to all the layouts and rows?</string>
+    <string name="layout_overrides_reset_all_confirm">Undo the changes made to all the layouts and rows and delete the keys added to all layouts?</string>
     <string name="layout_target_bottom_row">Bottom row</string>
     <string name="layout_target_number_row">Number row with symbols</string>
     <string name="layout_target_number_row_no_symbols">Number row</string>
@@ -320,6 +320,114 @@
     <string name="layout_editor_reset">Restore the layout</string>
     <string name="layout_editor_reset_confirm">Undo all the changes made to “%s”?</string>
     <string name="layout_editor_unavailable">This layout is not available anymore, its changes are not used.</string>
+    <string name="layout_editor_key_custom">Added from “Keys on all layouts”: tap a position to change it there.</string>
+    <string name="layout_editor_custom">added to all</string>
+    <string name="custom_keys_title">Keys on all layouts</string>
+    <string name="custom_keys_summary">Add a key to every layout at once, the other keys move to make room</string>
+    <string name="custom_keys_none">No keys added</string>
+    <plurals name="custom_keys_count">
+        <item quantity="one">%d key</item>
+        <item quantity="other">%d keys</item>
+    </plurals>
+    <string name="custom_keys_intro">Add a key: it goes on all your layouts where it makes sense and the other keys of the row move to make room for it.</string>
+    <string name="custom_keys_select_hint">Tap an added key, highlighted on the previews, to change it. Hold it to drag it to another place.</string>
+    <string name="custom_keys_list_title">Added keys</string>
+    <string name="custom_keys_add">Add a key…</string>
+    <string name="custom_keys_key_title">Key “%s”</string>
+    <string name="custom_keys_width">Width</string>
+    <string name="custom_keys_place">Place on the keyboard</string>
+    <string name="custom_keys_place_summary">Tap the preview next to the key it goes with, or hold the key and drag it</string>
+    <string name="custom_keys_placing">Placing “%s”: tap the left half of the key it goes before, or the right half of the key it goes after.</string>
+    <string name="custom_keys_anchor">Next to</string>
+    <string name="custom_keys_anchor_none_summary">No key: always at the row and position below</string>
+    <string name="custom_keys_after">After “%s”</string>
+    <string name="custom_keys_before">Before “%s”</string>
+    <string name="custom_keys_anchor_choose">Choose a key…</string>
+    <string name="custom_keys_anchor_before">Before it</string>
+    <string name="custom_keys_anchor_after">After it</string>
+    <string name="custom_keys_anchor_none">Don\'t put it next to a key</string>
+    <string name="custom_keys_position">Row and position</string>
+    <string name="custom_keys_position_otherwise">Otherwise, row and position</string>
+    <string name="custom_keys_own_position">Own position on %s</string>
+    <string name="custom_keys_own_position_edited">The position below is used only on this layout. Tap to use the same position as on the other layouts.</string>
+    <string name="custom_keys_own_position_hint">Tap to use the same position as on the other layouts</string>
+    <string name="custom_keys_use_common_position">Use the same position on %s as on the other layouts?</string>
+    <string name="custom_keys_conflicts">Conflicts</string>
+    <string name="custom_keys_on_existing">When the layout already has “%s”</string>
+    <string name="custom_keys_on_no_anchor">When the layout has no “%s”</string>
+    <string name="custom_keys_on_no_anchor_any">When the layout doesn\'t have the key it goes next to</string>
+    <string name="custom_keys_fit">Making room</string>
+    <string name="custom_keys_layouts">Layouts</string>
+    <string name="custom_keys_layouts_title">Layouts with “%s”</string>
+    <string name="custom_keys_other_layouts">All layouts…</string>
+    <string name="custom_keys_earlier">Earlier</string>
+    <string name="custom_keys_later">Later</string>
+    <string name="custom_keys_delete">Delete</string>
+    <string name="custom_keys_order_hint">Keys are added in the order of the list, a key can go next to a key added before it.</string>
+    <string name="custom_keys_delete_confirm">Remove “%s” from all layouts?</string>
+    <string name="custom_keys_tap_place_first">Use “Place on the keyboard” to move the key</string>
+    <string name="custom_keys_tap_other_key">Tap the key that it goes next to</string>
+    <string name="custom_keys_cant_place_here">Keys can\'t be added to this row</string>
+    <string name="custom_keys_scope_title">%s\n\nUse this position on:</string>
+    <string name="custom_keys_scope_all">All layouts</string>
+    <string name="custom_keys_scope_this">Only %s</string>
+    <string name="custom_keys_choose_row">Row (the bottom row is not counted)</string>
+    <string name="custom_keys_choose_index">Position in the row</string>
+    <string name="custom_keys_row_bottom">Bottom row</string>
+    <string name="custom_keys_row_last">Last row</string>
+    <string name="custom_keys_row_from_bottom">Row %d from the bottom</string>
+    <string name="custom_keys_row_from_top">Row %d from the top</string>
+    <string name="custom_keys_at_start">at the start</string>
+    <string name="custom_keys_at_end">at the end</string>
+    <plurals name="custom_keys_after_n">
+        <item quantity="one">after %d key</item>
+        <item quantity="other">after %d keys</item>
+    </plurals>
+    <plurals name="custom_keys_before_end">
+        <item quantity="one">%d key before the end</item>
+        <item quantity="other">%d keys before the end</item>
+    </plurals>
+    <string name="custom_keys_otherwise">otherwise %s</string>
+    <string name="custom_keys_otherwise_skip">otherwise not added</string>
+    <plurals name="custom_keys_on_layouts">
+        <item quantity="one">On %1$d of %2$d layout</item>
+        <item quantity="other">On %1$d of %2$d layouts</item>
+    </plurals>
+    <string name="custom_keys_status_added">Added: %s</string>
+    <string name="custom_keys_status_added_bottom">Added to the bottom row, key %d</string>
+    <string name="custom_keys_status_added_at">Added: row %1$d, key %2$d</string>
+    <string name="custom_keys_status_not_suitable">Not added by default: this layout has no room for other keys</string>
+    <string name="custom_keys_status_disabled">Turned off for this layout</string>
+    <string name="custom_keys_status_exists_key">Not added: the layout already has the key “%s”</string>
+    <string name="custom_keys_status_exists_swipe">Not added: “%s” is already on a swipe</string>
+    <string name="custom_keys_status_no_anchor">Not added: no “%s” on this layout</string>
+    <string name="custom_keys_status_invalid">Not added: the key has no value</string>
+    <string-array name="custom_keys_existing">
+        <item>Don\'t add it if a key types it, add it if it\'s only on a swipe</item>
+        <item>Don\'t add it</item>
+        <item>Add it anyway</item>
+        <item>Move it here: remove it from where it is</item>
+    </string-array>
+    <string-array name="custom_keys_no_anchor">
+        <item>Use the row and position</item>
+        <item>Don\'t add it</item>
+    </string-array>
+    <string-array name="custom_keys_fit">
+        <item>Narrow the wide keys first (Shift, Backspace, Space)</item>
+        <item>Narrow every key of the row</item>
+        <item>Make the row longer (the keys of the other rows get narrower)</item>
+    </string-array>
+    <string name="custom_keys_tab_all">All layouts</string>
+    <string name="custom_keys_copying">Copying swipes to “%s”: tap the key to copy them from.</string>
+    <string name="custom_keys_copy_swipes">Copy swipes from a key</string>
+    <string name="custom_keys_copy_swipes_summary">Tap a key on the preview: its swipes replace the swipes of this key</string>
+    <string name="custom_keys_position_header">Position</string>
+    <string name="custom_keys_no_swipes">This key has no swipes</string>
+    <string name="custom_keys_narrower">Narrower</string>
+    <string name="custom_keys_wider">Wider</string>
+    <string name="custom_keys_redo">Redo</string>
+    <string name="custom_keys_own_position_short">own position</string>
+    <string name="custom_keys_help">A key added here goes on every layout where it makes sense, in portrait, landscape and on the split keyboard. The other keys of the row move to make room for it.\n\nPlace it by tapping the preview next to a key, or hold an added key and drag it. On each layout, it goes next to that key if the layout has it, otherwise at the same row and position, counted from the bottom. Next to a letter, only the row and position are used, as letters are at different places on other layouts. In the “All layouts” tab, a position applies to all layouts. In the tab of a layout, you can give it its own position with “Only …”. Release a key away from the preview to cancel.\n\nConflicts: choose what happens when a layout already has the key, when the key it goes next to is missing, and how room is made in the row. Under “Layouts”, turn the key on or off for each layout. The layouts that type kana with flicks don\'t get the keys unless you turn them on. On the split keyboard, a key in the middle of a row with an odd number of keys is shown on both halves.\n\nThe keys are saved with the other changes of the layouts and exported with the settings.</string>
     <string name="key_picker_title">Choose a key</string>
     <string name="key_picker_search">Search, or type a symbol</string>
     <string name="key_picker_use_typed">Use “%s”</string>

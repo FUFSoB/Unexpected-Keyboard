@@ -41,6 +41,7 @@
 
     <activity android:name="juloo.keyboard2.LayoutOverridesActivity" android:label="@string/pref_layout_overrides_title" android:icon="@mipmap/ic_launcher" android:theme="@style/appTheme" android:exported="false"/>
     <activity android:name="juloo.keyboard2.LayoutEditorActivity" android:icon="@mipmap/ic_launcher" android:theme="@style/appTheme" android:exported="false"/>
+    <activity android:name="juloo.keyboard2.CustomKeysActivity" android:label="@string/custom_keys_title" android:icon="@mipmap/ic_launcher" android:theme="@style/appTheme" android:exported="false"/>
 
     <activity android:name="juloo.keyboard2.dict.DictionariesActivity" android:icon="@mipmap/ic_launcher" android:theme="@style/appTheme" android:exported="true" android:directBootAware="true">
       <intent-filter>

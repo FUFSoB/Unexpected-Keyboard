@@ -82,6 +82,20 @@ public class LayoutOverridesActivity extends Activity
     Resources res = getResources();
     LayoutOverrides o = overrides();
     Set<String> listed = new LinkedHashSet<String>();
+    // Keys added to all the layouts.
+    add_header(R.string.custom_keys_title);
+    int nk = o.custom_keys.size();
+    View ck = add_row(getString(R.string.custom_keys_title),
+        getString(R.string.custom_keys_summary) + "\n" + ((nk == 0)
+          ? getString(R.string.custom_keys_none)
+          : res.getQuantityString(R.plurals.custom_keys_count, nk, nk)),
+        R.drawable.ic_pref_add_key);
+    ck.setOnClickListener(new View.OnClickListener() {
+      public void onClick(View v)
+      {
+        CustomKeysActivity.start(LayoutOverridesActivity.this, null, null);
+      }
+    });
     // The layout currently used on the keyboard.
     String current = Keyboard2.current_layout_id();
     if (current != null)
@@ -129,17 +143,23 @@ public class LayoutOverridesActivity extends Activity
       changed only if they have a name. */
   Map<String, String> user_layouts(Resources res)
   {
+    return user_layouts(this, _prefs);
+  }
+
+  static Map<String, String> user_layouts(Context ctx, SharedPreferences prefs)
+  {
+    Resources res = ctx.getResources();
     Map<String, String> r = new LinkedHashMap<String, String>();
-    List<KeyboardData> layouts = LayoutsPreference.load_from_preferences(res, _prefs);
+    List<KeyboardData> layouts = LayoutsPreference.load_from_preferences(res, prefs);
     if (layouts == null)
       return r;
     for (KeyboardData kw : layouts)
     {
       if (kw == null)
       {
-        for (String t : system_layouts())
+        for (String t : system_layouts(ctx))
           if (!r.containsKey(t))
-            r.put(t, getString(R.string.layout_overrides_system_layout));
+            r.put(t, ctx.getString(R.string.layout_overrides_system_layout));
         continue;
       }
       if (kw.layout_id == null)
@@ -148,19 +168,19 @@ public class LayoutOverridesActivity extends Activity
         r.put(kw.layout_id, null);
       // Used instead on wide screens.
       if (kw.wide_layout != null && !r.containsKey(kw.wide_layout))
-        r.put(kw.wide_layout, getString(R.string.layout_overrides_wide_layout,
-              target_name(this, kw.layout_id)));
+        r.put(kw.wide_layout, ctx.getString(R.string.layout_overrides_wide_layout,
+              target_name(ctx, kw.layout_id)));
     }
     return r;
   }
 
   /** Layouts of the languages enabled in the system settings. */
-  List<String> system_layouts()
+  static List<String> system_layouts(Context ctx)
   {
     List<String> r = new ArrayList<String>();
     try
     {
-      for (DeviceLocales.Loc l : DeviceLocales.load(this).installed)
+      for (DeviceLocales.Loc l : DeviceLocales.load(ctx).installed)
         if (l.default_layout != null && !r.contains(l.default_layout))
           r.add(l.default_layout);
     }
