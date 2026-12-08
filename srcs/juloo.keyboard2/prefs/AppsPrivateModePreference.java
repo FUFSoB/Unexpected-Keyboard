@@ -1,15 +1,9 @@
 package juloo.keyboard2.prefs;
 
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.util.AttributeSet;
-import android.util.TypedValue;
-import android.view.Gravity;
-import android.view.View;
-import android.widget.TextView;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import juloo.keyboard2.Config;
@@ -51,13 +45,13 @@ public class AppsPrivateModePreference extends AppsPreference
     R.string.pref_private_mode_apps_only_full_short,
   };
 
-  /** Code of the rule for each package, see [CODES]. */
-  Map<String, String> _rules = new HashMap<String, String>();
-
   public AppsPrivateModePreference(Context ctx, AttributeSet attrs)
   {
     super(ctx, attrs);
   }
+
+  @Override
+  protected boolean rules() { return true; }
 
   /** The rule for [pkg] or [null]. */
   public static Rule get(SharedPreferences prefs, String pkg)
@@ -95,74 +89,5 @@ public class AppsPrivateModePreference extends AppsPreference
       if (CODES[i].equals(code))
         return i;
     return -1;
-  }
-
-  @Override
-  protected void load_value(Set<String> value)
-  {
-    _rules = parse(value);
-  }
-
-  @Override
-  protected Set<String> value()
-  {
-    Set<String> value = new HashSet<String>();
-    for (Map.Entry<String, String> e : _rules.entrySet())
-      value.add(e.getKey() + "=" + e.getValue());
-    return value;
-  }
-
-  @Override
-  protected boolean is_selected(String pkg)
-  {
-    return _rules.containsKey(pkg);
-  }
-
-  @Override
-  protected Set<String> selected_apps()
-  {
-    return _rules.keySet();
-  }
-
-  /** Choose the rule for [app], or none. */
-  @Override
-  protected void clicked(final App app)
-  {
-    Context ctx = getContext();
-    CharSequence[] items = new CharSequence[CODES.length + 1];
-    items[0] = ctx.getString(R.string.pref_private_mode_apps_default);
-    for (int i = 0; i < CODES.length; i++)
-      items[i + 1] = ctx.getString(ENTRIES[i]);
-    int checked = index_of_code(_rules.get(app.pkg)) + 1;
-    new AlertDialog.Builder(ctx)
-      .setTitle(app.label)
-      .setSingleChoiceItems(items, checked, (dialog, which) -> {
-        if (which == 0)
-          _rules.remove(app.pkg);
-        else
-          _rules.put(app.pkg, CODES[which - 1]);
-        changed();
-        dialog.dismiss();
-      })
-      .setNegativeButton(android.R.string.cancel, null)
-      .show();
-  }
-
-  @Override
-  protected View create_state_view()
-  {
-    TextView v = new TextView(getContext());
-    v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-    v.setGravity(Gravity.END);
-    v.setMaxWidth(dp(140));
-    v.setPadding(dp(8), 0, 0, 0);
-    return v;
-  }
-
-  @Override
-  protected void bind_state(View state, App app)
-  {
-    int i = index_of_code(_rules.get(app.pkg));
-    ((TextView)state).setText(i < 0 ? "" : getContext().getString(SHORT_ENTRIES[i]));
   }
 }

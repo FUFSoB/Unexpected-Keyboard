@@ -21,7 +21,8 @@ public final class KeyValue implements Comparable<KeyValue>
     SWITCH_FORWARD,
     SWITCH_BACKWARD,
     SWITCH_GREEKMATH,
-    CAPS_LOCK,
+    /** Lock shift, the result of the gesture on the shift key. */
+    SHIFT_LOCK,
     SWITCH_VOICE_TYPING,
     SWITCH_VOICE_TYPING_CHOOSER,
     HIDE_SELF,
@@ -49,6 +50,9 @@ public final class KeyValue implements Comparable<KeyValue>
     CTRL,
     ALT,
     META,
+    /** Caps as a modifier of its own: the Caps key is held while it is
+        active, the system decides what it means. */
+    CAPS,
     DOUBLE_AIGU,
     DOT_ABOVE,
     DOT_BELOW,
@@ -617,6 +621,7 @@ public final class KeyValue implements Comparable<KeyValue>
       case "box": return modifierKey("Box", Modifier.BOX, 0);
       case "fn": return modifierKey("Fn", Modifier.FN, 0);
       case "meta": return modifierKey("Meta", Modifier.META, 0);
+      case "capslock": return modifierKey(0xE012, Modifier.CAPS, 0);
 
       /* Combining diacritics */
       /* Glyphs is the corresponding dead-key + 0x0100. */
@@ -686,7 +691,7 @@ public final class KeyValue implements Comparable<KeyValue>
       case "change_method_prev": return CHANGE_METHOD_PREV;
       case "change_method_next": return CHANGE_METHOD_NEXT;
       case "action": return eventKey("Action", Event.ACTION, FLAG_SMALLER_FONT); // Will always be replaced
-      case "capslock": return eventKey(0xE012, Event.CAPS_LOCK, 0);
+      case "shift_lock": return eventKey(0xE012, Event.SHIFT_LOCK, 0);
       case "voice_typing": return eventKey(0xE015, Event.SWITCH_VOICE_TYPING, FLAG_SMALLER_FONT);
       case "voice_typing_chooser": return VOICE_TYPING_CHOOSER;
       case "complete_first": return statefulKey(Stateful.Complete_first);

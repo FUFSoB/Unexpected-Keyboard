@@ -38,6 +38,7 @@ public class LayoutEditorActivity extends Activity
   static final int MENU_UNDO = 1;
   static final int MENU_RESET = 2;
   static final int MENU_HELP = 3;
+  static final int MENU_REDO = 4;
 
   /** Positions in the grid of the selected key, by grid cell. */
   static final int[] GRID_DIRS = new int[]{ 1, 7, 2, 5, 0, 6, 3, 8, 4 };
@@ -106,11 +107,30 @@ public class LayoutEditorActivity extends Activity
   protected void onRestart()
   {
     super.onRestart();
-    if (_model != null && _model.reload())
+    if (_model == null)
+      return;
+    String shape = layout_shape();
+    if (_model.reload())
     {
       _move_src = null;
+      // Custom keys might have been added or removed, the selection would
+      // point to an other key.
+      if (!shape.equals(layout_shape()))
+        _sel_row = _sel_col = -1;
       refresh();
     }
+  }
+
+  /** The number of keys on each row, to detect that the selection might
+      point to an other key after the layout changed. */
+  String layout_shape()
+  {
+    if (_model.infos == null)
+      return "";
+    StringBuilder b = new StringBuilder();
+    for (LayoutEditorModel.SlotInfo[][] row : _model.infos)
+      b.append(row.length).append(',');
+    return b.toString();
   }
 
   @Override
@@ -487,6 +507,12 @@ public class LayoutEditorActivity extends Activity
     if (dst_shared)
       msg += getString(R.string.layout_editor_move_to_shared,
           LayoutOverridesActivity.target_name(this, dt));
+    // Copying from a shared row doesn't change the other layouts.
+    if (msg.isEmpty())
+    {
+      do_move(src, dst, _move_copy);
+      return;
+    }
     AlertDialog.Builder b = new AlertDialog.Builder(this)
       .setMessage(msg.trim())
       .setNegativeButton(android.R.string.cancel, null);
@@ -520,6 +546,7 @@ public class LayoutEditorActivity extends Activity
   {
     MenuItem undo = menu.add(0, MENU_UNDO, 0, R.string.layout_editor_undo);
     undo.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
+    menu.add(0, MENU_REDO, 0, R.string.custom_keys_redo);
     menu.add(0, MENU_RESET, 0, R.string.layout_editor_reset);
     menu.add(0, MENU_HELP, 0, R.string.layout_editor_help_title);
     return true;
@@ -531,7 +558,9 @@ public class LayoutEditorActivity extends Activity
     if (_model != null)
     {
       menu.findItem(MENU_UNDO).setEnabled(!_model.undo_stack.isEmpty());
-      menu.findItem(MENU_RESET).setEnabled(_model.overrides.count(_model.target) > 0);
+      menu.findItem(MENU_REDO).setEnabled(!_model.redo_stack.isEmpty());
+      menu.findItem(MENU_RESET).setEnabled(_model.overrides.count(_model.target)
+          + _model.overrides.shared_refs(_model.target) > 0);
     }
     return true;
   }
@@ -542,10 +571,19 @@ public class LayoutEditorActivity extends Activity
     switch (item.getItemId())
     {
       case MENU_UNDO:
+      case MENU_REDO:
+      {
         _move_src = null;
-        _model.undo();
+        String shape = layout_shape();
+        if (item.getItemId() == MENU_UNDO)
+          _model.undo();
+        else
+          _model.redo();
+        if (!shape.equals(layout_shape()))
+          _sel_row = _sel_col = -1;
         refresh();
         return true;
+      }
       case MENU_RESET:
         confirm_reset();
         return true;

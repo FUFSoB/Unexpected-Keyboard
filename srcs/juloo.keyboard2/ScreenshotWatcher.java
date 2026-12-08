@@ -79,7 +79,7 @@ public final class ScreenshotWatcher
     Config conf = Config.globalConfig();
     boolean enabled = shown && conf.suggest_screenshots
       && conf.suggestions_enabled && has_permission(_ctx)
-      && !EditorConfig.is_device_locked(_ctx);
+      && !EditorConfig.is_device_locked(_ctx) && !conf.clipboard_private();
     _service._main.removeCallbacks(_look);
     if (!enabled)
     {

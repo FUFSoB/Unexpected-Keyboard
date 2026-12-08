@@ -323,11 +323,47 @@ public final class LayoutOverrides
     invalidate();
   }
 
-  /** Restore every positions of a target. */
+  /** Restore every positions of a target. Keys moved from [target] to the
+      shared rows are restored too, they would otherwise be on the layout and
+      on the shared row. */
   public void clear(String target)
   {
-    if (_targets.remove(target) != null)
+    boolean changed = _targets.remove(target) != null;
+    Iterator<Map.Entry<String, LinkedHashMap<Slot, Value>>> it =
+      _targets.entrySet().iterator();
+    while (it.hasNext())
+    {
+      Map.Entry<String, LinkedHashMap<Slot, Value>> e = it.next();
+      if (!is_shared_row(e.getKey()))
+        continue;
+      Iterator<Value> vs = e.getValue().values().iterator();
+      while (vs.hasNext())
+      {
+        Value v = vs.next();
+        if (v.ref != null && v.ref.target.equals(target))
+        {
+          vs.remove();
+          changed = true;
+        }
+      }
+      if (e.getValue().isEmpty())
+        it.remove();
+    }
+    if (changed)
       invalidate();
+  }
+
+  /** Number of positions of the shared rows that contain a key moved from
+      [target]. */
+  public int shared_refs(String target)
+  {
+    int n = 0;
+    for (Map.Entry<String, LinkedHashMap<Slot, Value>> e : _targets.entrySet())
+      if (is_shared_row(e.getKey()))
+        for (Value v : e.getValue().values())
+          if (v.ref != null && v.ref.target.equals(target))
+            n++;
+    return n;
   }
 
   /** Whether [v] is what's at [s] on the original layout, [original_key] is

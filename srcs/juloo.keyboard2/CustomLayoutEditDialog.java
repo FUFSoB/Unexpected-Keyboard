@@ -9,6 +9,7 @@ import android.graphics.Rect;
 import android.os.Handler;
 import android.text.InputType;
 import android.text.Layout;
+import android.view.View;
 import android.widget.EditText;
 
 public class CustomLayoutEditDialog
@@ -23,12 +24,8 @@ public class CustomLayoutEditDialog
     AlertDialog.Builder dialog = new AlertDialog.Builder(ctx)
       .setView(input)
       .setTitle(R.string.pref_custom_layout_title)
-      .setPositiveButton(android.R.string.ok, new DialogInterface.OnClickListener(){
-        public void onClick(DialogInterface _dialog, int _which)
-        {
-          callback.select(input.getText().toString());
-        }
-      })
+      // Replaced once shown, to not close on an error.
+      .setPositiveButton(android.R.string.ok, null)
       .setNegativeButton(android.R.string.cancel, null);
     // Might be true when modifying an existing layout
     if (allow_remove)
@@ -46,7 +43,33 @@ public class CustomLayoutEditDialog
         input.setError(error);
       }
     });
-    dialog.show();
+    final AlertDialog d = dialog.create();
+    // A long edit is not lost by touching outside the dialog.
+    d.setCanceledOnTouchOutside(false);
+    d.setOnShowListener(new DialogInterface.OnShowListener() {
+      public void onShow(DialogInterface _d)
+      {
+        d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(
+            new View.OnClickListener() {
+              public void onClick(View _v)
+              {
+                // A layout that can't be read would be silently replaced by
+                // the system layout.
+                String text = input.getText().toString();
+                String error = callback.validate(text);
+                if (error != null)
+                {
+                  input.setError(error);
+                  input.requestFocus();
+                  return;
+                }
+                callback.select(text);
+                d.dismiss();
+              }
+            });
+      }
+    });
+    d.show();
   }
 
   public interface Callback

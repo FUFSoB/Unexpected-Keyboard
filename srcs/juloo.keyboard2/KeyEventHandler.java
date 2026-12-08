@@ -150,6 +150,7 @@ public final class KeyEventHandler
           case CTRL:
           case ALT:
           case META:
+          case CAPS:
             _autocap.stop();
             break;
         }
@@ -442,6 +443,11 @@ public final class KeyEventHandler
             break;
           case META:
             sendMetaKey(KeyEvent.KEYCODE_META_LEFT, KeyEvent.META_META_LEFT_ON | KeyEvent.META_META_ON, down);
+            break;
+          case CAPS:
+            // Held like a physical Caps key. No meta flag: [META_CAPS_LOCK_ON]
+            // would make the app type capitals.
+            sendMetaKey(KeyEvent.KEYCODE_CAPS_LOCK, 0, down);
             break;
           default:
             break;

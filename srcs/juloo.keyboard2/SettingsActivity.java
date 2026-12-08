@@ -75,7 +75,11 @@ public class SettingsActivity extends PreferenceActivity
     findPreference("keyboard_height_landscape_unfolded").setEnabled(foldableDevice);
 
     if (!is_blur_available())
-      findPreference("blur_apps").setSummary(R.string.pref_blur_apps_unavailable);
+    {
+      Preference blur = findPreference("blur_apps");
+      blur.setSummary(R.string.pref_blur_apps_unavailable);
+      blur.setEnabled(false);
+    }
     // The keyboard reads a copy of the preferences, update it on every change.
     // [onStop] is not enough: on a tablet, this activity can stay visible next
     // to the app being typed in, in split screen or in a floating window.

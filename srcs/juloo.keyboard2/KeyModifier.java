@@ -64,7 +64,8 @@ public final class KeyModifier
     {
       case CTRL:
       case ALT:
-      case META: return apply_ctrl(k);
+      case META:
+      case CAPS: return apply_ctrl(k);
       case FN: return apply_fn(k);
       case GESTURE: return apply_gesture(k);
       case SHIFT: return apply_shift(k);
@@ -431,7 +432,7 @@ public final class KeyModifier
       case Modifier:
         switch (k.getModifier())
         {
-          case SHIFT: name = "capslock"; break;
+          case SHIFT: name = "shift_lock"; break;
         }
         break;
       case Keyevent:

@@ -139,6 +139,8 @@ public final class ClipboardHistoryService
   /** What is in the system clipboard if it's known. Images are known once
       they are copied. Not necessarily in the history. */
   Clip _current = null;
+  /** The image put in the system clipboard by [copy_to_system_clipboard]. */
+  String _own_copy = null;
   /** The screenshot just taken, suggested for pasting, or [null]. It's also
       in the history if it keeps it. See [ScreenshotWatcher]. */
   Clip _screenshot = null;
@@ -153,6 +155,8 @@ public final class ClipboardHistoryService
       @Override
       protected int sizeOf(String k, Bitmap b) { return b.getByteCount(); }
     };
+  /** Names of the images whose thumbnail is being loaded. */
+  final Set<String> _thumbnails_loading = new HashSet<String>();
   List<OnClipboardHistoryChange> _listeners =
     new ArrayList<OnClipboardHistoryChange>();
 
@@ -256,9 +260,12 @@ public final class ClipboardHistoryService
     changed();
   }
 
-  /** Move a pinned clip back to the top of the history. */
+  /** Move a pinned clip back to the top of the history. It stays pinned if
+      the history is off, it would be lost. */
   public synchronized void unpin(Clip clip)
   {
+    if (!Config.globalConfig().clipboard_history_enabled)
+      return;
     load_pinned();
     _pinned.remove(clip);
     save_pinned();
@@ -297,9 +304,11 @@ public final class ClipboardHistoryService
       the top, for the screenshots found after what was copied since. */
   synchronized void add_clip(Clip clip, boolean by_time)
   {
-    if (!Config.globalConfig().clipboard_history_enabled)
+    Config conf = Config.globalConfig();
+    if (!conf.clipboard_history_enabled || conf.clipboard_private())
       return;
-    if (clip.text != null && clip.text.isEmpty())
+    // Only spaces would show as an empty card.
+    if (clip.text != null && clip.text.trim().isEmpty())
       return;
     if (_history.size() > 0 && _history.get(0).same_content(clip))
       return;
@@ -545,6 +554,8 @@ public final class ClipboardHistoryService
     {
       ClipData data = new ClipData(clip.label(), new String[]{ clip.mime },
           new ClipData.Item(uri));
+      // It's already in the history or pinned, it shouldn't move.
+      _own_copy = clip.image;
       _cm.setPrimaryClip(data);
       Toast.makeText(_ctx, R.string.clipboard_image_not_accepted,
           Toast.LENGTH_SHORT).show();
@@ -561,12 +572,24 @@ public final class ClipboardHistoryService
     Bitmap b = _thumbnails.get(clip.image);
     if (b != null || _dir == null)
       return b;
+    // The same image is asked for again while it's loading, eg. when the
+    // history is shown again.
+    synchronized (_thumbnails_loading)
+    {
+      if (!_thumbnails_loading.add(clip.image))
+        return null;
+    }
     final File f = new File(_dir, clip.image);
     _io.execute(new Runnable() {
       public void run()
       {
+        Bitmap b = load_thumbnail(clip.image, f);
+        synchronized (_thumbnails_loading)
+        {
+          _thumbnails_loading.remove(clip.image);
+        }
         // Not called if the image can't be loaded, which could loop.
-        if (load_thumbnail(clip.image, f) != null && on_loaded != null)
+        if (b != null && on_loaded != null)
           _main.post(on_loaded);
       }
     });
@@ -739,7 +762,10 @@ public final class ClipboardHistoryService
         return;
       if (is_current)
         _current = c;
-      add_clip(c);
+      boolean own_copy = c.image.equals(_own_copy);
+      _own_copy = null;
+      if (!own_copy)
+        add_clip(c);
       return;
     }
     if (!can_copy_from(uri))

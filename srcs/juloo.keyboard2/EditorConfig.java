@@ -50,6 +50,9 @@ public final class EditorConfig
   public boolean autocorrect_allowed = true;
   // Whether typed words are allowed to be remembered. See [allows_learning].
   public boolean personalized_learning = true;
+  /** A private tab, see [is_incognito]. The clipboard is then off, see
+      [Config.clipboard_private]. */
+  public boolean incognito = false;
   /** Whether the device is locked, for example when replying to a
       notification from the lock screen. Whoever holds the device must not see
       what was typed or copied before. */
@@ -126,6 +129,7 @@ public final class EditorConfig
     should_show_candidates_view = CandidatesView.should_show(info);
     autocorrect_allowed = !is_address(info) && expects_autocorrect(info);
     personalized_learning = !locked && allows_learning(info);
+    incognito = is_incognito(info);
     composing_allowed = allows_composing(info);
   }
 
@@ -157,12 +161,36 @@ public final class EditorConfig
       || (t & InputType.TYPE_TEXT_FLAG_AUTO_CORRECT) != 0;
   }
 
-  /** The private mode the editor asks for, one of [Config.PRIVATE_*]: no
-      suggestions in passwords, no learning in private tabs. Shown on the
-      private mode key when it's above the one set by the user. */
+  /** Marker an app puts in [EditorInfo.privateImeOptions] when it asks for
+      no learning to receive the keys as typed, a terminal or a remote
+      desktop, rather than for privacy. */
+  public static final String NOT_INCOGNITO = "juloo.keyboard2.notIncognito";
+
+  /** A private tab: the editor asks for no learning, like every field of
+      Chrome's incognito tabs. Android has no other signal for it. Apps that
+      ask that for other reasons say so with [NOT_INCOGNITO]. */
+  static boolean is_incognito(EditorInfo info)
+  {
+    if ((info.imeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) == 0
+        || (info.inputType & InputType.TYPE_MASK_CLASS) == InputType.TYPE_NULL)
+      return false;
+    if (info.privateImeOptions != null)
+      for (String o : info.privateImeOptions.split(","))
+        if (o.trim().equals(NOT_INCOGNITO))
+          return false;
+    return true;
+  }
+
+  /** What the editor lets the keyboard remember, as a level of the private
+      mode, one of [Config.PRIVATE_*]. Nothing in incognito fields: neither
+      what is typed nor what is copied. What is typed is not remembered in
+      passwords, terminals, fields without suggestions and on the lock
+      screen, see [allows_learning]. Shown on the private mode key when it's
+      above the level set by the user, so that the key always tells whether
+      what is typed is remembered. */
   public int private_mode()
   {
-    if (!should_show_candidates_view)
+    if (incognito)
       return Config.PRIVATE_FULL;
     if (!personalized_learning)
       return Config.PRIVATE_NO_LEARNING;

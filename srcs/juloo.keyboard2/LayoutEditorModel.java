@@ -392,16 +392,16 @@ final class LayoutEditorModel
 
   void assign(SlotInfo si, LayoutOverrides.Value v)
   {
-    push_undo();
+    String before = overrides.serialize();
     set(si.slot, v);
-    commit();
+    changed(before);
   }
 
   void restore(SlotInfo si)
   {
-    push_undo();
+    String before = overrides.serialize();
     overrides.remove(si.slot);
-    commit();
+    changed(before);
   }
 
   /** Move the value of [src] to [dst]. The value of [dst] goes to [src],
@@ -412,19 +412,19 @@ final class LayoutEditorModel
     LayoutOverrides.Value vd = value_of(dst);
     if (vs == null || dst.slot == null || src.slot.equals(dst.slot))
       return false;
-    push_undo();
+    String before = overrides.serialize();
     set(dst.slot, vs);
     // Swap. A key added automatically is not added again once it's placed,
     // its position gets the value of [dst].
     if (!copy && vd != null)
       set(src.slot, vd);
-    commit();
+    changed(before);
     return true;
   }
 
   /** Read the changes again, they might have been changed by another
-      activity. Returns whether they changed. The undo history is then
-      forgotten. */
+      activity. Returns whether they changed. The change made by the other
+      activity can be undone like the others. */
   boolean reload()
   {
     String cur = overrides.serialize();
@@ -433,8 +433,7 @@ final class LayoutEditorModel
     if (o.serialize().equals(cur))
       return false;
     set_overrides(o);
-    undo_stack.clear();
-    redo_stack.clear();
+    push_undo(cur);
     compose();
     return true;
   }
@@ -495,9 +494,9 @@ final class LayoutEditorModel
 
   void reset_target()
   {
-    push_undo();
+    String before = overrides.serialize();
     overrides.clear(target);
-    commit();
+    changed(before);
   }
 
   boolean undo()
@@ -537,7 +536,23 @@ final class LayoutEditorModel
 
   void push_undo()
   {
-    undo_stack.add(overrides.serialize());
+    push_undo(overrides.serialize());
+  }
+
+  /** A change was made from the state [before]. Nothing is remembered for
+      undo if it didn't change anything, eg. choosing the key that is already
+      there. */
+  void changed(String before)
+  {
+    if (before.equals(overrides.serialize()))
+      return;
+    push_undo(before);
+    commit();
+  }
+
+  void push_undo(String state)
+  {
+    undo_stack.add(state);
     redo_stack.clear();
     // Keep the memory bounded.
     if (undo_stack.size() > 200)

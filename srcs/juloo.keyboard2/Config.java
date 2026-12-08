@@ -48,6 +48,8 @@ public final class Config
   public float swipe_dist_px;
   public float slide_step_px;
   public boolean suggestions_enabled;
+  /** The setting, [suggestions_enabled] is also [false] in private mode. */
+  public boolean suggestions_pref;
   public boolean suggestions_add_space;
   /** Percentage of the height of a keyboard row. */
   public int suggestions_height;
@@ -224,7 +226,7 @@ public final class Config
     vibrate_custom = _prefs.getBoolean("vibrate_custom", false);
     vibrate_duration = _prefs.getInt("vibrate_duration", 20);
     longPressTimeout = _prefs.getInt("longpress_timeout", 600);
-    longPressInterval = _prefs.getInt("longpress_interval", 65);
+    longPressInterval = _prefs.getInt("longpress_interval", 25);
     keyrepeat_enabled = _prefs.getBoolean("keyrepeat_enabled", true);
     margin_bottom = get_dip_pref_oriented(dm, "margin_bottom", 7, 3);
     key_vertical_margin = get_dip_pref(dm, "key_vertical_margin", 1.5f) / 100;
@@ -373,6 +375,17 @@ public final class Config
     return private_mode_app != null && private_mode_app.forced;
   }
 
+  /** What is copied and the screenshots are not saved, like in Gboard's
+      incognito mode. What was saved before stays usable. In private tabs, see
+      [EditorConfig.is_incognito], and at [PRIVATE_FULL], where nothing is
+      remembered. Not at [PRIVATE_NO_LEARNING], which only concerns the typed
+      words. Stays so after the keyboard is hidden: what is copied then likely
+      comes from the same app. */
+  public boolean clipboard_private()
+  {
+    return private_mode >= PRIVATE_FULL || editor_config.incognito;
+  }
+
   void update_private_mode()
   {
     if (private_mode_app == null)
@@ -381,8 +394,8 @@ public final class Config
       private_mode = private_mode_app.level;
     else
       private_mode = Math.max(private_mode_user, private_mode_app.level);
-    suggestions_enabled = _prefs.getBoolean("suggestions", true)
-      && private_mode < PRIVATE_FULL;
+    suggestions_pref = _prefs.getBoolean("suggestions", true);
+    suggestions_enabled = suggestions_pref && private_mode < PRIVATE_FULL;
   }
 
   public void set_clipboard_history_enabled(boolean e)

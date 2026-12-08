@@ -329,7 +329,12 @@ public class Keyboard2 extends InputMethodService
     ClipboardHistoryService clipboard = ClipboardHistoryService.instance();
     if (clipboard != null)
       clipboard.add_on_clipboard_history_change(_clipboard_listener);
-    _foldStateTracker.setChangedCallback(() -> { refresh_config(); });
+    // The layout can depend on the width, see [refresh_config].
+    _foldStateTracker.setChangedCallback(() -> {
+      refresh_config();
+      _keyboard_layout_view.setKeyboard(current_layout());
+      _keyeventhandler.refresh_ime();
+    });
   }
 
   /** An image or a screenshot copied in the background can be suggested. */
@@ -631,7 +636,11 @@ public class Keyboard2 extends InputMethodService
 
   private boolean should_show_candidates_view()
   {
-    return should_show_suggestions() && !layout_is_split();
+    // Kept in every editor, even without suggestions: the keyboard doesn't
+    // change height between a name and a password field. It shows then
+    // whether what is typed is remembered.
+    return (_config.suggestions_pref || is_japanese_layout())
+      && !layout_is_split();
   }
 
   private void refresh_candidates_view()
@@ -824,10 +833,13 @@ public class Keyboard2 extends InputMethodService
       clipboard.clear_expired();
       // What was copied while the device was locked couldn't be read.
       clipboard.unlocked();
-      clipboard.set_shown(true);
       clipboard.screenshot(); // Forget an old screenshot.
     }
     refresh_config();
+    // After [refresh_config], screenshots are not looked for in private mode,
+    // which depends on the app.
+    if (clipboard != null)
+      clipboard.set_shown(true);
     _currentSpecialLayout = refresh_special_layout();
     _keyboard_layout_view.setKeyboard(current_layout());
     _keyeventhandler.started();
@@ -835,7 +847,12 @@ public class Keyboard2 extends InputMethodService
     // Avoid detaching the view when it is already visible, which happens when
     // the editor restarts the input while typing. This can be seen as a flicker
     // when the keyboard is transparent.
-    if (!_keyboard_container_view.isAttachedToWindow())
+    // The emoji or clipboard pane stays open when the input restarts, which
+    // happens after inserting an emoji or pasting in some apps.
+    boolean pane_shown = restarting
+      && ((_emojiPane != null && _emojiPane.isAttachedToWindow())
+          || (_clipboard_pane != null && _clipboard_pane.isAttachedToWindow()));
+    if (!pane_shown && !_keyboard_container_view.isAttachedToWindow())
       setInputView(_keyboard_container_view);
     Logs.debug_startup_input_view(info, _config);
   }
@@ -966,8 +983,20 @@ public class Keyboard2 extends InputMethodService
   }
 
   @Override
-  public void onSharedPreferenceChanged(SharedPreferences _prefs, String _key)
+  public void onSharedPreferenceChanged(SharedPreferences _prefs, String key)
   {
+    // Written by the keyboard itself, which is already up to date. Refreshing
+    // would drop the keys being pressed, the first key typed after switching
+    // layout writes them.
+    if (key != null)
+      switch (key)
+      {
+        case "current_layout_portrait":
+        case "current_layout_landscape":
+        case "recent_layouts_portrait":
+        case "recent_layouts_landscape":
+          return;
+      }
     refresh_config();
     _keyboard_layout_view.setKeyboard(current_layout());
     _keyeventhandler.refresh_ime();
@@ -1104,7 +1133,7 @@ public class Keyboard2 extends InputMethodService
           setSpecialLayout(loadNumpad(R.xml.greekmath));
           break;
 
-        case CAPS_LOCK:
+        case SHIFT_LOCK:
           set_shift_state(true, true);
           break;
 
@@ -1146,13 +1175,26 @@ public class Keyboard2 extends InputMethodService
       // The level for this app is set in the settings.
       if (_config.private_mode_forced())
       {
-        Toast.makeText(Keyboard2.this, R.string.private_mode_forced,
-            Toast.LENGTH_SHORT).show();
+        show_status(getString(R.string.private_mode_forced));
         return;
       }
       _config.set_private_mode(level);
       _keyeventhandler.suggestions_changed();
       _keyboard_layout_view.invalidate();
+      // The level shows on the key and in the suggestion bar, tapping the
+      // symbol in the bar explains it.
+    }
+
+    /** A short explanation in the suggestion bar. Toasts are not shown for
+        input methods on recent Android versions. */
+    void show_status(String msg)
+    {
+      if (_candidates_view.getVisibility() == View.VISIBLE)
+        _candidates_view.show_message(msg);
+      else if (_suggestions_grid.getVisibility() == View.VISIBLE)
+        _suggestions_grid.show_message(msg);
+      else
+        Toast.makeText(Keyboard2.this, msg, Toast.LENGTH_SHORT).show();
     }
 
     public void set_shift_state(boolean state, boolean lock)

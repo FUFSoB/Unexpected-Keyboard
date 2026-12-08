@@ -77,8 +77,20 @@ public class EmojiGridView extends GridView
     super.onDetachedFromWindow();
   }
 
+  /** The group shown, see [setEmojiGroup]. */
+  int _group = 0;
+  /** Called when the group shown changes, to show which one it is. */
+  Runnable _on_group_change = null;
+
+  public int current_group() { return _group; }
+
+  public void set_on_group_change(Runnable r) { _on_group_change = r; }
+
   public void setEmojiGroup(int group)
   {
+    _group = group;
+    if (_on_group_change != null)
+      _on_group_change.run();
     dismiss_variants();
     _apply_tones = group != GROUP_LAST_USE;
     _emojiArray = _apply_tones ? Emoji.getEmojisByGroup(group) : getLastEmojis();

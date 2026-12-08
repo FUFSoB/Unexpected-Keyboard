@@ -36,6 +36,34 @@ public class EmojiGroupButtonsBar extends LinearLayout
           EditorConfig.is_device_locked(getContext()) ? GONE : VISIBLE);
   }
 
+  @Override
+  protected void onAttachedToWindow()
+  {
+    super.onAttachedToWindow();
+    final EmojiGridView grid = get_emoji_grid();
+    if (grid == null)
+      return;
+    grid.set_on_group_change(new Runnable() {
+      public void run() { show_current_group(grid.current_group()); }
+    });
+    show_current_group(grid.current_group());
+  }
+
+  /** The buttons of the other groups are dimmed. */
+  void show_current_group(int group)
+  {
+    for (int i = 0; i < getChildCount(); i++)
+    {
+      View v = getChildAt(i);
+      if (v instanceof EmojiGroupButton)
+      {
+        boolean current = ((EmojiGroupButton)v)._group_id == group;
+        v.setAlpha(current ? 1.f : 0.5f);
+        v.setSelected(current);
+      }
+    }
+  }
+
   void add_group(int id, String symbol)
   {
     addView(this.new EmojiGroupButton(getContext(), id, symbol),

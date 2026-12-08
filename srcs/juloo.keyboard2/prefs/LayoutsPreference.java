@@ -199,7 +199,9 @@ public class LayoutsPreference extends ListGroupPreference<LayoutsPreference.Lay
             }
             catch (Exception e)
             {
-              return e.getMessage();
+              // [null] would mean that the layout is valid.
+              String m = e.getMessage();
+              return (m != null) ? m : e.toString();
             }
           }
         });

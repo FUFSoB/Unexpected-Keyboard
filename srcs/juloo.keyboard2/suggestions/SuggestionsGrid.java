@@ -121,6 +121,9 @@ public class SuggestionsGrid extends ScrollView
   void pack()
   {
     Suggestions s = _suggestions;
+    // A message is shown.
+    if (s == null)
+      return;
     boolean open = _emoji_list_open;
     List<String> words = new ArrayList<String>();
     // Index in [words] of the item that opens or closes the emoji list.
@@ -203,8 +206,13 @@ public class SuggestionsGrid extends ScrollView
       r.removeAllViews();
     TextView v = item(0);
     SuggestionItem.bind(v, msg, false);
-    // Not a suggestion, clicking does nothing.
+    // Not a suggestion, clicking does nothing. The item might have opened the
+    // emoji list.
     v.setTag(null);
+    v.setOnLongClickListener(null);
+    v.setLongClickable(false);
+    if (v instanceof SuggestionItem.Item)
+      ((SuggestionItem.Item)v).set_more_marker(false);
     LinearLayout.LayoutParams p = (LinearLayout.LayoutParams)v.getLayoutParams();
     p.weight = 1.f;
     row(0).addView(v, p);

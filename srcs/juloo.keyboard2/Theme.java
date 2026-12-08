@@ -245,10 +245,11 @@ public class Theme
     static Paint init_border_paint(Config config, float border_width, int color)
     {
       Paint p = new Paint();
-      p.setAlpha(config.keyOpacity);
       p.setStyle(Paint.Style.STROKE);
       p.setStrokeWidth(border_width);
+      // After [setColor], which replaces the alpha.
       p.setColor(color);
+      p.setAlpha(Color.alpha(color) * config.keyOpacity / 255);
       return p;
     }
 

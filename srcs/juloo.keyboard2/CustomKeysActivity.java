@@ -9,6 +9,7 @@ import android.content.SharedPreferences;
 import android.content.res.Resources;
 import android.content.res.TypedArray;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.preference.PreferenceManager;
@@ -27,6 +28,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -67,6 +69,8 @@ public class CustomKeysActivity extends Activity
   LinearLayout _banner;
   TextView _banner_text;
   LinearLayout _list;
+  /** Contains [_details], the settings of the selected key. */
+  LinearLayout _details_box;
   LinearLayout _details;
   /** [CustomKey.id] of the selected key, [null] if none. */
   String _selected = null;
@@ -221,9 +225,9 @@ public class CustomKeysActivity extends Activity
     _preview_box = new LinearLayout(this);
     _preview_box.setOrientation(LinearLayout.VERTICAL);
     root.addView(_preview_box, match());
-    _details = new LinearLayout(this);
-    _details.setOrientation(LinearLayout.VERTICAL);
-    root.addView(_details, match());
+    _details_box = new LinearLayout(this);
+    _details_box.setOrientation(LinearLayout.VERTICAL);
+    root.addView(_details_box, match());
     build_tabs();
     build_previews();
     return outer;
@@ -234,6 +238,17 @@ public class CustomKeysActivity extends Activity
   {
     _mode = MODE_NONE;
     _new_key = null;
+  }
+
+  /** Back cancels like the banner's Cancel button, a key that was just added
+      would otherwise stay. */
+  @Override
+  public void onBackPressed()
+  {
+    if (_mode != MODE_NONE)
+      cancel_mode();
+    else
+      super.onBackPressed();
   }
 
   /** The Cancel button of the banner: a key that was just added and not
@@ -373,8 +388,12 @@ public class CustomKeysActivity extends Activity
   {
     invalidateOptionsMenu();
     for (Preview p : _shown)
+    {
       if (p.model != _model)
         p.model.follow(_model);
+      // The layout might change size.
+      p.view.refresh();
+    }
     refresh_selection();
   }
 
@@ -391,7 +410,6 @@ public class CustomKeysActivity extends Activity
     {
       p.view.set_highlight(_selected);
       p.view.set_insert_mode(_mode == MODE_PLACING);
-      p.view.refresh();
       String st = preview_status(p.model, ck);
       p.status.setText(st);
       p.status.setVisibility(st.isEmpty() ? View.GONE : View.VISIBLE);
@@ -401,8 +419,72 @@ public class CustomKeysActivity extends Activity
       _banner_text.setText(getString(_mode == MODE_PLACING
             ? R.string.custom_keys_placing : R.string.custom_keys_copying,
             key_text(ck)));
-    build_list();
-    build_details(ck);
+    // Rebuilding the list and the details is slow, it's not done when only
+    // the selection changed.
+    String content = _model.target + "\n" + _model.overrides.serialize();
+    if (content.equals(_list_content))
+      show_selection_in_list();
+    else
+    {
+      build_list();
+      _details_cache.clear();
+    }
+    String details = _selected + "\n" + content;
+    if (!details.equals(_details_content))
+      show_details(ck, details);
+    _list_content = content;
+    _details_content = details;
+  }
+
+  /** What [_list] and [_details] show, see [refresh_selection]. */
+  String _list_content = null;
+  String _details_content = null;
+  /** The rows of [_list] by [CustomKey.id] and their usual background. */
+  final Map<String, View> _list_rows = new HashMap<String, View>();
+  final Map<String, Drawable> _list_rows_bg = new HashMap<String, Drawable>();
+
+  /** The details of the keys selected recently, they are shown again when
+      selected again if nothing changed since. */
+  static final class CachedDetails
+  {
+    final CustomKey key;
+    final String content;
+    final LinearLayout view;
+    CachedDetails(CustomKey k, String c, LinearLayout v)
+    { key = k; content = c; view = v; }
+  }
+  final List<CachedDetails> _details_cache = new ArrayList<CachedDetails>();
+
+  void show_details(CustomKey ck, String content)
+  {
+    _details_box.removeAllViews();
+    if (ck == null)
+      return;
+    LinearLayout v = null;
+    for (CachedDetails c : _details_cache)
+      // The views refer to [ck], which is replaced by undo.
+      if (c.key == ck && c.content.equals(content))
+        v = c.view;
+    if (v == null)
+    {
+      v = new LinearLayout(this);
+      v.setOrientation(LinearLayout.VERTICAL);
+      _details = v;
+      build_details(ck);
+      _details_cache.add(new CachedDetails(ck, content, v));
+      if (_details_cache.size() > 4)
+        _details_cache.remove(0);
+    }
+    _details = v;
+    _details_box.addView(v, match());
+  }
+
+  void show_selection_in_list()
+  {
+    for (Map.Entry<String, View> e : _list_rows.entrySet())
+      e.getValue().setBackground(e.getKey().equals(_selected)
+          ? rounded(LayoutEditorView.with_alpha(_accent, 0.12f), 0)
+          : _list_rows_bg.get(e.getKey()));
   }
 
   /** The next tap on a preview places the key or copies swipes. The
@@ -441,12 +523,16 @@ public class CustomKeysActivity extends Activity
   void build_list()
   {
     _list.removeAllViews();
+    _list_rows.clear();
+    _list_rows_bg.clear();
     add_header(_list, R.string.custom_keys_list_title);
     List<CustomKey> keys = _model.overrides.custom_keys;
     for (final CustomKey ck : keys)
     {
       View row = add_row(_list, key_text(ck), placement_text(ck, ck.place)
           + "\n" + layouts_summary(ck), ck.center());
+      _list_rows.put(ck.id, row);
+      _list_rows_bg.put(ck.id, row.getBackground());
       if (ck.id.equals(_selected))
         row.setBackground(rounded(LayoutEditorView.with_alpha(_accent, 0.12f), 0));
       row.setOnClickListener(v -> {

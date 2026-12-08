@@ -508,6 +508,11 @@ public class Keyboard2View extends View
           return _theme.lockedColor;
         return _theme.activatedColor;
       }
+      // Another value of the key is pressed or latched, eg. Shift with the
+      // private mode key in a corner: the private mode stays visible.
+      int private_color = private_mode_color(k);
+      if (private_color != 0)
+        return private_color;
       return _theme.pressedColor;
     }
     int private_color = private_mode_color(k);
@@ -523,7 +528,7 @@ public class Keyboard2View extends View
   }
 
   static final int PRIVATE_NO_LEARNING_COLOR = 0xFFFBC02D;
-  static final int PRIVATE_FULL_COLOR = 0xFFE53935;
+  public static final int PRIVATE_FULL_COLOR = 0xFFE53935;
 
   /** The color of the private mode key [k], depending on the level in the
       current app or asked by the editor if higher, see [Config.private_mode].
@@ -539,14 +544,20 @@ public class Keyboard2View extends View
       case PRIVATE_MODE: case PRIVATE_MODE_FULL: break;
       default: return 0;
     }
-    int user = _config.private_mode_user;
-    int level = Math.max(_config.private_mode,
-        _config.editor_config.private_mode());
+    return private_mode_color(_config, _theme.colorKey);
+  }
+
+  /** The color of the private mode in the current editor, also shown in the
+      suggestion bar. [color_key] is the background of the keys. */
+  public static int private_mode_color(Config conf, int color_key)
+  {
+    int user = conf.private_mode_user;
+    int level = Math.max(conf.private_mode, conf.editor_config.private_mode());
     int c = (level == Config.PRIVATE_FULL) ? PRIVATE_FULL_COLOR
       : (level == Config.PRIVATE_NO_LEARNING) ? PRIVATE_NO_LEARNING_COLOR : 0;
-    if (c == 0 || (!_config.private_mode_forced() && user >= level))
+    if (c == 0 || (!conf.private_mode_forced() && user >= level))
       return c;
-    return blend_colors(c, _theme.colorKey, 0.45f);
+    return blend_colors(c, color_key, 0.45f);
   }
 
   /** [a] mixed with [b] in proportion [r] of [b]. */

@@ -24,6 +24,7 @@
     <string name="pref_keyboard_opacity">Adjust keyboard background opacity</string>
     <string name="pref_opaque_apps_title">Opaque background in some apps</string>
     <string name="pref_apps_search">Search</string>
+    <string name="pref_apps_none_found">No apps found</string>
     <string name="pref_blur_apps_title">Blurred background in some apps</string>
     <string name="pref_blur_apps_summary">Blur what is behind the transparent keyboard. Requires Android 12 and a device that supports it.</string>
     <string name="pref_blur_apps_unavailable">Not available right now: blur needs Android 12, a device that supports it, and power saving mode to be off.</string>
@@ -64,16 +65,22 @@
     <string name="pref_private_mode_apps_summary">The lowest private mode level in an app, or the only one: the private mode key then changes nothing there. Password fields and private tabs still turn suggestions or learning off.</string>
     <string name="pref_private_mode_apps_default">Default</string>
     <string name="pref_private_mode_apps_min_no_learning">At least: words not remembered</string>
-    <string name="pref_private_mode_apps_min_full">At least: no suggestions</string>
+    <string name="pref_private_mode_apps_min_full">At least: nothing remembered, no suggestions</string>
     <string name="pref_private_mode_apps_only_off">Always: off</string>
     <string name="pref_private_mode_apps_only_no_learning">Always: words not remembered</string>
-    <string name="pref_private_mode_apps_only_full">Always: no suggestions</string>
+    <string name="pref_private_mode_apps_only_full">Always: nothing remembered, no suggestions</string>
     <string name="pref_private_mode_apps_min_no_learning_short">≥ not remembered</string>
-    <string name="pref_private_mode_apps_min_full_short">≥ no suggestions</string>
+    <string name="pref_private_mode_apps_min_full_short">≥ nothing remembered</string>
     <string name="pref_private_mode_apps_only_off_short">= off</string>
     <string name="pref_private_mode_apps_only_no_learning_short">= not remembered</string>
-    <string name="pref_private_mode_apps_only_full_short">= no suggestions</string>
-    <string name="private_mode_forced">The private mode for this app is set in the settings</string>
+    <string name="pref_private_mode_apps_only_full_short">= nothing remembered</string>
+    <string name="private_mode_forced">Set for this app in the settings</string>
+    <string name="private_mode_incognito_field">Incognito field: nothing is remembered</string>
+    <string name="private_mode_field_no_learning">This field: what is typed is not remembered</string>
+    <string name="private_mode_status">Private mode: no suggestions, nothing remembered</string>
+    <string name="private_mode_status_no_learning">Private mode: what is typed is not remembered</string>
+    <string name="private_mode_app_full">App rule: no suggestions, nothing remembered</string>
+    <string name="private_mode_app_no_learning">App rule: what is typed is not remembered</string>
     <string name="learned_word_forgotten">Forgot \"%s\"</string>
     <string name="forget_learned_words_confirm">Forget the words and emoji learned from typing?</string>
     <string name="forget_learned_words_done">Learned words forgotten</string>
@@ -219,12 +226,14 @@
     <string name="clipboard_remove_confirmed">Yes</string>
     <string name="clipboard_clear_history">Clear the history</string>
     <string name="clipboard_clear_history_confirm">Clear the clipboard history?</string>
+    <string name="clipboard_history_off_confirm">Stop remembering what is copied and clear the history?</string>
     <string name="clipboard_image">Image</string>
     <string name="clipboard_screenshot">Screenshot</string>
     <string name="clipboard_history_toggle">Remember what is copied</string>
     <string name="clipboard_options">Clipboard history options</string>
     <string name="clipboard_history_empty">Copied text and images will appear here</string>
     <string name="clipboard_history_off">The clipboard history is off</string>
+    <string name="clipboard_history_heading_private">Not saving in private mode</string>
     <string name="clipboard_history_locked">Unlock the device to see the clipboard history</string>
     <string name="clipboard_pin">Pin</string>
     <string name="clipboard_unpin">Unpin</string>
@@ -276,6 +285,10 @@
     <!-- Moving the keys of the layouts, see LayoutEditorActivity. -->
     <string name="pref_layout_overrides_title">Move keys</string>
     <string name="pref_layout_overrides_summary">Put functions and symbols where they are convenient on each layout</string>
+    <plurals name="pref_apps_chosen">
+        <item quantity="one">%d app chosen</item>
+        <item quantity="other">%d apps chosen</item>
+    </plurals>
     <plurals name="layout_overrides_changes">
         <item quantity="one">%d change</item>
         <item quantity="other">%d changes</item>

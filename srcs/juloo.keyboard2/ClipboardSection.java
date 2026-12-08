@@ -139,8 +139,16 @@ public final class ClipboardSection extends LinearLayout
           ColorStateList.valueOf(_label_color));
     menu_item(content, remember, R.string.clipboard_history_toggle, v -> {
       popup.dismiss();
-      ClipboardHistoryService.set_history_enabled(!enabled);
-      update();
+      // Turning it off clears the history.
+      if (enabled && _service != null
+          && !_service.clear_expired_and_get_history().isEmpty())
+        confirm(anchor, R.string.clipboard_history_off_confirm,
+            () -> ClipboardHistoryService.set_history_enabled(false));
+      else
+      {
+        ClipboardHistoryService.set_history_enabled(!enabled);
+        update();
+      }
     });
     menu_item(content, new TextView(ctx), R.string.clipboard_clear_history,
         v -> {
@@ -181,10 +189,16 @@ public final class ClipboardSection extends LinearLayout
   {
     if (_service == null)
       return;
+    confirm(v, R.string.clipboard_clear_history_confirm,
+        () -> _service.clear_history());
+  }
+
+  void confirm(View v, int title, final Runnable on_confirmed)
+  {
     AlertDialog d = Utils.ime_dialog_builder(getContext())
-      .setTitle(R.string.clipboard_clear_history_confirm)
+      .setTitle(title)
       .setPositiveButton(R.string.clipboard_remove_confirmed,
-          (_dialog, _which) -> _service.clear_history())
+          (_dialog, _which) -> on_confirmed.run())
       .setNegativeButton(android.R.string.cancel, null)
       .create();
     Utils.show_dialog_on_ime(d, v.getWindowToken());
@@ -224,6 +238,12 @@ public final class ClipboardSection extends LinearLayout
     List<Clip> clips = Collections.emptyList();
     // Whoever holds the locked device must not see what was copied.
     boolean locked = EditorConfig.is_device_locked(getContext());
+    // In private mode, what is copied is not saved, what was saved before
+    // stays usable, like in Gboard's incognito mode.
+    boolean priv = Config.globalConfig().clipboard_private();
+    if (!_pinned)
+      _heading.setText(priv ? R.string.clipboard_history_heading_private
+          : R.string.clipboard_history_heading);
     if (_menu_button != null)
       _menu_button.setVisibility(locked ? GONE : VISIBLE);
     if (_service != null && !locked)
@@ -270,7 +290,11 @@ public final class ClipboardSection extends LinearLayout
     else
     {
       TextView t = new TextView(ctx);
-      t.setText(clip.text.trim());
+      // At most 5 lines are shown, a long text would make the history slow.
+      String text = clip.text;
+      if (text.length() > 1000)
+        text = text.substring(0, 1000);
+      t.setText(text.trim());
       t.setTextColor(_label_color);
       t.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
       t.setMaxLines(5);
@@ -297,7 +321,16 @@ public final class ClipboardSection extends LinearLayout
       card.addView(pin, lp);
     }
     card.setOnClickListener(new View.OnClickListener() {
-      public void onClick(View v) { ClipboardHistoryService.paste(clip); }
+      public void onClick(View v)
+      {
+        // The entry might have expired while the history was shown.
+        if (!_pinned && _service != null && !is_in_history(clip))
+        {
+          update();
+          return;
+        }
+        ClipboardHistoryService.paste(clip);
+      }
     });
     card.setOnLongClickListener(new View.OnLongClickListener() {
       public boolean onLongClick(View v) { show_actions(v, clip); return true; }
@@ -305,20 +338,36 @@ public final class ClipboardSection extends LinearLayout
     return card;
   }
 
-  View make_image(Clip clip)
+  boolean is_in_history(Clip clip)
+  {
+    for (Clip c : _service.clear_expired_and_get_history())
+      if (c.same_content(clip))
+        return true;
+    return false;
+  }
+
+  View make_image(final Clip clip)
   {
     final AspectImageView iv = new AspectImageView(getContext(), dp(56),
         dp(180));
     iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
     iv.setContentDescription(getContext().getString(R.string.clipboard_image));
+    // Only this image is updated once loaded, updating the whole history
+    // would load the other images again.
     Bitmap b = (_service == null) ? null : _service.thumbnail(clip,
         new Runnable() {
-          public void run() { update(); }
+          public void run()
+          {
+            Bitmap loaded = _service.thumbnail(clip, null);
+            if (loaded != null)
+              iv.setImageBitmap(loaded);
+          }
         });
     if (b != null)
       iv.setImageBitmap(b);
     else
-      iv.setImageDrawable(new ColorDrawable(0));
+      iv.setImageDrawable(
+          new ColorDrawable((_sublabel_color & 0x00ffffff) | 0x20000000));
     return iv;
   }
 
@@ -326,16 +375,21 @@ public final class ClipboardSection extends LinearLayout
   {
     if (_service == null)
       return;
-    String[] items = new String[]{
+    // A clip unpinned while the history is off would be lost.
+    final boolean can_move = !_pinned
+      || Config.globalConfig().clipboard_history_enabled;
+    final String delete = getContext().getString(R.string.clipboard_delete);
+    String[] items = can_move ? new String[]{
       getContext().getString(_pinned ? R.string.clipboard_unpin
           : R.string.clipboard_pin),
-      getContext().getString(R.string.clipboard_delete),
-    };
+      delete,
+    } : new String[]{ delete };
+    final View anchor = v;
     AlertDialog d = Utils.ime_dialog_builder(getContext())
       .setItems(items, new DialogInterface.OnClickListener() {
         public void onClick(DialogInterface _d, int which)
         {
-          if (which == 0)
+          if (can_move && which == 0)
           {
             if (_pinned)
               _service.unpin(clip);
@@ -343,7 +397,9 @@ public final class ClipboardSection extends LinearLayout
               _service.pin(clip);
           }
           else if (_pinned)
-            _service.delete_pinned(clip);
+            // Pinned clips are kept on purpose.
+            confirm(anchor, R.string.clipboard_remove_confirm,
+                () -> _service.delete_pinned(clip));
           else
             _service.remove_history_entry(clip);
         }

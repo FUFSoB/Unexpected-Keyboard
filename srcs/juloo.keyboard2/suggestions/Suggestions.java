@@ -218,7 +218,7 @@ public final class Suggestions
     if (!_enabled)
       return;
     clear();
-    if (_clipboard != null && !_config.editor_config.device_locked)
+    if (_clipboard != null && clipboard_allowed())
     {
       if (word.isEmpty())
         _clipboard_label = _clipboard.label();
@@ -239,6 +239,13 @@ public final class Suggestions
     _callback.set_suggestions(this);
   }
 
+  /** Not on the lock screen. In private mode, what was copied can still be
+      pasted, it's only not saved. */
+  boolean clipboard_allowed()
+  {
+    return !_config.editor_config.device_locked;
+  }
+
   /** Show the conversion candidates of an input method, such as Japanese
       kanji for the typed reading, in place of the word suggestions.
       [selected] is the candidate currently in the text or [null]. The
@@ -246,7 +253,7 @@ public final class Suggestions
   public void set_conversion(List<String> candidates, String selected)
   {
     clear();
-    if (_clipboard != null && !_config.editor_config.device_locked)
+    if (_clipboard != null && clipboard_allowed())
     {
       if (candidates.isEmpty())
         _clipboard_label = _clipboard.label();

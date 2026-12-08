@@ -22,6 +22,7 @@
     <string name="pref_keyboard_opacity">Изменить прозрачность фона</string>
     <string name="pref_opaque_apps_title">Непрозрачный фон в приложениях</string>
     <string name="pref_apps_search">Поиск</string>
+    <string name="pref_apps_none_found">Приложения не найдены</string>
     <string name="pref_blur_apps_title">Размытый фон в приложениях</string>
     <string name="pref_blur_apps_summary">Размывать то, что под прозрачной клавиатурой. Нужен Android 12 и поддержка устройством.</string>
     <string name="pref_blur_apps_unavailable">Сейчас недоступно: размытие требует Android 12, поддержки устройством и выключенного энергосбережения.</string>
@@ -137,15 +138,17 @@
     <string name="key_descr_nnbsp">Узкий неразрывный пробел</string>
     <string name="clipboard_history_heading">Недавно скопированное</string>
     <string name="clipboard_pin_heading">Закреплено</string>
-    <string name="clipboard_remove_confirm">Удалить этот буфер обмена?</string>
+    <string name="clipboard_remove_confirm">Удалить эту запись?</string>
     <string name="clipboard_remove_confirmed">Да</string>
     <string name="clipboard_clear_history">Очистить историю</string>
     <string name="clipboard_clear_history_confirm">Очистить историю буфера обмена?</string>
+    <string name="clipboard_history_off_confirm">Перестать запоминать скопированное и очистить историю?</string>
     <string name="clipboard_image">Изображение</string>
     <string name="clipboard_screenshot">Скриншот</string>
     <string name="clipboard_history_toggle">Запоминать скопированное</string>
     <string name="clipboard_history_empty">Здесь появятся скопированные текст и изображения</string>
     <string name="clipboard_history_off">История буфера обмена выключена</string>
+    <string name="clipboard_history_heading_private">Не сохраняется в приватном режиме</string>
     <string name="clipboard_history_locked">Разблокируйте устройство, чтобы увидеть историю буфера обмена</string>
     <string name="clipboard_pin">Закрепить</string>
     <string name="clipboard_unpin">Открепить</string>
@@ -220,16 +223,22 @@
     <string name="pref_private_mode_apps_summary">Наименьший уровень приватного режима в приложении или единственный: тогда клавиша приватного режима там ничего не меняет. Поля паролей и приватные вкладки по-прежнему отключают подсказки или запоминание.</string>
     <string name="pref_private_mode_apps_default">По умолчанию</string>
     <string name="pref_private_mode_apps_min_no_learning">Не ниже: слова не запоминаются</string>
-    <string name="pref_private_mode_apps_min_full">Не ниже: без подсказок</string>
+    <string name="pref_private_mode_apps_min_full">Не ниже: ничего не запоминается, без подсказок</string>
     <string name="pref_private_mode_apps_only_off">Всегда: выключен</string>
     <string name="pref_private_mode_apps_only_no_learning">Всегда: слова не запоминаются</string>
-    <string name="pref_private_mode_apps_only_full">Всегда: без подсказок</string>
+    <string name="pref_private_mode_apps_only_full">Всегда: ничего не запоминается, без подсказок</string>
     <string name="pref_private_mode_apps_min_no_learning_short">≥ не запоминать</string>
-    <string name="pref_private_mode_apps_min_full_short">≥ без подсказок</string>
+    <string name="pref_private_mode_apps_min_full_short">≥ ничего не запоминать</string>
     <string name="pref_private_mode_apps_only_off_short">= выключен</string>
     <string name="pref_private_mode_apps_only_no_learning_short">= не запоминать</string>
-    <string name="pref_private_mode_apps_only_full_short">= без подсказок</string>
-    <string name="private_mode_forced">Приватный режим для этого приложения задан в настройках</string>
+    <string name="pref_private_mode_apps_only_full_short">= ничего не запоминать</string>
+    <string name="private_mode_forced">Задано для приложения в настройках</string>
+    <string name="private_mode_incognito_field">Поле инкогнито: ничего не запоминается</string>
+    <string name="private_mode_field_no_learning">Это поле: введённое не запоминается</string>
+    <string name="private_mode_status">Приватный режим: без подсказок, ничего не запоминается</string>
+    <string name="private_mode_status_no_learning">Приватный режим: введённое не запоминается</string>
+    <string name="private_mode_app_full">Правило приложения: без подсказок, ничего не запоминается</string>
+    <string name="private_mode_app_no_learning">Правило приложения: введённое не запоминается</string>
     <string name="learned_word_forgotten">Слово «%s» забыто</string>
     <string name="forget_learned_words_confirm">Забыть слова и эмодзи, изученные при наборе?</string>
     <string name="forget_learned_words_done">Изученные слова забыты</string>
@@ -248,6 +257,12 @@
     <string name="import_settings_failed">Не удалось восстановить настройки</string>
     <string name="pref_layout_overrides_title">Переставить клавиши</string>
     <string name="pref_layout_overrides_summary">Разместите функции и символы там, где вам удобно, в каждой раскладке</string>
+    <plurals name="pref_apps_chosen">
+        <item quantity="one">Выбрано %d приложение</item>
+        <item quantity="few">Выбрано %d приложения</item>
+        <item quantity="many">Выбрано %d приложений</item>
+        <item quantity="other">Выбрано %d приложения</item>
+    </plurals>
     <plurals name="layout_overrides_changes">
         <item quantity="one">%d изменение</item>
         <item quantity="few">%d изменения</item>

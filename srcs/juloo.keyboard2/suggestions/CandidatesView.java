@@ -11,6 +11,9 @@ import android.content.res.Resources;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.view.Gravity;
+import juloo.keyboard2.Keyboard2View;
+import juloo.keyboard2.Theme;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -51,11 +54,25 @@ public class CandidatesView extends LinearLayout
   /** Message when no dictionary is installed. Visible when no candidates are
       shown. Might be [null]. */
   View _status_no_dict = null;
+  /** Whether [_status_no_dict] should be shown when there are no
+      candidates. */
+  boolean _no_dictionary = false;
 
   View _dictionary_switch_button;
   boolean should_show_dictionary_switch = false;
 
   TextView _lang_name_view;
+
+  /** The private mode symbol, on the left when there are no suggestions to
+      show. Mirrors the private mode key, which might be small or not on the
+      layout. Tapping it tells why. */
+  TextView _private_view;
+  /** Its color, [0] when the private mode is off. */
+  int _private_color = 0;
+  /** Whether suggestions can come in this editor. The language and the globe
+      are shown only then: their absence tells that there are none. */
+  boolean _available = true;
+  int _key_color;
 
   /** Color of the background of the items. */
   int _background_color;
@@ -68,6 +85,9 @@ public class CandidatesView extends LinearLayout
     TypedArray a = context.obtainStyledAttributes(
         new int[]{ R.attr.suggestions_background });
     _background_color = a.getColor(0, 0);
+    a.recycle();
+    a = context.obtainStyledAttributes(new int[]{ R.attr.colorKey });
+    _key_color = a.getColor(0, 0xff404040);
     a.recycle();
   }
 
@@ -88,6 +108,7 @@ public class CandidatesView extends LinearLayout
     _message_view = (TextView)findViewById(R.id.candidates_message);
     setup_dictionary_switch_button();
     _lang_name_view = (TextView)findViewById(R.id.candidates_lang_name);
+    setup_private_view();
     // The fixed slots depend on the width.
     _scroll.addOnLayoutChangeListener(
         (v, l, t, r, b, ol, ot, or, ob) -> {
@@ -211,9 +232,13 @@ public class CandidatesView extends LinearLayout
   {
     _suggestions = s;
     _message_view.setVisibility(View.GONE);
-    // Hide the status message when showing candidates.
-    if (!s.is_empty() && _status_no_dict != null)
-      _status_no_dict.setVisibility(View.GONE);
+    // Hide the status message when showing candidates, it comes back when
+    // there are no candidates anymore.
+    if (_status_no_dict != null)
+      _status_no_dict.setVisibility(
+          (_no_dictionary && _available && s.is_empty()) ? View.VISIBLE
+          : View.GONE);
+    refresh_private_view(s.is_empty());
     List<String> items = new ArrayList<String>();
     items.add(s.suggestions[2]);
     items.add(s.suggestions[0]);
@@ -263,10 +288,42 @@ public class CandidatesView extends LinearLayout
     }
     else
       _emoji_view.setVisibility(View.GONE);
+    // The language doesn't matter without suggestions.
     int dict_vis =
-      (should_show_dictionary_switch && s.is_empty()) ? View.VISIBLE : View.GONE;
+      (should_show_dictionary_switch && s.is_empty() && _available)
+      ? View.VISIBLE : View.GONE;
     _dictionary_switch_button.setVisibility(dict_vis);
     _lang_name_view.setVisibility(dict_vis);
+    center_slots();
+  }
+
+  /** The middle slot, where the best suggestion and the clipboard are, is in
+      the middle of the bar. The scroll arrow and the padding take space on the
+      right, the same is left on the left, or the emoji suggestion on the left
+      is balanced on the right. Each slot has a gap on its left. */
+  void center_slots()
+  {
+    Resources res = getResources();
+    int gap = res.getDimensionPixelSize(R.dimen.candidates_gap);
+    int right = getPaddingEnd()
+      + res.getDimensionPixelSize(R.dimen.candidates_scroll_arrow_width);
+    int left = getPaddingStart();
+    if (_emoji_view.getVisibility() != View.GONE)
+      left += res.getDimensionPixelSize(R.dimen.candidates_emoji_width) + gap;
+    if (_private_view.getVisibility() != View.GONE)
+      left += _private_view.getWidth();
+    int start = Math.max(0, right - left - gap);
+    int end = Math.max(0, left + gap - right);
+    if (_scroll_frame.getPaddingStart() != start)
+      _scroll_frame.setPaddingRelative(start, 0, 0, 0);
+    // Before the scroll arrow, which stays at the edge.
+    LinearLayout.LayoutParams p =
+      (LinearLayout.LayoutParams)_scroll.getLayoutParams();
+    if (p.getMarginEnd() != end)
+    {
+      p.setMarginEnd(end);
+      _scroll.setLayoutParams(p);
+    }
   }
 
   /** The view at index [i] in [_items_layout], created if needed. */
@@ -337,6 +394,10 @@ public class CandidatesView extends LinearLayout
     _emoji_view.setVisibility(View.GONE);
     _dictionary_switch_button.setVisibility(View.GONE);
     _lang_name_view.setVisibility(View.GONE);
+    // Would overlap the message.
+    if (_status_no_dict != null)
+      _status_no_dict.setVisibility(View.GONE);
+    _private_view.setVisibility(View.GONE);
     _message_view.setText(msg);
     _message_view.setVisibility(View.VISIBLE);
   }
@@ -352,9 +413,24 @@ public class CandidatesView extends LinearLayout
   public void refresh_config(Config config)
   {
     clear_candidates();
+    // Whether dictionaries are installed doesn't matter where no suggestions
+    // are shown: passwords, the private mode.
+    _available = (config.suggestions_enabled
+        || ("ja".equals(config.current_layout_ime)
+          && config.editor_config.composing_allowed))
+      && config.editor_config.should_show_candidates_view;
+    _private_color = Keyboard2View.private_mode_color(config, _key_color);
+    int reason = private_mode_reason(config);
+    _private_view.setContentDescription(
+        (reason == 0) ? null : getContext().getString(reason));
+    _scroll_frame.setVisibility(View.VISIBLE);
+    _dictionary_switch_button.setVisibility(View.GONE);
+    _lang_name_view.setVisibility(View.GONE);
+    refresh_private_view(true);
     // The status message indicates whether the dictionaries should be
     // installed.
-    if (config.current_dictionary == null)
+    _no_dictionary = config.current_dictionary == null;
+    if (_no_dictionary && _available)
       inflate_status_no_dict(config);
     else if (_status_no_dict != null)
       _status_no_dict.setVisibility(View.GONE);
@@ -407,6 +483,19 @@ public class CandidatesView extends LinearLayout
         _background_color, false);
     SuggestionItem.set_style(_message_view, config, _text_size,
         _background_color, true);
+    _private_view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
+        _text_size * 1.2f);
+    // The same color as the private mode key.
+    _private_view.setTextColor(_private_color);
+    // Centered as far from the edge as the globe on the other side, which is
+    // also above the first key.
+    Resources res = getResources();
+    int center = getPaddingEnd()
+      + res.getDimensionPixelSize(R.dimen.candidates_btn_width) / 2;
+    int glyph_width = (int)_private_view.getPaint().measureText(
+        _private_view.getText().toString());
+    _private_view.setPadding(Math.max(0, center - glyph_width / 2), 0,
+        res.getDimensionPixelSize(R.dimen.candidates_gap), 0);
   }
 
   void inflate_status_no_dict(Config config)
@@ -425,6 +514,55 @@ public class CandidatesView extends LinearLayout
             R.string.candidates_status_click_to_install,
             current_locale.getDisplayName()));
     _status_no_dict.setVisibility(View.VISIBLE);
+  }
+
+  void setup_private_view()
+  {
+    _private_view = new TextView(getContext());
+    _private_view.setText(KeyValue.getKeyByName("private_mode").getString());
+    _private_view.setTypeface(Theme.getKeyFont(getContext()));
+    _private_view.setGravity(Gravity.CENTER);
+    _private_view.setVisibility(View.GONE);
+    // Only explains, a tap in the bar that changes the level would be too
+    // easy to do by mistake.
+    _private_view.setOnClickListener(v -> {
+      int reason = (_config == null) ? 0 : private_mode_reason(_config);
+      if (reason != 0)
+        show_message(getContext().getString(reason));
+    });
+    // On the left, where the first suggestion would be. The language and the
+    // globe stay on the right.
+    addView(_private_view, 0, new LinearLayout.LayoutParams(
+          ViewGroup.LayoutParams.WRAP_CONTENT,
+          ViewGroup.LayoutParams.MATCH_PARENT));
+  }
+
+  /** Shown when there's nothing else to show. */
+  void refresh_private_view(boolean empty)
+  {
+    _private_view.setVisibility((_private_color != 0 && empty) ? View.VISIBLE
+        : View.GONE);
+  }
+
+  /** Why the private mode is on in the current editor, a string resource, or
+      [0] when it's off. */
+  public static int private_mode_reason(Config conf)
+  {
+    int field = conf.editor_config.private_mode();
+    int app = conf.private_mode;
+    int level = Math.max(app, field);
+    if (level == Config.PRIVATE_OFF)
+      return 0;
+    if (field > app)
+      return (field == Config.PRIVATE_FULL) ?
+        R.string.private_mode_incognito_field
+        : R.string.private_mode_field_no_learning;
+    boolean full = level == Config.PRIVATE_FULL;
+    if (conf.private_mode_forced() || app > conf.private_mode_user)
+      return full ? R.string.private_mode_app_full
+        : R.string.private_mode_app_no_learning;
+    return full ? R.string.private_mode_status
+      : R.string.private_mode_status_no_learning;
   }
 
   void setup_dictionary_switch_button()

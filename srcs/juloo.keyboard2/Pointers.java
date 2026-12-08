@@ -219,11 +219,13 @@ public final class Pointers implements Handler.Callback
       stay so, they are not touches anymore. */
   public void onTouchCancel()
   {
+    boolean changed = false;
     for (int i = _ptrs.size() - 1; i >= 0; i--)
     {
       Pointer p = _ptrs.get(i);
       if (p.pointerId == -1)
         continue;
+      changed = true;
       stopLongPress(p);
       if (p.hasFlagsAny(FLAG_P_LOCKED) && !p.hasFlagsAny(FLAG_P_SLIDING))
       {
@@ -233,7 +235,9 @@ public final class Pointers implements Handler.Callback
       else
         _ptrs.remove(i);
     }
-    _handler.onPointerFlagsChanged(true);
+    // Vibrates, not when nothing was pressed.
+    if (changed)
+      _handler.onPointerFlagsChanged(true);
   }
 
   /* Whether an other pointer is down on a non-special key. */
@@ -357,6 +361,11 @@ public final class Pointers implements Handler.Callback
           // Start sliding mode
           if (new_value.getKind() == KeyValue.Kind.Slider)
             startSliding(ptr, x, y, dx, dy, new_value);
+          else
+            // Repeat the side key after the delay, counted from the swipe.
+            // The key might have been held before swiping, the timer might
+            // have already fired on an empty center.
+            restartLongPress(ptr);
           _handler.onPointerDown(new_value, true);
         }
 
