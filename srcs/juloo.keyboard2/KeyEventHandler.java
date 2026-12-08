@@ -87,6 +87,7 @@ public final class KeyEventHandler
     _next_last_action = null;
     _just_typed_letter = false;
     _auto_space_cursor = -1;
+    _auto_space_skipped = false;
     // Before [_typedword], which queries the suggestions for the initial word.
     _suggestions.started();
     _typedword.started(_config, ic);
@@ -179,7 +180,9 @@ public final class KeyEventHandler
         && kind != KeyValue.Kind.Compose_pending)
     {
       _prev_auto_space_cursor = _auto_space_cursor;
+      _prev_auto_space_skipped = _auto_space_skipped;
       _auto_space_cursor = -1;
+      _auto_space_skipped = false;
     }
     Pointers.Modifiers old_mods = _mods;
     update_meta_state(mods);
@@ -267,16 +270,11 @@ public final class KeyEventHandler
     replace_typed_word(text, add_space ? " " : "", false);
     if (add_space)
       _auto_space_cursor = _typedword.cursor();
-    else if (after == ' ')
+    else if (after == ' ' && skip_space_after())
     {
       // Continue typing after the word, like after an added space.
-      InputConnection conn = _recv.getCurrentInputConnection();
-      int c = _typedword.cursor() + 1;
-      if (conn != null && conn.setSelection(c, c))
-      {
-        _typedword.skipped_char_after();
-        _auto_space_cursor = c;
-      }
+      _auto_space_cursor = _typedword.cursor();
+      _auto_space_skipped = true;
     }
     // The candidates view doesn't go through [key_up].
     _last_action = LastAction.SUGGESTION_ENTERED;
@@ -1022,6 +1020,32 @@ public final class KeyEventHandler
   int _auto_space_cursor = -1;
   /** Value of [_auto_space_cursor] before the current key. */
   int _prev_auto_space_cursor = -1;
+  /** The space before [_auto_space_cursor] was already in the text, the
+      cursor moved after it. */
+  boolean _auto_space_skipped = false;
+  boolean _prev_auto_space_skipped = false;
+
+  /** A word ends at the cursor and is followed by a space. Ending it should
+      move the cursor after that space instead of adding one. */
+  boolean space_after_word()
+  {
+    return _typedword.char_after() == ' '
+      && !_typedword.get().isEmpty()
+      && _typedword.cursor_relative() == 0
+      && !_typedword.is_selection_not_empty();
+  }
+
+  /** Move the cursor after the character following it, which is a space.
+      Returns [false] if the editor didn't move the cursor. */
+  boolean skip_space_after()
+  {
+    InputConnection conn = _recv.getCurrentInputConnection();
+    int c = _typedword.cursor() + 1;
+    if (conn == null || !conn.setSelection(c, c))
+      return false;
+    _typedword.skipped_char_after();
+    return true;
+  }
 
   /** The word that should replace the typed word when it ends. Returns [null] if
       it shouldn't be replaced. */
@@ -1079,16 +1103,28 @@ public final class KeyEventHandler
   /** Implement autocorrect when enabled in the settings. */
   void handle_space_bar()
   {
+    // Don't double the space that already follows the word.
+    boolean skip = space_after_word();
     String w = autocorrection();
     if (w != null)
     {
       _suggestions.learn(w, _typedword.text_before());
-      replace_typed_word(w, " ", true);
+      replace_typed_word(w, skip ? "" : " ", true);
+      if (skip)
+      {
+        if (!skip_space_after())
+          send_text(" ");
+        // Undoing the correction restores the space too.
+        last_replacement_word_len += 1;
+        last_replacement_suffix = " ";
+        last_replacement_cursor = _typedword.cursor();
+      }
     }
     else
     {
       learn_typed_word();
-      send_text(" ");
+      if (!(skip && skip_space_after()))
+        send_text(" ");
     }
   }
 
@@ -1120,12 +1156,22 @@ public final class KeyEventHandler
     {
       if (_prev_auto_space_cursor >= 0
           && _prev_auto_space_cursor == _typedword.cursor()
-          && !_typedword.is_selection_not_empty()
-          && !is_space_allowed_before(c))
+          && !_typedword.is_selection_not_empty())
       {
-        // Remove the space that was added automatically.
-        replace_surrounding_text(1, 0, s);
-        return;
+        // A space that was already there, the cursor moved after it, is kept
+        // after the punctuation to not join it with the next word.
+        String sep = _prev_auto_space_skipped ? " " : "";
+        if (!is_space_allowed_before(c))
+        {
+          // Remove the space that was added automatically.
+          replace_surrounding_text(1, 0, s + sep);
+          return;
+        }
+        if (_prev_auto_space_skipped)
+        {
+          send_text(s + sep);
+          return;
+        }
       }
       String w = _suggestions.is_safe_correction() ? autocorrection() : null;
       if (w != null)
