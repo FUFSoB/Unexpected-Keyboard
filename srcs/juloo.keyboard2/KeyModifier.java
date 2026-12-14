@@ -138,6 +138,10 @@ public final class KeyModifier
             return KeyValue.VOICE_TYPING_CHOOSER;
           case PRIVATE_MODE:
             return KeyValue.PRIVATE_MODE_FULL;
+          // The layout switching key has no free swipe on the bottom row.
+          case SWITCH_RECENT:
+          case PROFILE:
+            return KeyValue.PROFILE_CHOOSER;
         }
         break;
     }

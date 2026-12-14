@@ -40,6 +40,14 @@ public final class KeyValue implements Comparable<KeyValue>
         also turns suggestions off. */
     PRIVATE_MODE,
     PRIVATE_MODE_FULL,
+    /** Split the keyboard or join it, see [Config.toggle_split_layout]. */
+    TOGGLE_SPLIT,
+    /** Switch to the next profile, then to none, see [Profiles]. Long
+        pressed, [PROFILE_CHOOSER]. */
+    PROFILE,
+    /** Choose a profile, see [ProfileChooser]. Also the long press of the
+        layout switching key. */
+    PROFILE_CHOOSER,
   }
 
   // Must be evaluated in the reverse order of their values.
@@ -579,6 +587,7 @@ public final class KeyValue implements Comparable<KeyValue>
   public static final KeyValue CHANGE_METHOD_PREV = eventKey(0xE009, Event.CHANGE_METHOD_PREV, FLAG_SMALLER_FONT);
   public static final KeyValue CHANGE_METHOD_NEXT = eventKey(0xE009, Event.CHANGE_METHOD_NEXT, FLAG_SMALLER_FONT);
   public static final KeyValue PRIVATE_MODE_FULL = eventKey(0xE01F, Event.PRIVATE_MODE_FULL, 0);
+  public static final KeyValue PROFILE_CHOOSER = eventKey(0xE021, Event.PROFILE_CHOOSER, 0);
   public static final KeyValue VOICE_TYPING_CHOOSER = eventKey(0xE015, Event.SWITCH_VOICE_TYPING_CHOOSER, FLAG_SMALLER_FONT);
   public static final KeyValue COMPOSE_CANCEL = placeholderKey(0xE01A, Placeholder.COMPOSE_CANCEL, FLAG_SECONDARY);
 
@@ -710,6 +719,8 @@ public final class KeyValue implements Comparable<KeyValue>
       case "hide_self": return eventKey("⊻", Event.HIDE_SELF, FLAG_SMALLER_FONT);
       case "change_dictionary": return eventKey(0xE01D, Event.CHANGE_DICTIONARY, 0);
       case "private_mode": return eventKey(0xE01F, Event.PRIVATE_MODE, 0);
+      case "toggle_split": return eventKey(0xE020, Event.TOGGLE_SPLIT, 0);
+      case "profile": return eventKey(0xE021, Event.PROFILE, 0);
 
       /* Key events */
       case "esc": return keyeventKey("Esc", KeyEvent.KEYCODE_ESCAPE, FLAG_SMALLER_FONT);

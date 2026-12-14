@@ -63,6 +63,9 @@ public class SettingsActivity extends PreferenceActivity
       Config.migrate(getPreferenceManager().getSharedPreferences());
     }
     catch (Exception _e) { fallbackEncrypted(); return; }
+    // The keyboard might have changed some settings with its keys.
+    DirectBootAwarePreferences.copy_keyboard_owned(this,
+        getPreferenceManager().getSharedPreferences());
     addPreferencesFromResource(R.xml.settings);
     set_layouts(getPreferenceScreen());
 
@@ -86,6 +89,32 @@ public class SettingsActivity extends PreferenceActivity
     getPreferenceManager().getSharedPreferences()
       .registerOnSharedPreferenceChangeListener(_sync_prefs);
 
+    // On a tablet, the keyboard can be used while this activity is visible.
+    if (VERSION.SDK_INT >= 24)
+      DirectBootAwarePreferences.get_protected_prefs(this)
+        .registerOnSharedPreferenceChangeListener(_keyboard_owned_changed);
+    findPreference("profiles_screen").setOnPreferenceClickListener(
+        new Preference.OnPreferenceClickListener()
+        {
+          @Override
+          public boolean onPreferenceClick(Preference _p)
+          {
+            startActivity(new Intent(SettingsActivity.this,
+                  ProfilesActivity.class));
+            return true;
+          }
+        });
+    findPreference("touch_forget_adaptive").setOnPreferenceClickListener(
+        new Preference.OnPreferenceClickListener()
+        {
+          @Override
+          public boolean onPreferenceClick(Preference _p)
+          {
+            TouchModel.get(SettingsActivity.this).clear();
+            show_toast(getString(R.string.pref_touch_forget_adaptive_done));
+            return true;
+          }
+        });
     findPreference("forget_learned_words").setOnPreferenceClickListener(
         new Preference.OnPreferenceClickListener()
         {
@@ -292,12 +321,43 @@ public class SettingsActivity extends PreferenceActivity
   /** Kept in a field: [SharedPreferences] only holds weak references to its
       listeners. */
   final SharedPreferences.OnSharedPreferenceChangeListener _sync_prefs =
-    (prefs, key) -> DirectBootAwarePreferences
-      .copy_preferences_to_protected_storage(this, prefs);
+    (prefs, key) ->
+    {
+      if (key == null)
+        DirectBootAwarePreferences.copy_preferences_to_protected_storage(this,
+            prefs);
+      else
+        DirectBootAwarePreferences.copy_key(this, prefs, key);
+    };
+
+  /** A [DirectBootAwarePreferences.KEYBOARD_OWNED] setting was changed by
+      the keyboard. Shown and copied to this activity's preferences, which
+      would otherwise overwrite it. */
+  final SharedPreferences.OnSharedPreferenceChangeListener _keyboard_owned_changed =
+    (prefs, key) ->
+    {
+      if (key == null || getPreferenceScreen() == null
+          || !java.util.Arrays.asList(DirectBootAwarePreferences.KEYBOARD_OWNED)
+          .contains(key))
+        return;
+      Preference p = findPreference(key);
+      Object v = prefs.getAll().get(key);
+      if (p instanceof TwoStatePreference && v instanceof Boolean)
+        ((TwoStatePreference)p).setChecked((Boolean)v);
+      else if (p instanceof android.preference.ListPreference
+          && v instanceof String)
+        ((android.preference.ListPreference)p).setValue((String)v);
+      else
+        DirectBootAwarePreferences.copy_keyboard_owned(this,
+            getPreferenceManager().getSharedPreferences(), key);
+    };
 
   @Override
   protected void onDestroy()
   {
+    if (VERSION.SDK_INT >= 24)
+      DirectBootAwarePreferences.get_protected_prefs(this)
+        .unregisterOnSharedPreferenceChangeListener(_keyboard_owned_changed);
     getPreferenceManager().getSharedPreferences()
       .unregisterOnSharedPreferenceChangeListener(_sync_prefs);
     super.onDestroy();

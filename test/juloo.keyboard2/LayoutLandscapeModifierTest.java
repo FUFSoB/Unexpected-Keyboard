@@ -104,6 +104,27 @@ public class LayoutLandscapeModifierTest
     assertEquals(kw.keysHeight, split.keysHeight, EPS);
   }
 
+  /** In the touch typing mode, the gap depends on the size of the screen,
+      see [Config.split_gap]. */
+  @Test
+  public void wider_gap()
+  {
+    KeyboardData.Row r = row_of_widths(1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+    KeyboardData.Row s = LayoutLandscapeModifier.split_row(r, 1, 9f);
+    assertEquals(11, s.keys.size());
+    assertEquals(19f, s.keysWidth, EPS);
+    // The 3 units wide middle key is centered in the gap.
+    assertEquals(3f, s.keys.get(5).shift, EPS);
+    assertEquals(3f, s.keys.get(6).shift, EPS);
+    // A key covering the middle is duplicated, the halves keep their width.
+    KeyboardData.Row d = LayoutLandscapeModifier.split_row(
+        row_of_widths(1, 1, 1, 1, 2, 1, 1, 1, 1), -1, 9f);
+    assertEquals(19f, d.keysWidth, EPS);
+    KeyboardData.Row n = LayoutLandscapeModifier.transform_number_row(r, 9f);
+    assertEquals(19f, n.keysWidth, EPS);
+    assertEquals(9f, n.keys.get(5).shift, EPS);
+  }
+
   static KeyboardData.Key key(String name, float width)
   {
     KeyValue[] ks = new KeyValue[9];

@@ -65,7 +65,7 @@ public final class KeyPicker
       "switch_backward", "switch_text", "change_method",
       "change_method_prev", "change_method_next", "voice_typing",
       "voice_typing_chooser", "config", "private_mode", "change_dictionary",
-      "hide_self" },
+      "hide_self", "toggle_split", "profile" },
     { "enter", "action", "space", "tab", "esc", "shift", "capslock", "ctrl",
       "alt", "meta", "fn", "compose", "insert", "menu", "print", "pause",
       "scroll_lock", "num_lock", "superscript", "subscript", "ordinal",

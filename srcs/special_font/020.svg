@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Split keyboard: two halves with keys. Outer contours are clockwise, holes
+     counter-clockwise. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M1,6H10V18H1Z M2.5,7.5V11.25H5V7.5Z M6,7.5V11.25H8.5V7.5Z M2.5,12.75V16.5H8.5V12.75Z M14,6H23V18H14Z M15.5,7.5V11.25H18V7.5Z M19,7.5V11.25H21.5V7.5Z M15.5,12.75V16.5H21.5V12.75Z" /></svg>

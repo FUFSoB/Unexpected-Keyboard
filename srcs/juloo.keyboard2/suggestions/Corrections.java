@@ -41,6 +41,9 @@ final class Corrections
     int[] letters = new int[length];
     int[] variants = new int[length * N_VARIANTS];
     int[] near = new int[length * N_NEIGHBORS];
+    // Cost of each letter in [near].
+    int[] near_costs = new int[length * N_NEIGHBORS];
+    java.util.Arrays.fill(near_costs, KeyNeighbors.COST_NEIGHBOR);
     int c;
     for (int i = 0, off = 0; i < length; i++, off += Character.charCount(c))
     {
@@ -54,13 +57,17 @@ final class Corrections
         continue;
       String n = neighbors.get((char)c);
       for (int j = 0; j < n.length(); j++)
+      {
         near[i * N_NEIGHBORS + j] = normalize(n.charAt(j));
+        near_costs[i * N_NEIGHBORS + j] =
+          neighbors.neighbor_cost(i, (char)c, n.charAt(j));
+      }
       near[i * N_NEIGHBORS + KeyNeighbors.MAX] =
         normalize(paired_letter(CONFUSED, c));
     }
     int[] results = new int[count * 2];
-    int n = find_native(dict, letters, variants, N_VARIANTS, near, N_NEIGHBORS,
-        results);
+    int n = find_native(dict, letters, variants, N_VARIANTS, near, near_costs,
+        N_NEIGHBORS, results);
     return new Corrections(results, n);
   }
 
@@ -79,5 +86,6 @@ final class Corrections
   // Implemented in the same library as [Cdict], which is already loaded as an
   // instance of it is needed.
   private static native int find_native(Cdict dict, int[] word, int[] variants,
-      int n_variants, int[] neighbors, int n_neighbors, int[] dst);
+      int n_variants, int[] neighbors, int[] neighbor_costs, int n_neighbors,
+      int[] dst);
 }

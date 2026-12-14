@@ -43,6 +43,7 @@
     <activity android:name="juloo.keyboard2.LayoutEditorActivity" android:icon="@mipmap/ic_launcher" android:theme="@style/appTheme" android:exported="false"/>
     <activity android:name="juloo.keyboard2.prefs.AppsPickerActivity" android:icon="@mipmap/ic_launcher" android:theme="@style/appTheme" android:exported="false"/>
     <activity android:name="juloo.keyboard2.CustomKeysActivity" android:label="@string/custom_keys_title" android:icon="@mipmap/ic_launcher" android:theme="@style/appTheme" android:exported="false"/>
+    <activity android:name="juloo.keyboard2.ProfilesActivity" android:label="@string/profiles_title" android:icon="@mipmap/ic_launcher" android:theme="@style/settingsTheme" android:exported="false" android:directBootAware="true"/>
 
     <!-- Quick Settings tile showing the keyboard over any app, even without a
          text field. -->

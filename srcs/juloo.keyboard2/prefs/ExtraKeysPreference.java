@@ -79,6 +79,8 @@ public class ExtraKeysPreference extends PreferenceCategory
     "change_method_next",
     "capslock",
     "private_mode",
+    "toggle_split",
+    "profile",
     "copy",
     "paste",
     "cut",
@@ -205,6 +207,8 @@ public class ExtraKeysPreference extends PreferenceCategory
       case "change_method_next": id = R.string.key_descr_change_method_next; break;
       case "autofill": id = R.string.key_descr_autofill; break;
       case "private_mode": id = R.string.key_descr_private_mode; break;
+      case "toggle_split": id = R.string.key_descr_toggle_split; break;
+      case "profile": id = R.string.key_descr_profile; break;
       case "insert":
         id = R.string.key_descr_insert;
         additional_info = format_key_combination(new String[]{"fn", "esc"});
@@ -439,6 +443,10 @@ public class ExtraKeysPreference extends PreferenceCategory
       case "forward_delete_word": return mk_preferred_pos("backspace", -1, -1, true);
       // Swipe down-left on shift.
       case "private_mode": return mk_preferred_pos("shift", 2, 0, false);
+      // On the free swipes of the key that has the settings.
+      case "toggle_split":
+      case "profile":
+        return new KeyboardData.PreferredPos(KeyValue.CONFIG);
     }
     return KeyboardData.PreferredPos.DEFAULT;
   }

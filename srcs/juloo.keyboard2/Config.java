@@ -29,7 +29,11 @@ public final class Config
    */
   public static final int WIDE_DEVICE_THRESHOLD = 600;
 
-  private final SharedPreferences _prefs;
+  /** The settings. Written by the keyboard too. */
+  private final SharedPreferences _base_prefs;
+  /** The settings as they are read: the active profile's values take
+      precedence, see [Profiles]. Writes go to [_base_prefs]. */
+  private ProfilePrefs _prefs;
 
   // From resources
   public final float marginTop;
@@ -151,6 +155,53 @@ public final class Config
   public boolean use_wide_layouts;
   /** Space types the full-width space when not composing Japanese text. */
   public boolean ja_full_width_space;
+  /** The active profile, see [Profiles]. Might be [null]. The settings below
+      are read with its values. */
+  public Profiles.Profile active_profile;
+  /** The profile active by itself in this app, orientation or fold state,
+      see [Profiles.automatic]. [null] if there is none. */
+  public Profiles.Profile auto_profile;
+  /** The profile chosen while [auto_profile] is set: [null] if the user
+      didn't choose, empty for none. Forgotten when [_profile_context]
+      changes. Not saved, the profile chosen in the settings comes back in
+      the other apps. */
+  private String _session_profile = null;
+  /** The app, the orientation and the fold state, see [_session_profile]. */
+  private String _profile_context = null;
+  /** Width of each half of the split keyboard, in millimeters. [0] to keep
+      the default proportions. See [split_gap]. */
+  public float touch_half_width_mm;
+  /** Touches that are not on a key, near the edges of the screen or between
+      keys, type the closest key. */
+  public boolean touch_snap;
+  /** The position of the touches in the keys is used to correct typos, see
+      [KeyNeighbors.with_touches]. */
+  public boolean touch_spatial;
+  /** Keys are hit-tested where the user touches them on average, see
+      [TouchModel]. */
+  public boolean touch_adaptive;
+  /** A distinct vibration when the space bar or punctuation autocorrected the
+      word. */
+  public boolean touch_autocorrect_feedback;
+  /** Volume of the key sounds, between [0] (no sounds) and [1]. */
+  public float touch_sound_volume;
+  /** Space, backspace and enter vibrate differently than letters. */
+  public boolean touch_distinct_haptics;
+  /** A swipe started sooner than this after the touch is ignored. Typing
+      fast, a thumb can slide past the swipe distance during a tap. */
+  public int touch_swipe_min_ms;
+  /** Show the last touches on the keyboard, to check the geometry. */
+  public boolean touch_show_taps;
+  /** Where the keys are touched is needed by the options above. */
+  public boolean track_touches;
+  /** The letters of the word being typed and where they were touched. */
+  public final TouchTrail touch_trail = new TouchTrail();
+  /** Where the keys are touched on average, set by [Keyboard2]. Might be
+      [null]. */
+  public TouchModel touch_model = null;
+  /** For [split_gap]. */
+  float _screen_width_px;
+  float _xdpi;
   /** Changes made by the user to the layouts, see [apply_overrides]. */
   public LayoutOverrides layout_overrides = new LayoutOverrides();
   /** The original layouts, for [layout_overrides]. */
@@ -161,7 +212,8 @@ public final class Config
   private Config(SharedPreferences prefs, Resources res,
       Boolean foldableUnfolded, Dictionaries dicts)
   {
-    _prefs = prefs;
+    _base_prefs = prefs;
+    _prefs = new ProfilePrefs(prefs, null);
     editor_config = new EditorConfig();
     // static values
     marginTop = res.getDimension(R.dimen.margin_top);
@@ -183,6 +235,9 @@ public final class Config
     DisplayMetrics dm = res.getDisplayMetrics();
     orientation_landscape = res.getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
     foldable_unfolded = foldableUnfolded;
+    refresh_profile(res);
+    _prefs = new ProfilePrefs(_base_prefs,
+        (active_profile == null) ? null : active_profile.overrides);
 
     float characterSizeScale = 1.f;
     String show_numpad_s = _prefs.getString("show_numpad", "never");
@@ -192,12 +247,12 @@ public final class Config
     {
       if ("landscape".equals(show_numpad_s))
         show_numpad = true;
-      keyboardHeightPercent = _prefs.getInt(foldable_unfolded ? "keyboard_height_landscape_unfolded" : "keyboard_height_landscape", 50);
+      keyboardHeightPercent = folded_int("keyboard_height_landscape", 50);
       characterSizeScale = 1.25f;
     }
     else
     {
-      keyboardHeightPercent = _prefs.getInt(foldable_unfolded ? "keyboard_height_unfolded" : "keyboard_height", 35);
+      keyboardHeightPercent = folded_int("keyboard_height", 35);
     }
     layouts = LayoutsPreference.load_from_preferences(res, _prefs);
     layout_bases = new LayoutOverrides.ResourceBases(res, layouts);
@@ -295,7 +350,149 @@ public final class Config
     split_layout = get_split_layout();
     use_wide_layouts = _prefs.getBoolean("use_wide_layouts", true);
     ja_full_width_space = _prefs.getBoolean("ja_full_width_space", false);
+    refresh_touches(dm);
   }
+
+  /** The settings about the touches and the feedback, see [ProfileSettings]
+      for their names. */
+  void refresh_touches(DisplayMetrics dm)
+  {
+    _screen_width_px = dm.widthPixels;
+    _xdpi = sane_dpi(dm.xdpi, dm);
+    touch_half_width_mm = _prefs.getInt("split_half_width_mm", 0);
+    touch_snap = _prefs.getBoolean("key_snap", true);
+    touch_spatial = _prefs.getBoolean("spatial_corrections", true);
+    touch_adaptive = _prefs.getBoolean("adaptive_keys", false);
+    touch_autocorrect_feedback =
+      _prefs.getBoolean("autocorrect_vibration", false);
+    touch_sound_volume = _prefs.getInt("key_sound_volume", 0) / 100.f;
+    touch_distinct_haptics = _prefs.getBoolean("distinct_haptics", false);
+    touch_swipe_min_ms = _prefs.getInt("swipe_min_ms", 0);
+    touch_show_taps = _prefs.getBoolean("show_touches", false);
+    track_touches = touch_snap || touch_spatial || touch_adaptive
+      || touch_show_taps;
+    // Only set in profiles. The same physical size on every screen, for the
+    // muscle memory.
+    int row_mm = _prefs.getInt("row_height_mm", 0);
+    if (row_mm > 0)
+      keyboard_rows_height_pixels =
+        (int)mm_to_px(row_mm, sane_dpi(dm.ydpi, dm));
+    // The halves of the split keyboard reach the edges of the screen, where
+    // the hands hold it.
+    int edge_mm = _prefs.getInt("edge_margin_mm", -1);
+    if (edge_mm >= 0)
+      horizontal_margin = mm_to_px(edge_mm, _xdpi);
+  }
+
+  /** Some devices report wrong values for [xdpi] and [ydpi]. */
+  static float sane_dpi(float dpi, DisplayMetrics dm)
+  {
+    if (dpi < 72.f || dpi > 1000.f)
+      return dm.densityDpi;
+    return dpi;
+  }
+
+  static float mm_to_px(float mm, float dpi)
+  {
+    return mm * dpi / 25.4f;
+  }
+
+  /** The smallest space in the middle of the split keyboard, in key width
+      unit. The middle column is 3 keys wide, see [split_middle_column.xml]. */
+  static final float MIN_SPLIT_GAP = 4.f;
+
+  /** Width of the space in the middle of the split keyboard, in key width
+      unit, for a layout [layout_width] keys wide, next to a numpad
+      [numpad_width] keys wide or [0]. The keys are sized for each half to be
+      [touch_half_width_mm] wide. */
+  public float split_gap(float layout_width, float numpad_width)
+  {
+    if (touch_half_width_mm <= 0.f || layout_width <= 0.f || _xdpi <= 0.f)
+      return LayoutLandscapeModifier.ADDED_WIDTH;
+    float key_px = mm_to_px(touch_half_width_mm, _xdpi) / (layout_width / 2.f);
+    float available = _screen_width_px - 2.f * horizontal_margin;
+    return Math.max(MIN_SPLIT_GAP,
+        available / key_px - layout_width - numpad_width);
+  }
+
+  /** Called from the [toggle_split] key. Changes the setting to the value
+      that splits the keyboard on the current screen or that never does. The
+      active profile's value if it has one. */
+  public void toggle_split_layout(Resources res)
+  {
+    String v = split_layout ? "never"
+      : wide_screen ? "wide" : orientation_landscape ? "landscape" : "always";
+    if (active_profile != null && _prefs.is_overridden("split_layout"))
+    {
+      java.util.List<Profiles.Profile> ps = Profiles.load(_base_prefs, res);
+      Profiles.Profile p = Profiles.find(ps, active_profile.id);
+      if (p != null)
+      {
+        p.overrides.put("split_layout", v);
+        Profiles.save(_base_prefs, ps);
+        return;
+      }
+    }
+    _base_prefs.edit().putString("split_layout", v).apply();
+  }
+
+  /** Set [active_profile] and [auto_profile]. */
+  void refresh_profile(Resources res)
+  {
+    java.util.List<Profiles.Profile> ps = Profiles.load(_base_prefs, res);
+    String pkg = editor_config.package_name;
+    String context = pkg + "|" + orientation_landscape + "|" + foldable_unfolded;
+    if (!context.equals(_profile_context))
+    {
+      _profile_context = context;
+      _session_profile = null;
+    }
+    auto_profile = Profiles.automatic(ps, pkg, orientation_landscape,
+        foldable_unfolded);
+    if (auto_profile == null)
+      active_profile = Profiles.find(ps,
+          _base_prefs.getString(Profiles.PREF_CURRENT, ""));
+    else if (_session_profile == null)
+      active_profile = auto_profile;
+    else if (_session_profile.isEmpty())
+      active_profile = null;
+    else
+    {
+      // The chosen profile might have been removed since.
+      active_profile = Profiles.find(ps, _session_profile);
+      if (active_profile == null)
+        active_profile = auto_profile;
+    }
+  }
+
+  /** The setting [key], or [key]_unfolded on an unfolded foldable unless the
+      active profile sets [key]: the profiles don't have the unfolded
+      variants. */
+  int folded_int(String key, int def)
+  {
+    if (foldable_unfolded && !_prefs.is_overridden(key))
+      return _prefs.getInt(key + "_unfolded", def);
+    return _prefs.getInt(key, def);
+  }
+
+  /** Activate a profile, [null] for none. While a profile is active by
+      itself ([auto_profile]), the choice lasts until the app or the
+      orientation changes and is not saved: returns [false] and the caller
+      must refresh the keyboard. Returns [true] if the choice is saved, which
+      refreshes the keyboard. */
+  public boolean set_profile(String id)
+  {
+    if (auto_profile == null)
+    {
+      Profiles.set_current(_base_prefs, id);
+      return true;
+    }
+    _session_profile = (id == null) ? "" : id;
+    return false;
+  }
+
+  /** The settings, without the active profile's values. */
+  public SharedPreferences base_prefs() { return _base_prefs; }
 
   /** Apply the user's changes to a layout, see [LayoutOverrides]. Must be
       called on layouts that are not already modified. */
@@ -491,6 +688,7 @@ public final class Config
     {
       case "wide": return wide_screen;
       case "landscape": return orientation_landscape;
+      case "always": return true;
       default: return false;
     }
   }
@@ -524,7 +722,7 @@ public final class Config
 
   public static SharedPreferences globalPrefs()
   {
-    return _globalConfig._prefs;
+    return _globalConfig._base_prefs;
   }
 
   public static interface IKeyEventHandler

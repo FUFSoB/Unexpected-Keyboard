@@ -136,6 +136,9 @@ typedef struct
   int *scores; /** Score for each elements of [dst]. */
   int length;
   int count;
+  /** Cost of replacing each letter of the query by the cheapest of its
+      neighbors, see [neighbor_costs]. */
+  int min_neighbor[CORRECTIONS_MAX_LENGTH];
 } search_t;
 
 /** Index of the word that the word at [index] is an alias to. */
@@ -188,18 +191,26 @@ static void add_result(search_t *s, int index, int cost)
 
 static void search(search_t *s, cursor_t const *c, int i, int cost);
 
+/** Cost of replacing the letter [i] of the query by its neighbor [j]. */
+static int neighbor_cost(corrections_query_t const *q, int i, int j)
+{
+  int c = (q->neighbor_costs == NULL) ? COST_NEIGHBOR
+    : q->neighbor_costs[i * q->n_neighbors + j];
+  return c + (i == 0 ? COST_FIRST_LETTER : 0);
+}
+
 static int substitution_cost(search_t const *s, int i, int32_t cp)
 {
   corrections_query_t const *q = s->q;
   for (int j = 0; j < q->n_variants; j++)
     if (q->variants[i * q->n_variants + j] == cp)
       return COST_VARIANT;
-  int cost = COST_SUBSTITUTE;
+  int cost = COST_SUBSTITUTE + (i == 0 ? COST_FIRST_LETTER : 0);
   int32_t const *n = q->neighbors + i * q->n_neighbors;
   for (int j = 0; j < q->n_neighbors; j++)
-    if (n[j] == cp)
-      cost = COST_NEIGHBOR;
-  return cost + (i == 0 ? COST_FIRST_LETTER : 0);
+    if (n[j] == cp && neighbor_cost(q, i, j) < cost)
+      cost = neighbor_cost(q, i, j);
+  return cost;
 }
 
 /** The letter [cp] can be found at the current position, leading to [c]. */
@@ -259,6 +270,25 @@ static void search_letters(search_t *s, cursor_t const *c, int32_t cp,
   }
 }
 
+/** Replace the letter [i] by its neighbors that are within the limit. */
+static void search_cheap_neighbors(search_t *s, cursor_t const *c, int i,
+    int cost)
+{
+  corrections_query_t const *q = s->q;
+  int32_t const *n = q->neighbors + i * q->n_neighbors;
+  for (int j = 0; j < q->n_neighbors; j++)
+  {
+    int sub = cost + neighbor_cost(q, i, j);
+    cursor_t next;
+    // The letter itself and its variants are tried by [search].
+    if (n[j] == 0 || sub > s->max_cost || n[j] == q->word[i]
+        || substitution_cost(s, i, n[j]) < neighbor_cost(q, i, j))
+      continue;
+    if (cursor_step(*c, n[j], &next))
+      search(s, &next, i + 1, sub);
+  }
+}
+
 /** Match the query starting from the letter [i] with the words under [c]. */
 static void search(search_t *s, cursor_t const *c, int i, int cost)
 {
@@ -289,6 +319,10 @@ static void search(search_t *s, cursor_t const *c, int i, int cost)
           && cursor_step(*c, variant, &next))
         search(s, &next, i + 1, cost + COST_VARIANT);
     }
+    // A neighbor that was nearly touched can be cheaper than [COST_DOUBLE],
+    // see [neighbor_costs].
+    if (cost + s->min_neighbor[i] <= s->max_cost)
+      search_cheap_neighbors(s, c, i, cost);
   }
 }
 
@@ -303,6 +337,14 @@ int corrections_find(cdict_t const *dict, corrections_query_t const *query,
     .dict = dict, .q = query, .max_cost = max_cost(query->length),
     .dst = dst, .scores = scores, .length = 0, .count = count
   };
+  for (int i = 0; i < query->length; i++)
+  {
+    s.min_neighbor[i] = COST_SUBSTITUTE + COST_FIRST_LETTER;
+    for (int j = 0; j < query->n_neighbors; j++)
+      if (query->neighbors[i * query->n_neighbors + j] != 0
+          && neighbor_cost(query, i, j) < s.min_neighbor[i])
+        s.min_neighbor[i] = neighbor_cost(query, i, j);
+  }
   cursor_t root = cursor_enter(dict->root_node, 0, 0);
   search(&s, &root, 0, 0);
   return s.length;
@@ -317,7 +359,8 @@ int corrections_find(cdict_t const *dict, corrections_query_t const *query,
 JNIEXPORT jint JNICALL
 Java_juloo_keyboard2_suggestions_Corrections_find_1native(JNIEnv *env,
     jclass cls, jobject jdict, jintArray jword, jintArray jvariants,
-    jint n_variants, jintArray jneighbors, jint n_neighbors, jintArray jdst)
+    jint n_variants, jintArray jneighbors, jintArray jneighbor_costs,
+    jint n_neighbors, jintArray jdst)
 {
   (void)cls;
   // This must be kept consistent with the [_ptr] field in [Cdict.java].
@@ -331,19 +374,24 @@ Java_juloo_keyboard2_suggestions_Corrections_find_1native(JNIEnv *env,
   int count = (*env)->GetArrayLength(env, jdst) / 2;
   if (length > CORRECTIONS_MAX_LENGTH || count > MAX_COUNT
       || (*env)->GetArrayLength(env, jvariants) != length * n_variants
-      || (*env)->GetArrayLength(env, jneighbors) != length * n_neighbors)
+      || (*env)->GetArrayLength(env, jneighbors) != length * n_neighbors
+      || (*env)->GetArrayLength(env, jneighbor_costs) != length * n_neighbors)
     return 0;
   jint *word = (*env)->GetIntArrayElements(env, jword, NULL);
   jint *variants = (*env)->GetIntArrayElements(env, jvariants, NULL);
   jint *neighbors = (*env)->GetIntArrayElements(env, jneighbors, NULL);
+  jint *neighbor_costs =
+    (*env)->GetIntArrayElements(env, jneighbor_costs, NULL);
   int n = 0;
   correction_t results[MAX_COUNT];
-  if (word != NULL && variants != NULL && neighbors != NULL)
+  if (word != NULL && variants != NULL && neighbors != NULL
+      && neighbor_costs != NULL)
   {
     corrections_query_t q = {
       .word = word, .length = length,
       .variants = variants, .n_variants = n_variants,
-      .neighbors = neighbors, .n_neighbors = n_neighbors
+      .neighbors = neighbors, .n_neighbors = n_neighbors,
+      .neighbor_costs = neighbor_costs
     };
     n = corrections_find(dict, &q, results, count);
   }
@@ -353,6 +401,9 @@ Java_juloo_keyboard2_suggestions_Corrections_find_1native(JNIEnv *env,
     (*env)->ReleaseIntArrayElements(env, jvariants, variants, JNI_ABORT);
   if (neighbors != NULL)
     (*env)->ReleaseIntArrayElements(env, jneighbors, neighbors, JNI_ABORT);
+  if (neighbor_costs != NULL)
+    (*env)->ReleaseIntArrayElements(env, jneighbor_costs, neighbor_costs,
+        JNI_ABORT);
   for (int i = 0; i < n; i++)
   {
     jint r[2] = { results[i].index, results[i].cost };

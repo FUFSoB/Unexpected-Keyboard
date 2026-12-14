@@ -13,7 +13,15 @@ public final class VibratorCompat
   {
     TAP,
     SLIDING,
-    NONE
+    NONE,
+    /** The modes below are used in the touch typing mode, to tell keys apart
+        without looking. See [Config.touch_distinct_haptics]. */
+    /** Space bar and enter. */
+    TAP_HEAVY,
+    /** Backspace. */
+    TAP_LIGHT,
+    /** The word was autocorrected: two pulses. */
+    AUTOCORRECT,
   };
 
   public static void vibrate(View v, Config config, Mode mode)
@@ -37,7 +45,49 @@ public final class VibratorCompat
         break;
       case NONE:
         break;
+      case TAP_HEAVY:
+        if (config.vibrate_custom)
+          vibrator_vibrate(v, config.vibrate_duration * 2);
+        else
+          // The heavy click. [VIRTUAL_KEY] is the same click as
+          // [KEYBOARD_TAP] in AOSP.
+          v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS,
+              HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+        break;
+      case TAP_LIGHT:
+        if (config.vibrate_custom)
+          vibrator_vibrate(v, config.vibrate_duration / 2);
+        else
+          v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK,
+              HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+        break;
+      case AUTOCORRECT:
+        // The double click. [CONFIRM] is a single click like [KEYBOARD_TAP]
+        // in AOSP.
+        if (!config.vibrate_custom && VERSION.SDK_INT >= 30)
+          v.performHapticFeedback(HapticFeedbackConstants.REJECT,
+              HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+        // The vibrations are turned off with a duration of [0].
+        else if (!config.vibrate_custom || config.vibrate_duration > 0)
+        {
+          long d = config.vibrate_custom ? config.vibrate_duration : 15;
+          vibrator_pattern(v, new long[]{ 0, d, 60, d });
+        }
+        break;
     }
+  }
+
+  @SuppressWarnings("deprecation")
+  static void vibrator_pattern(View v, long[] pattern)
+  {
+    try
+    {
+      if (VERSION.SDK_INT >= 26)
+        get_vibrator(v).vibrate(VibrationEffect.createWaveform(pattern, -1));
+      else
+        get_vibrator(v).vibrate(pattern, -1);
+    }
+    catch (Exception e) {}
   }
 
   /** Use the older [Vibrator] when the newer API is not available or the user

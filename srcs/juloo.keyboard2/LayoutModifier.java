@@ -54,14 +54,21 @@ public final class LayoutModifier
       added_numpad = modify_numpad(globalConfig,
           globalConfig.apply_overrides(num_pad), kw);
     }
-    else if (globalConfig.add_number_row && !kw.embedded_number_row) // The numpad removes the number row
+    // The same for every row, from the width of the layout before the rows
+    // are added. The numpad takes some of the width.
+    float split_gap = globalConfig.split_gap(kw.keysWidth,
+        (added_numpad == null) ? 0.f : added_numpad.keysWidth);
+    // The numpad removes the number row
+    if (added_numpad == null && globalConfig.add_number_row
+        && !kw.embedded_number_row)
     {
       added_number_row = modify_number_row(globalConfig.number_row_symbols ?
           globalConfig.apply_overrides(LayoutOverrides.NUMBER_ROW, number_row_symbols, kw)
           : globalConfig.apply_overrides(LayoutOverrides.NUMBER_ROW_NO_SYMBOLS, number_row_no_symbols, kw),
           kw);
       if (globalConfig.split_layout && kw.splittable)
-        added_number_row = LayoutLandscapeModifier.transform_number_row(added_number_row);
+        added_number_row = LayoutLandscapeModifier.transform_number_row(
+            added_number_row, split_gap);
       remove_keys.addAll(added_number_row.getKeys(0).keySet());
     }
     // Add the bottom row before computing the extra keys
@@ -72,7 +79,7 @@ public final class LayoutModifier
           kw.rows.size());
     // Split the layout in landscape orientation
     if (globalConfig.split_layout && kw.splittable)
-      kw = LayoutLandscapeModifier.transform_to_landscape(kw);
+      kw = LayoutLandscapeModifier.transform_to_landscape(kw, split_gap);
     // Compose keys to add to the layout
     // 'extra_keys_keyset' reflects changes made to 'extra_keys'
     Set<KeyValue> extra_keys_keyset = extra_keys.keySet();
@@ -218,6 +225,12 @@ public final class LayoutModifier
           case SWITCH_VOICE_TYPING:
           case SWITCH_VOICE_TYPING_CHOOSER:
             return globalConfig.shouldOfferVoiceTyping ? orig : null;
+          case PROFILE:
+            // The icon of the active profile.
+            Profiles.Profile p = globalConfig.active_profile;
+            if (p != null && p.icon != null && !p.icon.isEmpty())
+              return orig.withSymbol(p.icon);
+            return orig;
         }
         break;
       case Keyevent:

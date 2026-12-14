@@ -402,7 +402,7 @@ public final class Suggestions
 
   /** Whether [word] is in the dictionary, in the personal dictionary or was
       typed enough times. Predictions for words typed once might be typos. */
-  boolean is_known(String word)
+  public boolean is_known(String word)
   {
     String n = WordSearch.normalize(word);
     if (personal_words().find(n) != null || history().find(n) != null)
@@ -427,9 +427,13 @@ public final class Suggestions
 
   void query_suggestions(String word, List<String> context)
   {
+    // Where the letters were touched, in the touch typing mode.
+    KeyNeighbors neighbors = _config.touch_spatial ?
+      _config.key_neighbors.with_touches(_config.touch_trail.offsets_for(word))
+      : _config.key_neighbors;
     WordSearch s = WordSearch.search(_config.current_dictionary,
         personal_words(), history(), followers(context),
-        _config.key_neighbors, word, MAX_COUNT + MAX_MORE);
+        neighbors, word, MAX_COUNT + MAX_MORE);
     List<String> results = s.results;
     if (!s.known && !s.is_prefix && can_add(word))
       _unknown_word = word;
@@ -545,7 +549,7 @@ public final class Suggestions
     return s.length() > w.length() && s.startsWith(w);
   }
 
-  static boolean is_same_word(String a, String b)
+  public static boolean is_same_word(String a, String b)
   {
     return WordSearch.normalize(a).replace('ё', 'е')
       .equals(WordSearch.normalize(b).replace('ё', 'е'));

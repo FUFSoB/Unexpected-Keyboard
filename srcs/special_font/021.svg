@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Profiles: sliders, settings that change together. Contours are
+     clockwise. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3,5H13V7H3Z M17,5H21V7H17Z M14,3H16V9H14Z M3,11H7V13H3Z M11,11H21V13H11Z M8,9H10V15H8Z M3,17H15V19H3Z M19,17H21V19H19Z M16,15H18V21H16Z" /></svg>

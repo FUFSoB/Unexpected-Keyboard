@@ -130,6 +130,8 @@ public final class KeyEventHandler
     {
       _last_action = LastAction.CURSOR_MOVED;
       _just_typed_letter = false;
+      // The user might be going back to fix the correction.
+      _corrected_touches = null;
     }
     _autocap.selection_updated(oldSelStart, newSelStart);
     _typedword.selection_updated(oldSelStart, newSelStart, newSelEnd);
@@ -198,6 +200,12 @@ public final class KeyEventHandler
       update_meta_state(old_mods);
     }
     _last_action = _next_last_action;
+    learn_replaced_touch();
+    // The autocorrection can no longer be undone after another key.
+    if (_corrected_touches_fresh)
+      _corrected_touches_fresh = false;
+    else if (_corrected_touches != null)
+      learn_corrected_touches();
     if (kind == KeyValue.Kind.Char)
       _just_typed_letter = Character.isLetter(key.getChar());
     else if (kind != KeyValue.Kind.Modifier && !(kind == KeyValue.Kind.Stateful
@@ -332,6 +340,16 @@ public final class KeyEventHandler
     last_replacement_autocorrect = autocorrect;
     if (autocorrect && last_replaced_word != null && context != null)
       remember_correction(new Correction(word, old, context));
+    if (autocorrect)
+    {
+      _corrected_touches = corrected_touches(old, word);
+      _corrected_touches_fresh = true;
+    }
+    // Not for the case or the accents, the signal would lose its meaning.
+    if (autocorrect && last_replaced_word != null
+        && _config.touch_autocorrect_feedback
+        && !Suggestions.is_same_word(old, word))
+      _recv.autocorrected();
   }
 
   @Override
@@ -1205,6 +1223,7 @@ public final class KeyEventHandler
   /** The typed word ends, remember it. */
   void learn_typed_word()
   {
+    learn_touches();
     // A chosen suggestion was already learned.
     String w = _typedword.get();
     if (_last_action != LastAction.SUGGESTION_ENTERED
@@ -1212,6 +1231,114 @@ public final class KeyEventHandler
         && _typedword.cursor_relative() == 0
         && !CurrentlyTypedWord.ends_with_hyphen(w))
       _suggestions.learn(w, _typedword.text_before());
+  }
+
+  /** The typed word ends and was kept as it is: learn where its letters were
+      touched, see [TouchModel]. Only known words, their letters are likely
+      the ones that were meant. */
+  void learn_touches()
+  {
+    if (!can_learn_touches()
+        || _last_action == LastAction.SUGGESTION_ENTERED)
+      return;
+    String w = _typedword.get();
+    int length = w.codePointCount(0, w.length());
+    if (length < 2 || _config.touch_trail.offsets_for(w) == null
+        || !_suggestions.is_known(w))
+      return;
+    _config.touch_model.learn(_config.touch_trail, length);
+  }
+
+  /** Whether the touches can be learned, see [TouchModel]. Not in private
+      mode. */
+  boolean can_learn_touches()
+  {
+    return _config.touch_adaptive && _config.touch_model != null
+        && _config.private_mode == Config.PRIVATE_OFF
+        && _config.editor_config.private_mode() == Config.PRIVATE_OFF
+        && _config.suggestions_enabled
+        && !_typedword.is_selection_not_empty()
+        && _typedword.cursor_relative() == 0;
+  }
+
+  /** At most this many letters changed by an autocorrection for its touches
+      to be learned. */
+  static final int MAX_CORRECTED_TOUCHES = 2;
+
+  /** The touches of the last autocorrected word, learned once the
+      autocorrection can't be undone any more: [{ zone, letter, dx, dy }] for
+      each letter. [null] if there's nothing to learn. */
+  List<float[]> _corrected_touches = null;
+  /** Set by the key that autocorrected the word, which is not the key that
+      would undo it. */
+  boolean _corrected_touches_fresh = false;
+
+  /** The touches of [typed], autocorrected to [word], see
+      [_corrected_touches]. The letters that changed are learned for the
+      intended letter, from the touch that hit its neighbor. Only when letters
+      were replaced, and only a few of them. Letters replaced by a letter that
+      is not a neighbor are left out, they are not touch mistakes. */
+  List<float[]> corrected_touches(String typed, String word)
+  {
+    if (!can_learn_touches())
+      return null;
+    int n = typed.codePointCount(0, typed.length());
+    if (n < 2 || word.codePointCount(0, word.length()) != n)
+      return null;
+    float[] t = _config.touch_trail.offsets_for(typed);
+    if (t == null)
+      return null;
+    List<float[]> samples = new ArrayList<float[]>();
+    int changed = 0;
+    for (int i = 0, ot = 0, ow = 0; i < n; i++)
+    {
+      int a = Character.toLowerCase(typed.codePointAt(ot));
+      int b = Character.toLowerCase(word.codePointAt(ow));
+      ot += Character.charCount(typed.codePointAt(ot));
+      ow += Character.charCount(word.codePointAt(ow));
+      float dx = t[i * TouchTrail.VALUES];
+      float dy = t[i * TouchTrail.VALUES + 1];
+      int zone = (int)t[i * TouchTrail.VALUES + 2];
+      if (a == b)
+      {
+        samples.add(new float[]{ zone, a, dx, dy });
+        continue;
+      }
+      if (++changed > MAX_CORRECTED_TOUCHES)
+        return null;
+      if (a > 0xFFFF || b > 0xFFFF)
+        continue;
+      float[] o = _config.key_neighbors.offset_to_neighbor((char)a, zone, dx,
+          dy, (char)b);
+      if (o != null)
+        samples.add(new float[]{ o[2], b, o[0], o[1] });
+    }
+    return samples;
+  }
+
+  void learn_corrected_touches()
+  {
+    List<float[]> samples = _corrected_touches;
+    _corrected_touches = null;
+    TouchModel model = _config.touch_model;
+    if (samples == null || model == null || !_config.touch_adaptive)
+      return;
+    for (float[] s : samples)
+      model.learn_touch((int)s[0], (int)s[1], s[2], s[3]);
+  }
+
+  /** A letter was replaced with backspace right after it was typed, see
+      [TouchTrail.take_replacement]. When the new letter is a neighbor of the
+      removed one, the touch probably missed it. */
+  void learn_replaced_touch()
+  {
+    float[] r = _config.touch_trail.take_replacement();
+    if (r == null || !can_learn_touches() || r[0] > 0xFFFF || r[4] > 0xFFFF)
+      return;
+    float[] o = _config.key_neighbors.offset_to_neighbor((char)r[0],
+        (int)r[3], r[1], r[2], (char)r[4]);
+    if (o != null)
+      _config.touch_model.learn_touch((int)o[2], (int)r[4], o[0], o[1]);
   }
 
   /** Keys that type a string, like emojis. */
@@ -1327,6 +1454,7 @@ public final class KeyEventHandler
         && text_around_cursor_is(last_replacement + last_replacement_suffix,
           ""))
     {
+      _corrected_touches = null;
       String before = _typedword.text_before();
       reject_correction(last_replaced_word, last_replacement,
           before.substring(0,
@@ -1611,6 +1739,9 @@ public final class KeyEventHandler
     /** Kana to kanji conversion or [null] if the dictionary is missing. */
     public Composer.Converter japanese_converter();
     public AudioManager audio_manager();
+    /** The typed word was autocorrected, see
+        [Config.touch_autocorrect_feedback]. */
+    public void autocorrected();
   }
 
   class Autocapitalisation_callback implements Autocapitalisation.Callback

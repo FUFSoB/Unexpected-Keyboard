@@ -96,6 +96,7 @@ public final class Pointers implements Handler.Callback
       Pointer np = new Pointer(p.pointerId, k, p.value, p.downX, p.downY,
           p.modifiers, p.flags);
       np.gesture = p.gesture;
+      np.downTime = p.downTime;
       kept.add(np);
       // Can still be locked by holding it.
       if (held && np.hasFlagsAny(FLAG_P_LATCHABLE))
@@ -282,7 +283,10 @@ public final class Pointers implements Handler.Callback
     return false;
   }
 
-  public void onTouchDown(float x, float y, int pointerId, KeyboardData.Key key)
+  /** [time] is when the touch happened, [MotionEvent.getEventTime], which
+      can be some time ago if the keyboard was busy. */
+  public void onTouchDown(float x, float y, int pointerId, KeyboardData.Key key,
+      long time)
   {
     // Ignore new presses while a sliding key is active. On some devices, ghost
     // touch events can happen while the pointer travels on top of other keys.
@@ -293,6 +297,7 @@ public final class Pointers implements Handler.Callback
     Modifiers mods = getModifiers(isOtherPointerDown());
     KeyValue value = _handler.modifyKey(key.keys[0], mods);
     Pointer ptr = make_pointer(pointerId, key, value, x, y, mods);
+    ptr.downTime = time;
     _ptrs.add(ptr);
     startLongPress(ptr);
     _handler.onPointerDown(value, false);
@@ -343,7 +348,8 @@ public final class Pointers implements Handler.Callback
     return null;
   }
 
-  public void onTouchMove(float x, float y, int pointerId)
+  /** [time] is when the pointer moved, see [onTouchDown]. */
+  public void onTouchMove(float x, float y, int pointerId, long time)
   {
     Pointer ptr = getPtr(pointerId);
     if (ptr == null)
@@ -371,6 +377,14 @@ public final class Pointers implements Handler.Callback
       ptr.value = apply_gesture(ptr, ptr.gesture.get_gesture());
       ptr.flags = 0;
 
+    }
+    else if (ptr.gesture == null && _config.touch_swipe_min_ms > 0
+        && time - ptr.downTime < _config.touch_swipe_min_ms
+        && dist < _config.swipe_dist_px * 2.f)
+    {
+      // Too soon to be a swipe, see [Config.touch_swipe_min_ms]. The swipe
+      // starts with a later move if the pointer is still away. A long and
+      // fast move is a swipe.
     }
     else
     { // Pointer is on a quadrant.
@@ -676,6 +690,9 @@ public final class Pointers implements Handler.Callback
     public KeyValue value;
     public float downX;
     public float downY;
+    /** When the key was touched, see [onTouchDown]. [0] for the pointers that
+        are not touches. */
+    public long downTime = 0;
     /** Modifier flags at the time the key was pressed. */
     public Modifiers modifiers;
     /** See [FLAG_P_*] flags. */

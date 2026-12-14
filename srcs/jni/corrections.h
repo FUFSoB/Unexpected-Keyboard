@@ -23,6 +23,9 @@ typedef struct
   /** For each letters in [word], [n_neighbors] letters that are close on the
       keyboard. Padded with [0]. */
   int n_neighbors;
+  /** Cost of replacing a letter by each of its [neighbors], depending on
+      where the key was touched. [NULL] to use the same cost for all. */
+  int32_t const *neighbor_costs;
 } corrections_query_t;
 
 typedef struct

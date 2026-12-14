@@ -369,6 +369,7 @@ public class Keyboard2 extends InputMethodService
     Config.initGlobalConfig(prefs, getResources(),
         _foldStateTracker.isUnfolded(), _dictionaries);
     _config = Config.globalConfig();
+    _config.touch_model = TouchModel.get(this);
     Receiver recvr = this.new Receiver();
     _personal_dictionary = new PersonalDictionary(this, _handler);
     _user_history = new UserHistory(this, _handler);
@@ -506,7 +507,16 @@ public class Keyboard2 extends InputMethodService
       dict_name = default_dictionary(layout);
     _dictionaries.set_current_dictionary(_config, dict_name);
     _config.current_layout_ime = layout.ime;
-    _config.key_neighbors = KeyNeighbors.of_layout(layout);
+    // In the touch typing mode, where the keys are touched is compared with
+    // the keys as they are shown, the split layout has no neighbors across
+    // the middle, and with where they are touched on average.
+    if (_config.touch_spatial)
+      _config.key_neighbors = KeyNeighbors.of_layout(
+          LayoutModifier.modify_layout(layout),
+          _config.split_layout && layout.splittable,
+          _config.touch_adaptive ? _config.touch_model : null);
+    else
+      _config.key_neighbors = KeyNeighbors.of_layout(layout);
   }
 
   /** Tell the system which language is being typed, like Gboard does, so that
@@ -1038,6 +1048,9 @@ public class Keyboard2 extends InputMethodService
     _keyeventhandler.finish_composing();
     save_conversion_history();
     _keyboard_layout_view.reset();
+    _config.touch_trail.clear();
+    if (_config.touch_model != null)
+      _config.touch_model.flush();
   }
 
   @Override
@@ -1055,6 +1068,15 @@ public class Keyboard2 extends InputMethodService
         case "recent_layouts_landscape":
           return;
       }
+    refresh_config();
+    _keyboard_layout_view.setKeyboard(current_layout());
+    _keyeventhandler.refresh_ime();
+  }
+
+  /** The active profile changed without a change of the settings, see
+      [Config.set_profile]. */
+  void profile_changed()
+  {
     refresh_config();
     _keyboard_layout_view.setKeyboard(current_layout());
     _keyeventhandler.refresh_ime();
@@ -1225,7 +1247,44 @@ public class Keyboard2 extends InputMethodService
           set_private_mode(_config.private_mode_user == Config.PRIVATE_FULL ?
               Config.PRIVATE_OFF : Config.PRIVATE_FULL);
           break;
+
+        // The settings are written, [onSharedPreferenceChanged] refreshes the
+        // keyboard.
+        case TOGGLE_SPLIT:
+          _config.toggle_split_layout(getResources());
+          break;
+
+        case PROFILE:
+          toggle_profile();
+          break;
+
+        case PROFILE_CHOOSER:
+          ProfileChooser.choose(Keyboard2.this, _config.base_prefs(),
+              new Runnable() { public void run() { profile_changed(); } });
+          break;
       }
+    }
+
+    /** The next profile in the list, then none. */
+    void toggle_profile()
+    {
+      java.util.List<Profiles.Profile> ps =
+        Profiles.load(_config.base_prefs(), getResources());
+      int i = -1;
+      if (_config.active_profile != null)
+        for (int j = 0; j < ps.size(); j++)
+          if (ps.get(j).id.equals(_config.active_profile.id))
+            i = j;
+      Profiles.Profile p = (i + 1 < ps.size()) ? ps.get(i + 1) : null;
+      if (!_config.set_profile((p == null) ? null : p.id))
+        profile_changed();
+      show_status((p == null) ? getString(R.string.profile_status_none)
+          : getString(R.string.profile_status, p.label()));
+    }
+
+    public void autocorrected()
+    {
+      _keyboard_layout_view.autocorrect_feedback();
     }
 
     void set_private_mode(int level)

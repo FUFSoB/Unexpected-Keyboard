@@ -10,20 +10,39 @@ public final class LayoutLandscapeModifier
 
   public static KeyboardData transform_to_landscape(KeyboardData kw)
   {
+    return transform_to_landscape(kw, ADDED_WIDTH);
+  }
+
+  /** [gap] is the width added in the middle, in key width unit. At least
+      [Config.MIN_SPLIT_GAP]. See [Config.split_gap]. */
+  public static KeyboardData transform_to_landscape(KeyboardData kw, float gap)
+  {
     ArrayList<KeyboardData.Row> new_rows = new ArrayList<KeyboardData.Row>();
     // Bottom row as index 0. Used by [add_middle_column] below.
     int row_index = kw.rows.size() - 1;
     for (KeyboardData.Row r : kw.rows)
-      new_rows.add(split_row(r, row_index--));
+      new_rows.add(split_row(r, row_index--, gap));
     return kw.with_rows(new_rows);
   }
 
   public static KeyboardData.Row transform_number_row(KeyboardData.Row r)
   {
-    return split_row(r, -1);
+    return transform_number_row(r, ADDED_WIDTH);
+  }
+
+  public static KeyboardData.Row transform_number_row(KeyboardData.Row r,
+      float gap)
+  {
+    return split_row(r, -1, gap);
   }
 
   static KeyboardData.Row split_row(KeyboardData.Row r, int row_index)
+  {
+    return split_row(r, row_index, ADDED_WIDTH);
+  }
+
+  static KeyboardData.Row split_row(KeyboardData.Row r, int row_index,
+      float gap)
   {
     if (r.keys.size() < 2)
       return r;
@@ -41,27 +60,27 @@ public final class LayoutLandscapeModifier
       if (off > mid_start || i == end)
       {
         if (off > mid_end)
-          return duplicate_at_index(r, i, off, row_index);
-        return split_at_index(r, i + 1, row_index);
+          return duplicate_at_index(r, i, off, row_index, gap);
+        return split_at_index(r, i + 1, row_index, gap);
       }
     }
   }
 
-  /** Insert [ADDED_WIDTH] empty space before the key at index [i]. */
+  /** Insert [gap] empty space before the key at index [i]. */
   static KeyboardData.Row split_at_index(KeyboardData.Row r, int i,
-      int row_index)
+      int row_index, float gap)
   {
     List<KeyboardData.Key> new_keys = new ArrayList<KeyboardData.Key>(r.keys);
     KeyboardData.Key k = new_keys.get(i);
-    new_keys.set(i, k.withShift(k.shift + ADDED_WIDTH));
+    new_keys.set(i, k.withShift(k.shift + gap));
     add_middle_key(new_keys, i, row_index);
     return r.with_keys(new_keys);
   }
 
-  /** Duplicate the key at index [i] and insert [ADDED_WIDTH] empty space in
+  /** Duplicate the key at index [i] and insert [gap] empty space in
       between. */
   static KeyboardData.Row duplicate_at_index(KeyboardData.Row r, int i,
-      float off, int row_index)
+      float off, int row_index, float gap)
   {
     List<KeyboardData.Key> new_keys = new ArrayList<KeyboardData.Key>(r.keys);
     KeyboardData.Key k = new_keys.get(i);
@@ -70,7 +89,7 @@ public final class LayoutLandscapeModifier
     float k_width = (k.width + 1.f) / 2;
     // Adjust the size on each sides when the key is not totally centered.
     float mid_d = Math.min(off - (r.keysWidth + k.width) / 2, k_width - 1);
-    new_keys.add(i + 1, k.withWidthAndShift(k_width + mid_d, ADDED_WIDTH - 1));
+    new_keys.add(i + 1, k.withWidthAndShift(k_width + mid_d, gap - 1));
     new_keys.set(i, k.withWidth(k_width - mid_d));
     add_middle_key(new_keys, i + 1, row_index);
     return r.with_keys(new_keys);

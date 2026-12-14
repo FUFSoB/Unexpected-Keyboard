@@ -8,9 +8,12 @@ import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.inputmethodservice.InputMethodService;
+import android.media.AudioManager;
+import android.os.SystemClock;
 import android.os.Build.VERSION;
 import android.util.AttributeSet;
 import android.util.DisplayMetrics;
+import android.util.SparseArray;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.Window;
@@ -175,22 +178,196 @@ public class Keyboard2View extends View
     updateFlags();
     _config.handler.key_down(k, isSwipe);
     invalidate();
-    vibrate();
+    KeyClass c = key_class(k);
+    if (!_config.touch_distinct_haptics)
+      vibrate();
+    else
+      VibratorCompat.vibrate(this, _config,
+          (c == KeyClass.SPACE || c == KeyClass.ENTER) ?
+          VibratorCompat.Mode.TAP_HEAVY : (c == KeyClass.DELETE) ?
+          VibratorCompat.Mode.TAP_LIGHT : VibratorCompat.Mode.TAP);
+    if (!isSwipe)
+      play_key_sound(c);
   }
 
   public void onPointerUp(KeyValue k, Pointers.Modifiers mods)
   {
+    // The touch of the key being released, see [onTouch].
+    Touch t = _released_touch;
+    _released_touch = null;
+    boolean typed_letter = update_touch_trail_before(k, t);
     // [key_up] must be called before [updateFlags]. The latter might disable
     // flags.
     _config.handler.key_up(k, mods);
+    if (!typed_letter)
+      update_touch_trail_after(k);
     updateFlags();
     invalidate();
+  }
+
+  /** What a key does, for the sounds and vibrations of the touch typing
+      mode. */
+  enum KeyClass { LETTER, SPACE, DELETE, ENTER, OTHER }
+
+  static KeyClass key_class(KeyValue k)
+  {
+    if (k == null)
+      return KeyClass.OTHER;
+    switch (k.getKind())
+    {
+      case Char:
+        return (k.getChar() == ' ') ? KeyClass.SPACE : KeyClass.LETTER;
+      case String: return KeyClass.LETTER;
+      case Editing:
+        switch (k.getEditing())
+        {
+          case SPACE_BAR: return KeyClass.SPACE;
+          case BACKSPACE: case DELETE_WORD: return KeyClass.DELETE;
+          default: return KeyClass.OTHER;
+        }
+      case Keyevent:
+        switch (k.getKeyevent())
+        {
+          case android.view.KeyEvent.KEYCODE_ENTER: return KeyClass.ENTER;
+          case android.view.KeyEvent.KEYCODE_DEL: return KeyClass.DELETE;
+          default: return KeyClass.OTHER;
+        }
+      case Event:
+        return (k.getEvent() == KeyValue.Event.ACTION) ?
+          KeyClass.ENTER : KeyClass.OTHER;
+      default: return KeyClass.OTHER;
+    }
+  }
+
+  AudioManager _audio_manager = null;
+
+  /** See [Config.touch_sound_volume]. Silent when the phone is. */
+  static final long RINGER_CHECK_MS = 2000;
+  long _ringer_checked_at = -RINGER_CHECK_MS - 1;
+  boolean _ringer_normal = false;
+
+  void play_key_sound(KeyClass c)
+  {
+    if (_config.touch_sound_volume <= 0.f)
+      return;
+    if (_audio_manager == null)
+      _audio_manager =
+        (AudioManager)getContext().getSystemService(Context.AUDIO_SERVICE);
+    if (_audio_manager == null)
+      return;
+    // Asking the system is a call to another process, not done for every key.
+    long now = SystemClock.uptimeMillis();
+    if (now - _ringer_checked_at > RINGER_CHECK_MS)
+    {
+      _ringer_normal =
+        _audio_manager.getRingerMode() == AudioManager.RINGER_MODE_NORMAL;
+      _ringer_checked_at = now;
+    }
+    if (!_ringer_normal)
+      return;
+    int effect;
+    switch (c)
+    {
+      case SPACE: effect = AudioManager.FX_KEYPRESS_SPACEBAR; break;
+      case DELETE: effect = AudioManager.FX_KEYPRESS_DELETE; break;
+      case ENTER: effect = AudioManager.FX_KEYPRESS_RETURN; break;
+      default: effect = AudioManager.FX_KEYPRESS_STANDARD; break;
+    }
+    _audio_manager.playSoundEffect(effect, _config.touch_sound_volume);
+  }
+
+  /** Called when the typed word was autocorrected. */
+  public void autocorrect_feedback()
+  {
+    VibratorCompat.vibrate(this, _config, VibratorCompat.Mode.AUTOCORRECT);
+  }
+
+  /** A key being touched, see [onTouch]. The offset from the center of the
+      key is in key width and row height units. [zone] is where the key is on
+      the keyboard, see [TouchModel.zone]. */
+  static final class Touch
+  {
+    final KeyboardData.Key key;
+    final float dx;
+    final float dy;
+    final int zone;
+    Touch(KeyboardData.Key k, float dx_, float dy_, int z)
+    { key = k; dx = dx_; dy = dy_; zone = z; }
+  }
+
+  /** The keys being touched, by pointer id. Only in the touch typing mode. */
+  final SparseArray<Touch> _touches = new SparseArray<Touch>();
+  /** Set while [Pointers.onTouchUp] runs, for [onPointerUp]. */
+  Touch _released_touch = null;
+
+  /** Update [Config.touch_trail] before a letter is typed or a letter is
+      removed, the suggestions for the new word might be queried right away.
+      Returns whether a letter was typed. */
+  boolean update_touch_trail_before(KeyValue k, Touch t)
+  {
+    if (!_config.track_touches || k == null)
+      return false;
+    TouchTrail trail = _config.touch_trail;
+    if (k.getKind() == KeyValue.Kind.Char
+        && Character.isLetter(k.getChar()))
+    {
+      // The position is only meaningful if the letter is the key's main
+      // letter, not one typed with a swipe.
+      KeyValue k0 = (t == null) ? null : t.key.keys[0];
+      boolean on_key = k0 != null && k0.getKind() == KeyValue.Kind.Char
+        && Character.toLowerCase(k0.getChar())
+           == Character.toLowerCase(k.getChar());
+      trail.push(k.getChar(), on_key ? t.dx : Float.NaN,
+          on_key ? t.dy : Float.NaN,
+          (t == null) ? TouchModel.ZONE_UNSPLIT : t.zone);
+      return true;
+    }
+    if (key_class(k) == KeyClass.DELETE)
+    {
+      if (k.getKind() == KeyValue.Kind.Editing
+          && k.getEditing() == KeyValue.Editing.DELETE_WORD)
+        trail.clear();
+      else
+        trail.pop();
+      return true;
+    }
+    return false;
+  }
+
+  /** Other keys end the word, after it was learned, see
+      [KeyEventHandler.learn_touches]. */
+  void update_touch_trail_after(KeyValue k)
+  {
+    if (!_config.track_touches || k == null)
+      return;
+    switch (k.getKind())
+    {
+      case Modifier: case Event: case Compose_pending: return;
+      case Char:
+        // Apostrophes and hyphens are part of words. Their position is not
+        // used.
+        char c = k.getChar();
+        if (c == '\'' || c == '\u2019' || c == '-')
+        {
+          _config.touch_trail.push(c, Float.NaN, Float.NaN,
+              TouchModel.ZONE_UNSPLIT);
+          return;
+        }
+        break;
+      default: break;
+    }
+    _config.touch_trail.clear();
   }
 
   public void onPointerHold(KeyValue k, Pointers.Modifiers mods,
       VibratorCompat.Mode vibration_mode)
   {
+    // The key repeats or is a slider: letters and backspace change the word
+    // being typed like in [onPointerUp], the cursor keys end it.
+    boolean typed_letter = update_touch_trail_before(k, null);
     _config.handler.key_up(k, mods);
+    if (!typed_letter)
+      update_touch_trail_after(k);
     updateFlags();
     VibratorCompat.vibrate(this, _config, vibration_mode);
   }
@@ -217,22 +394,33 @@ public class Keyboard2View extends View
     {
       case MotionEvent.ACTION_UP:
       case MotionEvent.ACTION_POINTER_UP:
-        _pointers.onTouchUp(event.getPointerId(event.getActionIndex()));
+        int id = event.getPointerId(event.getActionIndex());
+        _released_touch = _touches.get(id);
+        _touches.remove(id);
+        _pointers.onTouchUp(id);
+        _released_touch = null;
         break;
       case MotionEvent.ACTION_DOWN:
       case MotionEvent.ACTION_POINTER_DOWN:
         p = event.getActionIndex();
         float tx = event.getX(p);
         float ty = event.getY(p);
-        KeyboardData.Key key = getKeyAtPosition(tx, ty);
+        KeyboardData.Key key;
+        if (_config.track_touches)
+          key = touch_down(tx, ty, event.getPointerId(p));
+        else
+          key = getKeyAtPosition(tx, ty);
         if (key != null)
-          _pointers.onTouchDown(tx, ty, event.getPointerId(p), key);
+          _pointers.onTouchDown(tx, ty, event.getPointerId(p), key,
+              event.getEventTime());
         break;
       case MotionEvent.ACTION_MOVE:
         for (p = 0; p < event.getPointerCount(); p++)
-          _pointers.onTouchMove(event.getX(p), event.getY(p), event.getPointerId(p));
+          _pointers.onTouchMove(event.getX(p), event.getY(p),
+              event.getPointerId(p), event.getEventTime());
         break;
       case MotionEvent.ACTION_CANCEL:
+        _touches.clear();
         _pointers.onTouchCancel();
         break;
       default:
@@ -272,6 +460,141 @@ public class Keyboard2View extends View
       x = xRight;
     }
     return null;
+  }
+
+  /** Furthest from a key that a touch can be to type it, in key width and
+      row height units, see [Config.touch_snap]. Touches further away are not
+      missed keys, for example in the middle of the split keyboard. */
+  static final float TOUCH_SNAP_MAX = 1.f;
+
+  /** Hit-testing in the touch typing mode. Touches outside of the keys go to
+      the closest key if [Config.touch_snap], unless it is further than
+      [TOUCH_SNAP_MAX]. Letter keys are hit-tested as if their center was
+      where the user touches them on average if [Config.touch_adaptive], see
+      [TouchModel]. Records the touch for [onPointerUp] and
+      [Config.touch_show_taps]. */
+  private KeyboardData.Key touch_down(float tx, float ty, int pointer_id)
+  {
+    KeyboardData.Key exact = getKeyAtPosition(tx, ty);
+    if (!_config.touch_snap && exact == null)
+      return null;
+    // The system gestures start under the keyboard, where it is drawn behind
+    // the navigation bar. These touches are not missed keys, the bottom row
+    // would be pressed, with its vibration, every time.
+    if (exact == null && ty >= getHeight() - _insets_bottom)
+      return null;
+    KeyboardData.Key best = null;
+    float best_d = Float.MAX_VALUE, best_cx = 0.f, best_cy = 0.f;
+    int best_zone = TouchModel.ZONE_UNSPLIT;
+    TouchModel model = _config.touch_adaptive ? _config.touch_model : null;
+    boolean split = _config.split_layout && _keyboard.splittable;
+    float keys_width = _keyboard.keysWidth * _keyWidth;
+    float y = _config.marginTop;
+    for (KeyboardData.Row row : _keyboard.rows)
+    {
+      y += row.shift * _tc.row_height;
+      float h = row.height * _tc.row_height;
+      float x = _marginLeft;
+      for (KeyboardData.Key k : row.keys)
+      {
+        x += k.shift * _keyWidth;
+        float w = k.width * _keyWidth;
+        float cx = x + w / 2.f;
+        float cy = y + h / 2.f;
+        x += w;
+        // The suggestions are chosen on purpose, a touch next to them is
+        // not.
+        if (k.role == KeyboardData.Key.Role.Suggestion
+            && (_hide_suggestion_keys || k != exact))
+          continue;
+        if (Math.abs(tx - cx) - w / 2.f > TOUCH_SNAP_MAX * _keyWidth
+            || Math.abs(ty - cy) - h / 2.f > TOUCH_SNAP_MAX * _tc.row_height)
+          continue;
+        int zone = TouchModel.zone(split, cx - _marginLeft, keys_width);
+        float mcx = cx, mcy = cy;
+        // Only the letters are learned.
+        int letter = (model == null) ? 0 : letter_of(k);
+        float[] o = (letter == 0) ? null : model.offset(zone, letter);
+        if (o != null)
+        {
+          mcx += o[0] * _keyWidth;
+          mcy += o[1] * _tc.row_height;
+        }
+        // Distance in units of the key's half size. The largest of the two
+        // axes, so that without offsets a touch inside a key is always the
+        // closest to it.
+        float d = Math.max(Math.abs(tx - mcx) / (w / 2.f),
+            Math.abs(ty - mcy) / (h / 2.f));
+        if (d < best_d)
+        {
+          best_d = d;
+          best = k;
+          best_cx = cx;
+          best_cy = cy;
+          best_zone = zone;
+        }
+      }
+      y += h;
+    }
+    if (best == null)
+    {
+      _touches.remove(pointer_id);
+      return exact;
+    }
+    _touches.put(pointer_id, new Touch(best, (tx - best_cx) / _keyWidth,
+          (ty - best_cy) / _tc.row_height, best_zone));
+    if (_config.touch_show_taps)
+      record_tap(tx, ty);
+    return best;
+  }
+
+  /** The lower case letter typed by a key or [0]. */
+  static int letter_of(KeyboardData.Key k)
+  {
+    KeyValue kv = k.keys[0];
+    if (kv == null || kv.getKind() != KeyValue.Kind.Char
+        || !Character.isLetter(kv.getChar()))
+      return 0;
+    return Character.toLowerCase(kv.getChar());
+  }
+
+  /** The last touches, see [Config.touch_show_taps]. Coordinates, in this
+      view, and the time of each touch. */
+  static final int TAPS_SHOWN = 64;
+  static final long TAP_SHOWN_MS = 8000;
+  final float[] _taps = new float[TAPS_SHOWN * 2];
+  final long[] _taps_time = new long[TAPS_SHOWN];
+  int _taps_next = 0;
+  Paint _tap_paint = null;
+
+  void record_tap(float x, float y)
+  {
+    _taps[_taps_next * 2] = x;
+    _taps[_taps_next * 2 + 1] = y;
+    _taps_time[_taps_next] = SystemClock.uptimeMillis();
+    _taps_next = (_taps_next + 1) % TAPS_SHOWN;
+    invalidate();
+    // Remove it once it has faded, nothing else might redraw the keyboard.
+    postInvalidateDelayed(TAP_SHOWN_MS + 100);
+  }
+
+  void draw_taps(Canvas canvas)
+  {
+    if (_tap_paint == null)
+    {
+      _tap_paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+      _tap_paint.setColor(0xFFFF5722);
+    }
+    long now = SystemClock.uptimeMillis();
+    float r = Math.max(3.f, _keyWidth / 14.f);
+    for (int i = 0; i < TAPS_SHOWN; i++)
+    {
+      long age = now - _taps_time[i];
+      if (_taps_time[i] == 0 || age > TAP_SHOWN_MS)
+        continue;
+      _tap_paint.setAlpha((int)(200 * (TAP_SHOWN_MS - age) / TAP_SHOWN_MS) + 30);
+      canvas.drawCircle(_taps[i * 2], _taps[i * 2 + 1], r, _tap_paint);
+    }
   }
 
   private void vibrate()
@@ -411,6 +734,8 @@ public class Keyboard2View extends View
       }
       y += row.height * _tc.row_height;
     }
+    if (_config.touch_show_taps)
+      draw_taps(canvas);
   }
 
   /** The area covered by the suggestion keys, which are in the middle of the
@@ -545,6 +870,11 @@ public class Keyboard2View extends View
     switch (k.getEvent())
     {
       case PRIVATE_MODE: case PRIVATE_MODE_FULL: break;
+      // The mode keys show whether the mode is on, like a locked modifier.
+      case TOGGLE_SPLIT:
+        return _config.split_layout ? _theme.lockedColor : 0;
+      case PROFILE:
+        return (_config.active_profile != null) ? _theme.lockedColor : 0;
       default: return 0;
     }
     return private_mode_color(_config, _theme.colorKey);

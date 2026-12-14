@@ -9,6 +9,7 @@ import android.preference.Preference;
 import android.preference.PreferenceGroup;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
 import java.util.HashSet;
@@ -41,13 +42,21 @@ public final class SettingsBackup
   /** Might be [null]. */
   final Boolean _clipboard_history;
   final Map<String, String> _dictionary_selection;
+  /** The profiles, checked, as [Profiles] stores them. [null] if the document
+      has none, the current ones are kept. */
+  final String _profiles;
+  /** Id of the active profile, might be empty. */
+  final String _profile_current;
 
   SettingsBackup(Map<String, Object> settings, Boolean clipboard_history,
-      Map<String, String> dictionary_selection)
+      Map<String, String> dictionary_selection, String profiles,
+      String profile_current)
   {
     _settings = settings;
     _clipboard_history = clipboard_history;
     _dictionary_selection = dictionary_selection;
+    _profiles = profiles;
+    _profile_current = profile_current;
   }
 
   /** [screen] is the root of the settings screen. */
@@ -64,12 +73,16 @@ public final class SettingsBackup
     settings.put(PREF_CLIPBOARD_HISTORY,
         DirectBootAwarePreferences.get_shared_preferences(ctx)
         .getBoolean(PREF_CLIPBOARD_HISTORY, true));
+    // The profiles are not in the settings screen, see [ProfilesActivity].
     return new JSONObject()
       .put("type", TYPE)
       .put("version", prefs.getInt("version", 0))
       .put("settings", settings)
       .put("dictionary_selection",
           new JSONObject(Dictionaries.instance(ctx).get_selections()))
+      .put(Profiles.PREF_LIST, new JSONArray(Profiles.serialize(
+              Profiles.load(prefs, ctx.getResources()))))
+      .put(Profiles.PREF_CURRENT, prefs.getString(Profiles.PREF_CURRENT, ""))
       .toString(2);
   }
 
@@ -94,9 +107,26 @@ public final class SettingsBackup
       for (Map.Entry<String, Object> e : map_of_json(selection_obj).entrySet())
         if (e.getValue() instanceof String)
           selection.put(e.getKey(), (String)e.getValue());
+    // Absent from the documents exported by older versions.
+    String profiles = null;
+    String profile_current = "";
+    JSONArray profiles_arr = doc.optJSONArray(Profiles.PREF_LIST);
+    if (profiles_arr != null)
+    {
+      List<Profiles.Profile> ps =
+        Profiles.parse(profiles_arr.toString(), ctx.getResources());
+      if (ps != null)
+      {
+        profiles = Profiles.serialize(ps);
+        Profiles.Profile current =
+          Profiles.find(ps, doc.optString(Profiles.PREF_CURRENT, ""));
+        if (current != null)
+          profile_current = current.id;
+      }
+    }
     return new SettingsBackup(settings,
         (clipboard_history instanceof Boolean) ? (Boolean)clipboard_history : null,
-        selection);
+        selection, profiles, profile_current);
   }
 
   /** Replace the current settings. Options that are not in the document are
@@ -108,6 +138,11 @@ public final class SettingsBackup
     // Already migrated by [parse].
     values.put("version", Config.CONFIG_VERSION);
     values.put("need_migration", false);
+    if (_profiles != null)
+    {
+      values.put(Profiles.PREF_LIST, _profiles);
+      values.put(Profiles.PREF_CURRENT, _profile_current);
+    }
     replace(values, prefs);
     if (_clipboard_history != null)
       values.put(PREF_CLIPBOARD_HISTORY, _clipboard_history);
@@ -116,7 +151,13 @@ public final class SettingsBackup
 
   /** State that is not a setting and is not exported. */
   static final String[] PRESERVED_KEYS = new String[]{
-    VoiceImeSwitcher.PREF_LAST_USED, VoiceImeSwitcher.PREF_KNOWN_IMES
+    VoiceImeSwitcher.PREF_LAST_USED, VoiceImeSwitcher.PREF_KNOWN_IMES,
+    // Changed from the keyboard, not a setting to restore.
+    "private_mode"
+  };
+
+  static final String[] PROFILES_KEYS = new String[]{
+    Profiles.PREF_LIST, Profiles.PREF_CURRENT
   };
 
   static void replace(Map<String, Object> values, SharedPreferences prefs)
@@ -126,6 +167,11 @@ public final class SettingsBackup
     for (String k : PRESERVED_KEYS)
       if (current.containsKey(k))
         v.put(k, current.get(k));
+    // The profiles are not removed by a document that has none.
+    if (!v.containsKey(Profiles.PREF_LIST))
+      for (String k : PROFILES_KEYS)
+        if (current.containsKey(k))
+          v.put(k, current.get(k));
     DirectBootAwarePreferences.replace_shared_preferences(v, prefs);
   }
 

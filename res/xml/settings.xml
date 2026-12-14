@@ -9,6 +9,7 @@
       <juloo.keyboard2.prefs.ExtraKeysPreference android:title="@string/pref_extra_keys_internal"/>
     </PreferenceScreen>
     <juloo.keyboard2.prefs.LayoutOverridesPreference android:title="@string/pref_layout_overrides_title" android:summary="@string/pref_layout_overrides_summary" android:icon="@drawable/ic_pref_move_keys"/>
+    <Preference android:key="profiles_screen" android:persistent="false" android:title="@string/profiles_title" android:summary="@string/pref_profiles_summary" android:icon="@drawable/ic_pref_profiles"/>
   </PreferenceCategory>
   <PreferenceCategory android:title="@string/pref_category_settings">
     <PreferenceScreen android:title="@string/pref_category_layout" android:summary="@string/pref_section_layout_summary" android:icon="@drawable/ic_pref_layout">
@@ -16,6 +17,7 @@
       <ListPreference android:key="show_numpad" android:title="@string/pref_show_numpad_title" android:summary="%s" android:defaultValue="never" android:entries="@array/pref_show_numpad_entries" android:entryValues="@array/pref_show_numpad_values"/>
       <ListPreference android:key="numpad_layout" android:title="@string/pref_numpad_layout" android:summary="%s" android:defaultValue="high_first" android:entries="@array/pref_numpad_layout_entries" android:entryValues="@array/pref_numpad_layout_values"/>
       <ListPreference android:key="split_layout" android:title="@string/pref_split_layout" android:summary="%s" android:defaultValue="wide" android:entries="@array/pref_split_layout_entries" android:entryValues="@array/pref_split_layout_values"/>
+      <juloo.keyboard2.prefs.IntSlideBarPreference android:key="split_half_width_mm" android:title="@string/pref_split_half_width_title" android:summary="@string/pref_split_half_width_summary" android:defaultValue="0" min="0" max="120"/>
       <SwitchPreference android:key="use_wide_layouts" android:title="@string/pref_use_wide_layouts_title" android:summary="@string/pref_use_wide_layouts_summary" android:defaultValue="true"/>
       <SwitchPreference android:key="ja_full_width_space" android:title="@string/pref_ja_full_width_space_title" android:summary="@string/pref_ja_full_width_space_summary" android:defaultValue="false"/>
       <ListPreference android:key="number_entry_layout" android:title="@string/pref_number_entry_title" android:summary="%s" android:defaultValue="pin" android:entries="@array/pref_number_entry_entries" android:entryValues="@array/pref_number_entry_values"/>
@@ -23,6 +25,7 @@
     <PreferenceScreen android:title="@string/pref_category_suggestions" android:summary="@string/pref_section_suggestions_summary" android:icon="@drawable/ic_pref_suggestions">
       <SwitchPreference android:key="suggestions" android:title="@string/pref_suggestions_title" android:summary="@string/pref_suggestions_summary" android:defaultValue="true"/>
       <SwitchPreference android:key="space_bar_auto_complete" android:dependency="suggestions" android:title="@string/pref_space_bar_auto_complete_title" android:summary="@string/pref_space_bar_auto_complete_summary" android:defaultValue="false"/>
+      <SwitchPreference android:key="autocorrect_vibration" android:dependency="space_bar_auto_complete" android:title="@string/pref_autocorrect_vibration_title" android:summary="@string/pref_autocorrect_vibration_summary" android:defaultValue="false"/>
       <SwitchPreference android:key="suggestions_add_space" android:dependency="suggestions" android:title="@string/pref_suggestions_add_space_title" android:summary="@string/pref_suggestions_add_space_summary" android:defaultValue="true"/>
       <juloo.keyboard2.prefs.IntSlideBarPreference android:key="suggestions_height" android:title="@string/pref_suggestions_height_title" android:summary="%s%%" android:defaultValue="60" min="30" max="100"/>
       <SwitchPreference android:key="learn_words" android:dependency="suggestions" android:title="@string/pref_learn_words_title" android:summary="@string/pref_learn_words_summary" android:defaultValue="true"/>
@@ -40,12 +43,22 @@
       <ListPreference android:key="input_mode" android:title="@string/pref_input_mode_title" android:summary="@string/pref_input_mode_summary" android:defaultValue="text" android:entries="@array/pref_input_mode_entries" android:entryValues="@array/pref_input_mode_values"/>
       <juloo.keyboard2.prefs.AppsInputModePreference android:key="input_mode_apps" android:title="@string/pref_input_mode_apps_title" android:summary="@string/pref_input_mode_apps_summary"/>
       <ListPreference android:key="physical_keyboard_behavior" android:title="@string/pref_physical_keyboard_behavior" android:summary="%s" android:defaultValue="hide" android:entries="@array/pref_physical_keyboard_behavior_entries" android:entryValues="@array/pref_physical_keyboard_behavior_values"/>
+      <PreferenceCategory android:title="@string/pref_category_accuracy">
+        <SwitchPreference android:key="key_snap" android:title="@string/pref_key_snap_title" android:summary="@string/pref_key_snap_summary" android:defaultValue="true"/>
+        <SwitchPreference android:key="spatial_corrections" android:title="@string/pref_spatial_corrections_title" android:summary="@string/pref_spatial_corrections_summary" android:defaultValue="true"/>
+        <SwitchPreference android:key="adaptive_keys" android:title="@string/pref_adaptive_keys_title" android:summary="@string/pref_adaptive_keys_summary" android:defaultValue="false"/>
+        <Preference android:key="touch_forget_adaptive" android:persistent="false" android:title="@string/pref_touch_forget_adaptive_title"/>
+        <juloo.keyboard2.prefs.IntSlideBarPreference android:key="swipe_min_ms" android:title="@string/pref_swipe_min_title" android:summary="@string/pref_swipe_min_summary" android:defaultValue="0" min="0" max="200"/>
+        <SwitchPreference android:key="show_touches" android:title="@string/pref_show_touches_title" android:summary="@string/pref_show_touches_summary" android:defaultValue="false"/>
+      </PreferenceCategory>
     </PreferenceScreen>
     <PreferenceScreen android:title="@string/pref_category_behavior" android:summary="@string/pref_section_behavior_summary" android:icon="@drawable/ic_pref_behavior">
       <SwitchPreference android:key="autocapitalisation" android:title="@string/pref_autocapitalisation_title" android:summary="@string/pref_autocapitalisation_summary" android:defaultValue="true"/>
       <ListPreference android:key="change_method_key_replacement" android:title="@string/pref_change_method_key_replacement_title" android:summary="%s" android:entries="@array/pref_change_method_key_replacement_entries" android:entryValues="@array/pref_change_method_key_replacement_values" android:defaultValue="prev"/>
       <SwitchPreference android:key="vibrate_custom" android:title="@string/pref_vibrate_custom" android:defaultValue="false"/>
       <juloo.keyboard2.prefs.IntSlideBarPreference android:dependency="vibrate_custom" android:key="vibrate_duration" android:title="@string/pref_vibrate_duration_title" android:summary="%sms" android:defaultValue="20" min="0" max="100"/>
+      <SwitchPreference android:key="distinct_haptics" android:title="@string/pref_distinct_haptics_title" android:summary="@string/pref_distinct_haptics_summary" android:defaultValue="false"/>
+      <juloo.keyboard2.prefs.IntSlideBarPreference android:key="key_sound_volume" android:title="@string/pref_key_sound_volume_title" android:summary="@string/pref_key_sound_volume_summary" android:defaultValue="0" min="0" max="100"/>
     </PreferenceScreen>
     <PreferenceScreen android:title="@string/pref_category_style" android:summary="@string/pref_section_style_summary" android:icon="@drawable/ic_pref_style">
       <ListPreference android:key="theme" android:title="@string/pref_theme" android:summary="%s" android:defaultValue="system" android:entries="@array/pref_theme_entries" android:entryValues="@array/pref_theme_values"/>
