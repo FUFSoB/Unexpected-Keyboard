@@ -20,9 +20,31 @@ public final class KeyModifier
     if (k == null)
       return null;
     int n_mods = mods.size();
+    // Caps Lock types letters in upper case, Shift in lower case while it is
+    // on. Shortcuts don't take it into account.
+    boolean caps = mods.has(KeyValue.Modifier.CAPS)
+      && !(mods.has(KeyValue.Modifier.CTRL) || mods.has(KeyValue.Modifier.ALT)
+          || mods.has(KeyValue.Modifier.META)
+          || mods.has(KeyValue.Modifier.CAPS_HOLD));
+    boolean caps_shift = caps && mods.has(KeyValue.Modifier.SHIFT);
     KeyValue r = k;
     for (int i = 0; i < n_mods; i++)
-      r = modify(r, mods.get(i));
+    {
+      KeyValue m = mods.get(i);
+      if (m.getKind() == KeyValue.Kind.Modifier)
+        switch (m.getModifier())
+        {
+          case CAPS:
+            if (caps && !caps_shift)
+              r = apply_caps(r);
+            continue;
+          case SHIFT:
+            if (caps_shift && caps_letter(r) != null)
+              continue;
+            break;
+        }
+      r = modify(r, m);
+    }
     /* Keys with an empty string are placeholder keys. */
     if (r.getString().length() == 0)
       return null;
@@ -65,7 +87,8 @@ public final class KeyModifier
       case CTRL:
       case ALT:
       case META:
-      case CAPS: return apply_ctrl(k);
+      case CAPS_HOLD: return apply_ctrl(k);
+      case CAPS: return apply_caps(k);
       case FN: return apply_fn(k);
       case GESTURE: return apply_gesture(k);
       case SHIFT: return apply_shift(k);
@@ -232,6 +255,42 @@ public final class KeyModifier
         return s.equals(ks) ? k : KeyValue.makeStringKey(s, k.getFlags());
       default: return k;
     }
+  }
+
+  /** The upper case of a key made of letters only, [null] if it has none.
+      Digits and symbols are not affected by Caps Lock. */
+  private static KeyValue caps_letter(KeyValue k)
+  {
+    switch (k.getKind())
+    {
+      case Char:
+        char kc = k.getChar();
+        if (!Character.isLetter(kc))
+          return null;
+        char c = Character.toUpperCase(kc);
+        return (kc == c) ? null : k.withChar(c);
+      case String:
+        String ks = k.getString();
+        if (ks.isEmpty())
+          return null;
+        for (int i = 0; i < ks.length(); )
+        {
+          int cp = ks.codePointAt(i);
+          if (!Character.isLetter(cp)
+              && Character.getType(cp) != Character.NON_SPACING_MARK)
+            return null;
+          i += Character.charCount(cp);
+        }
+        String s = ks.toUpperCase();
+        return s.equals(ks) ? null : KeyValue.makeStringKey(s, k.getFlags());
+      default: return null;
+    }
+  }
+
+  private static KeyValue apply_caps(KeyValue k)
+  {
+    KeyValue r = caps_letter(k);
+    return (r != null) ? r : k;
   }
 
   private static KeyValue apply_fn(KeyValue k)

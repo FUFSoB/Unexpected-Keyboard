@@ -37,6 +37,8 @@
       <SwitchPreference android:key="keyrepeat_enabled" android:title="@string/pref_keyrepeat_enabled" android:defaultValue="true"/>
       <juloo.keyboard2.prefs.IntSlideBarPreference android:key="longpress_interval" android:dependency="keyrepeat_enabled" android:title="@string/pref_long_interval_title" android:summary="%sms" android:defaultValue="25" min="5" max="100"/>
       <SwitchPreference android:key="lock_double_tap" android:title="@string/pref_lock_double_tap_title" android:summary="@string/pref_lock_double_tap_summary" android:defaultValue="false"/>
+      <ListPreference android:key="input_mode" android:title="@string/pref_input_mode_title" android:summary="@string/pref_input_mode_summary" android:defaultValue="text" android:entries="@array/pref_input_mode_entries" android:entryValues="@array/pref_input_mode_values"/>
+      <juloo.keyboard2.prefs.AppsInputModePreference android:key="input_mode_apps" android:title="@string/pref_input_mode_apps_title" android:summary="@string/pref_input_mode_apps_summary"/>
       <ListPreference android:key="physical_keyboard_behavior" android:title="@string/pref_physical_keyboard_behavior" android:summary="%s" android:defaultValue="hide" android:entries="@array/pref_physical_keyboard_behavior_entries" android:entryValues="@array/pref_physical_keyboard_behavior_values"/>
     </PreferenceScreen>
     <PreferenceScreen android:title="@string/pref_category_behavior" android:summary="@string/pref_section_behavior_summary" android:icon="@drawable/ic_pref_behavior">

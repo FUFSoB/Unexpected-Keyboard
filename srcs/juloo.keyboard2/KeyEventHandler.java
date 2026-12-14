@@ -152,6 +152,7 @@ public final class KeyEventHandler
           case ALT:
           case META:
           case CAPS:
+          case CAPS_HOLD:
             _autocap.stop();
             break;
         }
@@ -186,11 +187,16 @@ public final class KeyEventHandler
       _auto_space_cursor = -1;
       _auto_space_skipped = false;
     }
-    Pointers.Modifiers old_mods = _mods;
-    update_meta_state(mods);
-    if (!(_ja_active && handle_japanese(key)))
-      handle_key(key);
-    update_meta_state(old_mods);
+    // A modifier key types nothing. Its release must not press the held
+    // modifiers again, eg. Caps held while it unlocks Caps Lock.
+    if (kind != KeyValue.Kind.Modifier)
+    {
+      Pointers.Modifiers old_mods = _mods;
+      update_meta_state(mods);
+      if (!(_ja_active && handle_japanese(key)))
+        handle_key(key);
+      update_meta_state(old_mods);
+    }
     _last_action = _next_last_action;
     if (kind == KeyValue.Kind.Char)
       _just_typed_letter = Character.isLetter(key.getChar());
@@ -223,6 +229,11 @@ public final class KeyEventHandler
   @Override
   public void mods_changed(Pointers.Modifiers mods)
   {
+    // Typing text, Caps is held for the system only around the keys pressed
+    // meanwhile, see [key_up]: a tap on it doesn't reach the app. A physical
+    // keyboard sends every press.
+    if (!_config.input_physical)
+      mods = mods.without(KeyValue.Modifier.CAPS_HOLD);
     update_meta_state(mods);
   }
 
@@ -465,9 +476,9 @@ public final class KeyEventHandler
           case META:
             sendMetaKey(KeyEvent.KEYCODE_META_LEFT, KeyEvent.META_META_LEFT_ON | KeyEvent.META_META_ON, down);
             break;
-          case CAPS:
-            // Held like a physical Caps key. No meta flag: [META_CAPS_LOCK_ON]
-            // would make the app type capitals.
+          case CAPS_HOLD:
+            // Held like a physical Caps key, for remapped Caps. No meta flag:
+            // [META_CAPS_LOCK_ON] would make the app type capitals.
             sendMetaKey(KeyEvent.KEYCODE_CAPS_LOCK, 0, down);
             break;
           default:
@@ -546,6 +557,8 @@ public final class KeyEventHandler
     if (eventAction == KeyEvent.ACTION_DOWN)
       _key_down_time.put(eventCode, now);
     long down_time = _key_down_time.get(eventCode, now);
+    if (_config.input_physical && _mods.has(KeyValue.Modifier.CAPS))
+      metaState |= KeyEvent.META_CAPS_LOCK_ON;
     int keyCode = eventCode;
     int scanCode = 0;
     if ((eventCode & KeyValue.KEYEVENT_SCANCODE_FLAG) != 0)
@@ -1170,6 +1183,12 @@ public final class KeyEventHandler
       insert a word. */
   void handle_space_bar()
   {
+    if (_config.input_physical)
+    {
+      if (!send_char_keyevents(' '))
+        send_text(" ");
+      return;
+    }
     String w = autocorrection();
     if (w != null)
     {
@@ -1207,6 +1226,12 @@ public final class KeyEventHandler
   void handle_char(char c)
   {
     String s = String.valueOf(c);
+    if (_config.input_physical)
+    {
+      if (!send_char_keyevents(c))
+        send_text(s);
+      return;
+    }
     if (is_punctuation(c))
     {
       if (_prev_auto_space_cursor >= 0
@@ -1240,6 +1265,37 @@ public final class KeyEventHandler
     if (!CurrentlyTypedWord.is_word_char(c) && c != '-')
       learn_typed_word();
     send_text(s);
+  }
+
+  static KeyCharacterMap _virtual_key_map = null;
+
+  /** Type [c] with key events, like a physical keyboard. Returns [false] if
+      the system's virtual key map has no key for it. */
+  boolean send_char_keyevents(char c)
+  {
+    // A letter in the case given by Caps Lock is a key without Shift, with
+    // the Caps Lock meta state added by [send_keyevent]. Shift types the
+    // other case.
+    char k = c;
+    if (_mods.has(KeyValue.Modifier.CAPS) && Character.isLetter(c))
+      k = Character.isUpperCase(c) ? Character.toLowerCase(c)
+        : Character.toUpperCase(c);
+    if (_virtual_key_map == null)
+      _virtual_key_map = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD);
+    KeyEvent[] evs = _virtual_key_map.getEvents(new char[]{ k });
+    if (evs == null)
+      return false;
+    boolean shift_held = (_meta_state & KeyEvent.META_SHIFT_ON) != 0;
+    for (KeyEvent ev : evs)
+    {
+      int code = ev.getKeyCode();
+      // Shift is already down.
+      if (shift_held && (code == KeyEvent.KEYCODE_SHIFT_LEFT
+            || code == KeyEvent.KEYCODE_SHIFT_RIGHT))
+        continue;
+      send_keyevent(ev.getAction(), code, ev.getMetaState() | _meta_state);
+    }
+    return true;
   }
 
   static boolean is_punctuation(char c)

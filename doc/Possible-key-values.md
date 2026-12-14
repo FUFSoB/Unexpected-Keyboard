@@ -58,7 +58,6 @@ Value       | Meaning
 `ctrl`      | System modifier.
 `alt`       | System modifier.
 `meta`      | System modifier. Equivalent to the Windows key.
-`capslock`  | System modifier: the Caps Lock key is held while it is active. Lock Shift with the gesture or a long press on `shift` instead.
 
 The other modifiers take effect only within the keyboard.
 
@@ -66,6 +65,7 @@ Value       | Meaning
 :---------- | :------
 `fn`        | Activates Fn mode, which assigns letters and symbols to special characters. Example: `fn` `!` = `¡`
 `compose`   | Compose key. Enables composing characters using Linux-like shortcuts. Example: `Compose` `A` `'` types `Á` (A with acute accent).
+`capslock`  | Caps Lock: a tap turns it on, the next tap turns it off. While it is on, letters are typed in upper case and Shift types them in lower case. Digits and symbols are not affected, and neither are shortcuts with `ctrl`, `alt` or `meta`. Holding it while pressing other keys holds the Caps Lock key for the app, like `ctrl`, for a remapped Caps Lock. With "How keys are sent" set to "Like a physical keyboard", the taps also reach the app.
 `shift_lock` | Activates and locks Shift.
 
 ## App function keys

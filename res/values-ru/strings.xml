@@ -206,6 +206,15 @@
     <string name="dictionaries_download_success">Словарь установлен</string>
     <string name="pref_dialog_edit_text">Собственное определение</string>
     <string name="candidates_status_click_to_install">Нажмите, чтобы установить словарь для %s</string>
+    <string name="pref_input_mode_title">Как отправлять нажатия</string>
+    <string name="pref_input_mode_text">Текстом</string>
+    <string name="pref_input_mode_physical">Как физическая клавиатура</string>
+    <string name="pref_input_mode_text_short">Текст</string>
+    <string name="pref_input_mode_physical_short">Физическая</string>
+    <string name="pref_input_mode_summary">%s\nТекстом: символы вводятся как текст, с подсказками. Caps Lock остаётся в клавиатуре. Как физическая клавиатура: символы отправляются нажатиями клавиш, где это возможно, и Caps Lock доходит до приложения: для терминалов, удалённых рабочих столов и виртуальных машин. Без подсказок.</string>
+    <string name="pref_input_mode_apps_title">Как отправлять нажатия в приложениях</string>
+    <string name="pref_input_mode_apps_summary">Заменяет настройку выше в выбранных приложениях.</string>
+    <string name="pref_input_mode_apps_default">Как в настройке выше</string>
     <string name="pref_physical_keyboard_behavior">Если подключена физическая клавиатура</string>
     <string name="pref_physical_keyboard_behavior_hide">Скрывать все</string>
     <string name="pref_physical_keyboard_behavior_show">Показывать все</string>

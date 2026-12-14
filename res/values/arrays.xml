@@ -142,6 +142,14 @@
     <item>prev</item>
     <item>next</item>
   </string-array>
+  <string-array name="pref_input_mode_entries">
+    <item>@string/pref_input_mode_text</item>
+    <item>@string/pref_input_mode_physical</item>
+  </string-array>
+  <string-array name="pref_input_mode_values">
+    <item>text</item>
+    <item>physical</item>
+  </string-array>
   <string-array name="pref_physical_keyboard_behavior_entries">
     <item>@string/pref_physical_keyboard_behavior_hide</item>
     <item>@string/pref_physical_keyboard_behavior_show</item>

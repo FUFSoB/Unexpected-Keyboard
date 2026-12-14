@@ -54,7 +54,11 @@ public final class Pointers implements Handler.Callback
       if (p.value != null
           && !(skip_latched && p.hasFlagsAny(FLAG_P_LATCHED)
             && (p.flags & FLAG_P_LOCKED) == 0))
-        mods[n_mods++] = p.value;
+        // Caps held, not locked: a system modifier for the keys pressed
+        // meanwhile, like Ctrl.
+        mods[n_mods++] = (is_caps(p.value)
+            && !p.hasFlagsAny(FLAG_P_LATCHED | FLAG_P_LOCKED))
+          ? KeyValue.CAPS_HOLD : p.value;
     }
     return Modifiers.ofArray(mods, n_mods);
   }
@@ -186,7 +190,15 @@ public final class Pointers implements Handler.Callback
       ptr.gesture.pointer_up();
     }
     Pointer latched = getLatched(ptr);
-    if (latched != null) // Already latched
+    // Caps held while an other key was pressed was a modifier for it, Caps
+    // Lock doesn't change.
+    if (latched != null && is_caps(ptr_value)
+        && !ptr.hasFlagsAny(FLAG_P_LATCHABLE))
+    {
+      removePtr(ptr);
+      _handler.onPointerFlagsChanged(false);
+    }
+    else if (latched != null) // Already latched
     {
       removePtr(ptr); // Remove dupplicate
       // Toggle lockable key, except if it's a fake pointer
@@ -204,6 +216,12 @@ public final class Pointers implements Handler.Callback
       if ((ptr.flags & FLAG_P_CLEAR_LATCHED) != 0)
         clearLatched();
       ptr.flags |= FLAG_P_LATCHED;
+      // Caps Lock is a toggle: a tap locks it and the next tap releases it.
+      if (is_caps(ptr.value))
+      {
+        ptr.flags |= FLAG_P_LOCKED;
+        remove_auto_shift();
+      }
       ptr.pointerId = -1;
       _handler.onPointerFlagsChanged(false);
     }
@@ -429,6 +447,35 @@ public final class Pointers implements Handler.Callback
       // Not latched but pressed, don't latch once released and stop long press.
       else if ((ptr.flags & FLAG_P_LATCHABLE) != 0)
         ptr.flags &= ~FLAG_P_LATCHABLE;
+    }
+  }
+
+  static boolean is_caps(KeyValue kv)
+  {
+    return kv != null && kv.getKind() == KeyValue.Kind.Modifier
+      && kv.getModifier() == KeyValue.Modifier.CAPS;
+  }
+
+  /** Whether Caps Lock is on or held. */
+  public boolean isCapsOn()
+  {
+    for (Pointer p : _ptrs)
+      if (is_caps(p.value))
+        return true;
+    return false;
+  }
+
+  /** Remove Shift latched by auto-capitalisation, it would type the next
+      letter in lower case while Caps Lock is on. */
+  private void remove_auto_shift()
+  {
+    for (int i = _ptrs.size() - 1; i >= 0; i--)
+    {
+      Pointer p = _ptrs.get(i);
+      if (p.hasFlagsAny(FLAG_P_FAKE) && !p.hasFlagsAny(FLAG_P_LOCKED)
+          && p.value != null && p.value.getKind() == KeyValue.Kind.Modifier
+          && p.value.getModifier() == KeyValue.Modifier.SHIFT)
+        _ptrs.remove(i);
     }
   }
 
@@ -767,6 +814,22 @@ public final class Pointers implements Handler.Callback
         }
       }
       return false;
+    }
+
+    /** Return a copy of this object without the modifier [m]. */
+    public Modifiers without(KeyValue.Modifier m)
+    {
+      if (!has(m))
+        return this;
+      KeyValue[] newmods = new KeyValue[_size];
+      int n = 0;
+      for (int i = 0; i < _size; i++)
+      {
+        KeyValue kv = _mods[i];
+        if (!(kv.getKind() == KeyValue.Kind.Modifier && kv.getModifier() == m))
+          newmods[n++] = kv;
+      }
+      return ofArray(newmods, n);
     }
 
     /** Return a copy of this object with an extra modifier added. */

@@ -145,6 +145,9 @@ public class Keyboard2View extends View
   /** Called by auto-capitalisation. */
   public void set_shift_state(boolean latched, boolean lock)
   {
+    // Shift would type the next letter in lower case.
+    if (latched && !lock && _pointers.isCapsOn())
+      return;
     set_fake_ptr_latched(_shift_key, KeyValue.SHIFT, latched, lock);
   }
 

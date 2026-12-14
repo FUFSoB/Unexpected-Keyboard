@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import juloo.cdict.Cdict;
 import juloo.keyboard2.dict.Dictionaries;
+import juloo.keyboard2.prefs.AppsInputModePreference;
 import juloo.keyboard2.prefs.AppsPrivateModePreference;
 import juloo.keyboard2.prefs.CustomExtraKeysPreference;
 import juloo.keyboard2.prefs.ExtraKeysPreference;
@@ -65,6 +66,11 @@ public final class Config
   public int private_mode_user;
   /** The rule set for the current app in the settings, [null] if none. */
   public AppsPrivateModePreference.Rule private_mode_app;
+  /** Keys are sent like a physical keyboard's: characters as key events when
+      the system's virtual key map has them, Caps Lock reaches the app.
+      Otherwise characters are typed as text. Suggestions are off. Set with
+      "input_mode", apps can override it, see [AppsInputModePreference]. */
+  public boolean input_physical;
   /** Words are suggested and learned. */
   public static final int PRIVATE_OFF = 0;
   /** Words are suggested but what's typed is not remembered. */
@@ -209,6 +215,11 @@ public final class Config
     private_mode_user = _prefs.getInt("private_mode", PRIVATE_OFF);
     private_mode_app = AppsPrivateModePreference.get(_prefs,
         editor_config.package_name);
+    String input_mode = AppsInputModePreference.get(_prefs,
+        editor_config.package_name);
+    if (input_mode == null)
+      input_mode = _prefs.getString("input_mode", "text");
+    input_physical = input_mode.equals("physical");
     update_private_mode();
     suggestions_add_space = _prefs.getBoolean("suggestions_add_space", true);
     suggestions_height = _prefs.getInt("suggestions_height", 60);
@@ -395,7 +406,8 @@ public final class Config
     else
       private_mode = Math.max(private_mode_user, private_mode_app.level);
     suggestions_pref = _prefs.getBoolean("suggestions", true);
-    suggestions_enabled = suggestions_pref && private_mode < PRIVATE_FULL;
+    suggestions_enabled = suggestions_pref && private_mode < PRIVATE_FULL
+      && !input_physical;
   }
 
   public void set_clipboard_history_enabled(boolean e)

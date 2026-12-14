@@ -74,9 +74,11 @@ public class AppsPickerActivity extends Activity
 
   SharedPreferences _prefs;
   String _key;
-  /** A rule is chosen for each app, see [AppsPrivateModePreference]. The
-      apps are selected otherwise. */
+  /** A rule is chosen for each app, see [AppRules]. The apps are selected
+      otherwise. */
   boolean _rules_mode;
+  /** The rules of [_key], if [_rules_mode]. */
+  AppRules _app_rules;
   Set<String> _selected = new HashSet<String>();
   /** Code of the rule for each package, if [_rules_mode]. */
   Map<String, String> _rules = new HashMap<String, String>();
@@ -106,6 +108,11 @@ public class AppsPickerActivity extends Activity
     _key = getIntent().getStringExtra(EXTRA_KEY);
     if (_key == null) { finish(); return; }
     _rules_mode = getIntent().getBooleanExtra(EXTRA_RULES, false);
+    if (_rules_mode)
+    {
+      _app_rules = AppRules.of_key(_key);
+      if (_app_rules == null) { finish(); return; }
+    }
     String title = getIntent().getStringExtra(EXTRA_TITLE);
     if (title != null)
       setTitle(title);
@@ -236,7 +243,7 @@ public class AppsPickerActivity extends Activity
   {
     Set<String> v = _prefs.getStringSet(_key, new HashSet<String>());
     if (_rules_mode)
-      _rules = AppsPrivateModePreference.parse(v);
+      _rules = _app_rules.parse(v);
     else
       _selected = new HashSet<String>(v);
   }
@@ -279,13 +286,12 @@ public class AppsPickerActivity extends Activity
       return;
     }
     // Choose the rule for [app], or none.
-    String[] codes = AppsPrivateModePreference.CODES;
+    String[] codes = _app_rules.codes;
     CharSequence[] items = new CharSequence[codes.length + 1];
-    items[0] = getString(R.string.pref_private_mode_apps_default);
+    items[0] = getString(_app_rules.default_entry);
     for (int i = 0; i < codes.length; i++)
-      items[i + 1] = getString(AppsPrivateModePreference.ENTRIES[i]);
-    int checked =
-      AppsPrivateModePreference.index_of_code(_rules.get(app.pkg)) + 1;
+      items[i + 1] = getString(_app_rules.entries[i]);
+    int checked = _app_rules.index_of_code(_rules.get(app.pkg)) + 1;
     new AlertDialog.Builder(this)
       .setTitle(app.label)
       .setSingleChoiceItems(items, checked, (dialog, which) -> {
@@ -629,9 +635,9 @@ public class AppsPickerActivity extends Activity
   {
     if (_rules_mode)
     {
-      int i = AppsPrivateModePreference.index_of_code(_rules.get(app.pkg));
+      int i = _app_rules.index_of_code(_rules.get(app.pkg));
       ((TextView)state).setText(i < 0 ? ""
-          : getString(AppsPrivateModePreference.SHORT_ENTRIES[i]));
+          : getString(_app_rules.short_entries[i]));
     }
     else
     {

@@ -50,9 +50,12 @@ public final class KeyValue implements Comparable<KeyValue>
     CTRL,
     ALT,
     META,
-    /** Caps as a modifier of its own: the Caps key is held while it is
-        active, the system decides what it means. */
+    /** Caps Lock, a toggle: a tap locks it, the next one releases it. Letters
+        are typed in upper case, other keys are not affected. */
     CAPS,
+    /** The Caps key held while an other key is pressed: a system modifier,
+        the Caps Lock key is held for the system. Not a key of its own. */
+    CAPS_HOLD,
     DOUBLE_AIGU,
     DOT_ABOVE,
     DOT_BELOW,
@@ -568,6 +571,7 @@ public final class KeyValue implements Comparable<KeyValue>
   public static final KeyValue ENTER = keyeventKey(0xE00E, KeyEvent.KEYCODE_ENTER, 0);
   public static final KeyValue CONFIG = eventKey(0xE004, Event.CONFIG, FLAG_SMALLER_FONT);
   public static final KeyValue SHIFT = modifierKey(0xE00A, Modifier.SHIFT, FLAG_DOUBLE_TAP_LOCK);
+  public static final KeyValue CAPS_HOLD = modifierKey(0xE012, Modifier.CAPS_HOLD, 0);
   public static final KeyValue COMPOSE = makeComposePending(0xE016, ComposeKeyData.compose, FLAG_SECONDARY);
   public static final KeyValue SELECTION_MODE = makeInternalModifier(Modifier.SELECTION_MODE);
   public static final KeyValue CHANGE_METHOD = eventKey(0xE009, Event.CHANGE_METHOD_PICKER, FLAG_SMALLER_FONT);
