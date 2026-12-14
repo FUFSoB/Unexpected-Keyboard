@@ -37,6 +37,12 @@ public final class CurrentlyTypedWord
   /** The character that follows the current word. ['\0'] at the end of the text
       or if it's not known. */
   char _char_after = '\0';
+  /** The word that followed the cursor when typing started in front of it,
+      [null] otherwise. Typing "dog" in front of "cat" gives the word "dog",
+      not "dogcat", that ends where [_word_after] starts. */
+  String _word_after = null;
+  /** The character that follows [_word_after]. */
+  char _word_after_char_after = '\0';
   /** The text before the current word, at most [CONTEXT_BEFORE_LENGTH]
       characters. Only known after the editor was queried, [null] after
       typing. */
@@ -86,6 +92,13 @@ public final class CurrentlyTypedWord
     return _char_after;
   }
 
+  /** Whether the current word was typed in front of an other word, which
+      follows it without a space. */
+  public boolean is_before_word()
+  {
+    return _word_after != null;
+  }
+
   /** The text before the current word if it was queried to the editor and
       nothing was typed since, [null] otherwise. */
   public String context_before()
@@ -107,12 +120,13 @@ public final class CurrentlyTypedWord
   }
 
   /** The keyboard moved the cursor after the character that followed the
-      current word. */
-  public void skipped_char_after()
+      current word, the cursor is now at [cursor]. */
+  public void skipped_char_after(int cursor)
   {
     if (!_enabled)
       return;
-    _cursor += 1;
+    _cursor = cursor;
+    _word_after = null;
     append_before(_w);
     if (_char_after != '\0')
       _before.append(_char_after);
@@ -139,6 +153,7 @@ public final class CurrentlyTypedWord
     EditorConfig e = conf.editor_config;
     _has_selection = e.initial_sel_start != e.initial_sel_end;
     _cursor = e.initial_sel_start;
+    _word_after = null;
     if (_has_selection)
       set_current_word(null, null);
     else
@@ -220,6 +235,9 @@ public final class CurrentlyTypedWord
     _cursor -= remove_before;
     _w_cursor = Math.min(_w_cursor + remove_after, 0);
     _context_before = null;
+    // Nothing remains of the word typed in front of [_word_after].
+    if (_word_after != null && _w.length() == 0)
+      attach_word_after();
     callback();
   }
 
@@ -236,6 +254,10 @@ public final class CurrentlyTypedWord
     // [_cursor] counts UTF-16 units like the editor does.
     _cursor += end - start;
     int word_pos_before = _w.length() + _w_cursor;
+    // Typing in front of a word starts a new word.
+    if (word_pos_before == 0 && _w.length() > 0 && start < end
+        && is_word_char(Character.codePointAt(s, start)))
+      detach_word_after();
     int prev = (word_pos_before > 0) ? _w.charAt(word_pos_before - 1) : ' ';
     for (int i = start; i < end;)
     {
@@ -256,8 +278,40 @@ public final class CurrentlyTypedWord
       // Keep the part of the word that is after the cursor.
       _w.delete(0, word_pos);
       word_pos = 0;
+      // The word after is now the current word.
+      if (_word_after != null)
+        attach_word_after();
+      // The rest is typed in front of it.
+      if (insert_start < end && _w.length() > 0)
+        detach_word_after();
     }
     _w.insert(word_pos, s, insert_start, end);
+  }
+
+  /** The word after the cursor is not part of the current word anymore, see
+      [_word_after]. The cursor must be at the beginning of the current
+      word. */
+  void detach_word_after()
+  {
+    // Typing in front of a word that was itself typed in front of an other.
+    if (_word_after != null)
+      attach_word_after();
+    _word_after = _w.toString();
+    _word_after_char_after = _char_after;
+    _char_after = _word_after.charAt(0);
+    _w.setLength(0);
+    _w_cursor = 0;
+  }
+
+  /** Undo [detach_word_after]: [_word_after] is appended to the current word,
+      which no longer ends at the cursor. */
+  void attach_word_after()
+  {
+    int pos = _w.length() + _w_cursor;
+    _w.append(_word_after);
+    _w_cursor = pos - _w.length();
+    _char_after = _word_after_char_after;
+    _word_after = null;
   }
 
   void append_before(CharSequence s)
@@ -298,7 +352,7 @@ public final class CurrentlyTypedWord
   }
 
   /** Refresh the current word by immediately querying the editor. */
-  void refresh_current_word()
+  public void refresh_current_word()
   {
     Logs.debug("Refresh current word");
     _refresh_pending = false;
@@ -316,6 +370,9 @@ public final class CurrentlyTypedWord
       {
         CharSequence text = st.getText();
         int sel = st.getSelectionStart();
+        // Updates of the selection can be late, the editor knows better.
+        if (st.getOffset() >= 0)
+          _cursor = st.getOffset() + sel;
         set_current_word(text.subSequence(0, sel),
             text.subSequence(sel, text.length()));
       }
@@ -340,6 +397,8 @@ public final class CurrentlyTypedWord
     _char_after = '\0';
     _context_before = null;
     _before.setLength(0);
+    String word_after = _word_after;
+    _word_after = null;
     if (before != null)
     {
       // Less text than requested, it's the beginning.
@@ -351,10 +410,23 @@ public final class CurrentlyTypedWord
       _context_before = context_before(before, _w.length());
       if (after != null)
       {
+        int before_len = _w.length();
         int len = append_chars(after, 0, after.length());
         _w_cursor = -len;
         if (len < after.length())
           _char_after = after.charAt(len);
+        // The word was being typed in front of [word_after], it still ends
+        // there if the text agrees.
+        if (word_after != null && before_len > 0
+            && _w.toString().endsWith(word_after)
+            && _w.length() - word_after.length() >= before_len)
+        {
+          _w.setLength(_w.length() - word_after.length());
+          _w_cursor += word_after.length();
+          _word_after = word_after;
+          _word_after_char_after = _char_after;
+          _char_after = word_after.charAt(0);
+        }
       }
     }
     callback();

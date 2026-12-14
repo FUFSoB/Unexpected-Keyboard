@@ -59,9 +59,86 @@ public class CurrentlyTypedWordTest
     set_text("hello", "world");
     w.typed(" ");
     check("world", -5);
+    // Typing in front of a word starts a new word.
     w.typed("a");
     w.typed("b");
-    check("abworld", -5);
+    check("ab", 0);
+    assertTrue(w.is_before_word());
+    assertEquals('w', w.char_after());
+  }
+
+  @Test
+  public void typing_in_front_of_a_word()
+  {
+    set_text("one ", "cat, two");
+    check("cat", -3);
+    assertFalse(w.is_before_word());
+    w.typed("d");
+    w.typed("o");
+    w.typed("g");
+    check("dog", 0);
+    assertTrue(w.is_before_word());
+    assertEquals('c', w.char_after());
+    w.remove_surrounding_text(1, 0);
+    check("do", 0);
+    // The space ends the word, the cursor is in front of "cat" again.
+    w.typed(" ");
+    check("cat", -3);
+    assertFalse(w.is_before_word());
+    assertEquals(',', w.char_after());
+    assertEquals("\none do ", w.text_before());
+  }
+
+  @Test
+  public void typing_in_front_of_a_word_then_removing()
+  {
+    set_text("one ", "cat");
+    w.typed("d");
+    w.remove_surrounding_text(1, 0);
+    check("cat", -3);
+    assertFalse(w.is_before_word());
+  }
+
+  /** The sequence of calls made when a suggestion is entered. */
+  @Test
+  public void replace_in_front_of_a_word()
+  {
+    set_text("one ", "cat");
+    w.typed("dgo");
+    w.remove_surrounding_text(3, 0);
+    w.typed("dog ");
+    check("cat", -3);
+    assertEquals("\none dog ", w.text_before());
+  }
+
+  @Test
+  public void typing_in_front_of_a_word_string()
+  {
+    set_text("", "cat");
+    w.typed("a b");
+    check("b", 0);
+    assertTrue(w.is_before_word());
+    w.typed(" ");
+    check("cat", -3);
+  }
+
+  /** The editor is queried again while typing in front of a word. */
+  @Test
+  public void typing_in_front_of_a_word_refresh()
+  {
+    set_text("one ", "cat two");
+    w.typed("dog");
+    set_text("one dog", "cat two");
+    check("dog", 0);
+    assertTrue(w.is_before_word());
+    // The cursor moved inside the typed word.
+    set_text("one do", "gcat two");
+    check("dog", -1);
+    assertTrue(w.is_before_word());
+    // The cursor moved elsewhere.
+    set_text("one dogc", "at two");
+    check("dogcat", -2);
+    assertFalse(w.is_before_word());
   }
 
   @Test

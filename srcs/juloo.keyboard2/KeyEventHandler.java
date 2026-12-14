@@ -16,6 +16,7 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.ExtractedText;
 import android.view.inputmethod.ExtractedTextRequest;
 import android.view.inputmethod.InputConnection;
+import android.view.inputmethod.SurroundingText;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -251,10 +252,16 @@ public final class KeyEventHandler
       _last_action = LastAction.OTHER;
       return;
     }
-    // Don't add a space in the middle of the text.
+    // Don't add a space in the middle of the text, unless the word was typed
+    // in front of an other word, which would be joined to it. Nor after an
+    // emoji at the end, like other keyboards: some apps treat a message made
+    // of only an emoji specially but not when a space follows, eg. Telegram
+    // animates it.
     char after = _typedword.char_after();
+    boolean emoji = NextWords.is_emoji(text);
+    boolean before_word = _typedword.is_before_word();
     boolean add_space = _config.suggestions_add_space
-      && (after == '\0' || after == '\n');
+      && (before_word || (!emoji && (after == '\0' || after == '\n')));
     String word_to_add = _suggestions.word_to_add(text);
     if (word_to_add != null)
     {
@@ -270,8 +277,12 @@ public final class KeyEventHandler
       _suggestions.learn(text, _typedword.text_before());
     replace_typed_word(text, add_space ? " " : "", false);
     if (add_space)
+    {
       _auto_space_cursor = _typedword.cursor();
-    else if (after == ' ' && skip_space_after())
+      // Punctuation goes before the space, which still separates the words.
+      _auto_space_skipped = before_word;
+    }
+    else if (after == ' ' && !emoji && skip_space_after())
     {
       // Continue typing after the word, like after an added space.
       _auto_space_cursor = _typedword.cursor();
@@ -287,6 +298,16 @@ public final class KeyEventHandler
   {
     String old = _typedword.get();
     int cur_rel = _typedword.cursor_relative();
+    // The word is estimated from what was typed and the editor reports the
+    // changes late. Removing an outdated word would remove other text, and cut
+    // emojis in half.
+    int split = old.length() + cur_rel;
+    if (!text_around_cursor_is(old.substring(0, split), old.substring(split)))
+    {
+      _typedword.refresh_current_word();
+      old = _typedword.get();
+      cur_rel = _typedword.cursor_relative();
+    }
     String text = word + suffix;
     String context = autocorrect ? query_context_before(old.length()) : null;
     _next_last_action = LastAction.SUGGESTION_ENTERED;
@@ -1031,25 +1052,63 @@ public final class KeyEventHandler
   boolean _auto_space_skipped = false;
   boolean _prev_auto_space_skipped = false;
 
-  /** A word ends at the cursor and is followed by a space. Ending it should
-      move the cursor after that space instead of adding one. */
-  boolean space_after_word()
-  {
-    return _typedword.char_after() == ' '
-      && !_typedword.get().isEmpty()
-      && _typedword.cursor_relative() == 0
-      && !_typedword.is_selection_not_empty();
-  }
-
   /** Move the cursor after the character following it, which is a space.
       Returns [false] if the editor didn't move the cursor. */
   boolean skip_space_after()
   {
     InputConnection conn = _recv.getCurrentInputConnection();
-    int c = _typedword.cursor() + 1;
-    if (conn == null || !conn.setSelection(c, c))
+    if (conn == null || !text_around_cursor_is("", " "))
       return false;
-    _typedword.skipped_char_after();
+    // The position estimated by [_typedword] can be outdated, the cursor would
+    // land elsewhere, possibly in the middle of an emoji.
+    int c = editor_cursor(conn);
+    if (c < 0)
+      c = _typedword.cursor();
+    c += 1;
+    if (!conn.setSelection(c, c))
+      return false;
+    _typedword.skipped_char_after(c);
+    return true;
+  }
+
+  /** The position of the cursor in the editor, [-1] if not known or if the
+      selection is not empty. */
+  int editor_cursor(InputConnection conn)
+  {
+    if (VERSION.SDK_INT >= 31)
+    {
+      SurroundingText st = conn.getSurroundingText(0, 0, 0);
+      if (st != null && st.getOffset() >= 0)
+        return (st.getSelectionStart() == st.getSelectionEnd()) ?
+          st.getOffset() + st.getSelectionStart() : -1;
+    }
+    ExtractedText et = get_cursor_pos(conn);
+    if (et == null || et.selectionStart != et.selectionEnd)
+      return -1;
+    return et.startOffset + et.selectionStart;
+  }
+
+  /** Whether the editor contains [before] just before the cursor and [after]
+      just after. Text that the keyboard is about to remove is checked first,
+      in case it changed without the keyboard knowing yet. Also [true] when the
+      editor can't tell. */
+  boolean text_around_cursor_is(String before, String after)
+  {
+    InputConnection conn = _recv.getCurrentInputConnection();
+    if (conn == null)
+      return true;
+    if (before.length() > 0)
+    {
+      CharSequence b = conn.getTextBeforeCursor(before.length(), 0);
+      if (b != null && !before.contentEquals(b))
+        return false;
+    }
+    if (after.length() > 0)
+    {
+      CharSequence a = conn.getTextAfterCursor(after.length(), 0);
+      if (a != null && !after.contentEquals(a))
+        return false;
+    }
     return true;
   }
 
@@ -1106,31 +1165,21 @@ public final class KeyEventHandler
     _suggestions_hidden = hidden;
   }
 
-  /** Implement autocorrect when enabled in the settings. */
+  /** Implement autocorrect when enabled in the settings. The space bar always
+      types a space, even when one follows the word: the cursor is there to
+      insert a word. */
   void handle_space_bar()
   {
-    // Don't double the space that already follows the word.
-    boolean skip = space_after_word();
     String w = autocorrection();
     if (w != null)
     {
       _suggestions.learn(w, _typedword.text_before());
-      replace_typed_word(w, skip ? "" : " ", true);
-      if (skip)
-      {
-        if (!skip_space_after())
-          send_text(" ");
-        // Undoing the correction restores the space too.
-        last_replacement_word_len += 1;
-        last_replacement_suffix = " ";
-        last_replacement_cursor = _typedword.cursor();
-      }
+      replace_typed_word(w, " ", true);
     }
     else
     {
       learn_typed_word();
-      if (!(skip && skip_space_after()))
-        send_text(" ");
+      send_text(" ");
     }
   }
 
@@ -1162,7 +1211,8 @@ public final class KeyEventHandler
     {
       if (_prev_auto_space_cursor >= 0
           && _prev_auto_space_cursor == _typedword.cursor()
-          && !_typedword.is_selection_not_empty())
+          && !_typedword.is_selection_not_empty()
+          && text_around_cursor_is(" ", ""))
       {
         // A space that was already there, the cursor moved after it, is kept
         // after the punctuation to not join it with the next word.
@@ -1217,7 +1267,9 @@ public final class KeyEventHandler
         && last_replacement_autocorrect
         && last_replaced_word != null
         && last_replacement_cursor == _typedword.cursor()
-        && !_typedword.is_selection_not_empty())
+        && !_typedword.is_selection_not_empty()
+        && text_around_cursor_is(last_replacement + last_replacement_suffix,
+          ""))
     {
       String before = _typedword.text_before();
       reject_correction(last_replaced_word, last_replacement,
