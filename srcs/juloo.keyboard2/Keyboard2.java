@@ -13,6 +13,7 @@ import android.os.Build.VERSION;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
+import android.os.SystemClock;
 import android.os.UserManager;
 import android.text.InputType;
 import android.util.Log;
@@ -126,6 +127,63 @@ public class Keyboard2 extends InputMethodService
       return null;
     try { return k.current_text_layout().layout_id; }
     catch (Exception e) { return null; }
+  }
+
+  /** When [show_over_next_window] was called, [0] once handled. Static
+      because the keyboard might not be running yet: Android starts it when
+      the next window gets the focus. */
+  static long _show_requested_at = 0;
+  static final long SHOW_REQUEST_TIMEOUT = 3000;
+
+  /** Show the keyboard over the window that gets the focus next, even if it
+      has no text field. Used by the Quick Settings tile, whose own window is
+      closing. Keys are then sent to that window through the connection
+      Android gives to windows without a text field: shortcuts like Ctrl+T
+      work. */
+  public static void show_over_next_window()
+  {
+    _show_requested_at = SystemClock.uptimeMillis();
+    Keyboard2 k = _running;
+    if (k == null)
+      return;
+    // In case no input starts, when the window below was already connected.
+    k._handler.removeCallbacks(k._show_self);
+    k._handler.postDelayed(k._show_self, 1000);
+  }
+
+  static boolean show_requested()
+  {
+    return _show_requested_at != 0
+      && SystemClock.uptimeMillis() - _show_requested_at < SHOW_REQUEST_TIMEOUT;
+  }
+
+  private final Runnable _show_self = new Runnable() {
+    public void run()
+    {
+      if (!show_requested())
+        return;
+      _show_requested_at = 0;
+      if (VERSION.SDK_INT >= 28)
+        requestShowSelf(0);
+      else
+        ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE))
+          .showSoftInputFromInputMethod(
+              getWindow().getWindow().getAttributes().token, 0);
+    }
+  };
+
+  @Override
+  public void onStartInput(EditorInfo info, boolean restarting)
+  {
+    super.onStartInput(info, restarting);
+    // The window of the tile is skipped, the keyboard is for the app below.
+    if (show_requested() && info != null
+        && !getPackageName().equals(info.packageName))
+    {
+      _handler.removeCallbacks(_show_self);
+      // Posted, the input is still starting.
+      _handler.post(_show_self);
+    }
   }
 
   /** Kana to kanji conversion, loaded when Japanese input is first used. */

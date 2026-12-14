@@ -44,6 +44,15 @@
     <activity android:name="juloo.keyboard2.prefs.AppsPickerActivity" android:icon="@mipmap/ic_launcher" android:theme="@style/appTheme" android:exported="false"/>
     <activity android:name="juloo.keyboard2.CustomKeysActivity" android:label="@string/custom_keys_title" android:icon="@mipmap/ic_launcher" android:theme="@style/appTheme" android:exported="false"/>
 
+    <!-- Quick Settings tile showing the keyboard over any app, even without a
+         text field. -->
+    <service android:name="juloo.keyboard2.KeyboardTileService" android:label="@string/keyboard_tile_label" android:icon="@drawable/ic_tile_keyboard" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true">
+      <intent-filter>
+        <action android:name="android.service.quicksettings.action.QS_TILE"/>
+      </intent-filter>
+    </service>
+    <activity android:name="juloo.keyboard2.ShowKeyboardActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:exported="false" android:excludeFromRecents="true" android:taskAffinity="" android:noHistory="true"/>
+
     <activity android:name="juloo.keyboard2.dict.DictionariesActivity" android:icon="@mipmap/ic_launcher" android:theme="@style/appTheme" android:exported="true" android:directBootAware="true">
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>

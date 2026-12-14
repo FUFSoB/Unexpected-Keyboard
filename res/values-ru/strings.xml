@@ -108,6 +108,8 @@
     <string name="launcher_sourcecode">Это бесплатное приложение с открытым исходным кодом. Вы можете изучить код или сообщить об ошибках по ссылке GitHub.</string>
     <string name="launcher_tryhere">После активации вы сможете попробовать клавиатуру прямо здесь:</string>
     <string name="launcher_tryhere_hint">Попробуйте здесь</string>
+    <string name="keyboard_tile_label">Клавиатура</string>
+    <string name="keyboard_tile_not_selected">Unexpected Keyboard не выбрана как текущая клавиатура</string>
     <string name="key_descr_capslock">CapsLock</string>
     <string name="key_descr_compose">Compose</string>
     <string name="key_descr_switch_greekmath">Греческие и математические символы</string>
