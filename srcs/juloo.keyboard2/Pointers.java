@@ -88,7 +88,9 @@ public final class Pointers implements Handler.Callback
           || (p.gesture != null && p.gesture.is_in_progress())
           || !(held || locked))
         continue;
-      KeyboardData.Key k = kw.findKeyWithValue(p.value);
+      // The system's Caps is on the Caps key.
+      KeyboardData.Key k = kw.findKeyWithValue(
+          p.value.equals(KeyValue.CAPS_HOLD) ? KeyValue.CAPS_LOCK : p.value);
       if (k == null)
         continue;
       Pointer np = new Pointer(p.pointerId, k, p.value, p.downX, p.downY,
@@ -110,11 +112,13 @@ public final class Pointers implements Handler.Callback
     return false;
   }
 
-  /** See [FLAG_P_*] flags. Returns [-1] if the key is not pressed. */
+  /** See [FLAG_P_*] flags. Returns [-1] if the key is not pressed. The Caps
+      key shows the system's Caps too. */
   public int getKeyFlags(KeyValue kv)
   {
     for (Pointer p : _ptrs)
-      if (p.value != null && p.value.equals(kv))
+      if (p.value != null && (p.value.equals(kv)
+            || (is_caps(kv) && p.value.equals(KeyValue.CAPS_HOLD))))
         return p.flags;
     return -1;
   }
@@ -190,9 +194,19 @@ public final class Pointers implements Handler.Callback
       ptr.gesture.pointer_up();
     }
     Pointer latched = getLatched(ptr);
+    Pointer sys_caps = is_caps(ptr_value)
+      ? getLatched(ptr.key, KeyValue.CAPS_HOLD) : null;
+    // A tap on Caps while the system's Caps is latched or locked (a long
+    // press) releases it, Caps Lock doesn't change.
+    if (sys_caps != null && ptr.hasFlagsAny(FLAG_P_LATCHABLE))
+    {
+      removePtr(ptr);
+      removePtr(sys_caps);
+      _handler.onPointerFlagsChanged(false);
+    }
     // Caps held while an other key was pressed was a modifier for it, Caps
     // Lock doesn't change.
-    if (latched != null && is_caps(ptr_value)
+    else if (latched != null && is_caps(ptr_value)
         && !ptr.hasFlagsAny(FLAG_P_LATCHABLE))
     {
       removePtr(ptr);
@@ -537,6 +551,17 @@ public final class Pointers implements Handler.Callback
     // Long press toggle lock on modifiers
     if ((ptr.flags & FLAG_P_LATCHABLE) != 0)
     {
+      // Caps Lock is toggled by a tap. Held long, Caps is the system's Caps
+      // for the next key, like a latched Ctrl. Held twice as long, it is
+      // locked below. It never turns Caps Lock on.
+      if (is_caps(ptr.value))
+      {
+        ptr.value = KeyValue.CAPS_HOLD;
+        ptr.flags = pointer_flags_of_kv(ptr.value);
+        startLongPress(ptr);
+        _handler.onPointerFlagsChanged(true);
+        return;
+      }
       if (!ptr.hasFlagsAny(FLAG_P_CANT_LOCK))
         lockPointer(ptr, true);
       return;

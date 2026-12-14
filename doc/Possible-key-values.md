@@ -65,7 +65,7 @@ Value       | Meaning
 :---------- | :------
 `fn`        | Activates Fn mode, which assigns letters and symbols to special characters. Example: `fn` `!` = `¡`
 `compose`   | Compose key. Enables composing characters using Linux-like shortcuts. Example: `Compose` `A` `'` types `Á` (A with acute accent).
-`capslock`  | Caps Lock: a tap turns it on, the next tap turns it off. While it is on, letters are typed in upper case and Shift types them in lower case. Digits and symbols are not affected, and neither are shortcuts with `ctrl`, `alt` or `meta`. Holding it while pressing other keys holds the Caps Lock key for the app, like `ctrl`, for a remapped Caps Lock. With "How keys are sent" set to "Like a physical keyboard", the taps also reach the app.
+`capslock`  | Caps Lock: a tap turns it on, the next tap turns it off. While it is on, letters are typed in upper case and Shift types them in lower case. Digits and symbols are not affected, and neither are shortcuts with `ctrl`, `alt` or `meta`. The app's Caps Lock key, for a remapped Caps Lock, is held instead of typing capitals: while `capslock` is held and other keys are pressed, for the next key after a long press, or until the next tap after a press twice as long. Holding it never turns Caps Lock on. With "How keys are sent" set to "Like a physical keyboard", the taps also reach the app.
 `shift_lock` | Activates and locks Shift.
 
 ## App function keys

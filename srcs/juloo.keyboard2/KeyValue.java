@@ -571,6 +571,7 @@ public final class KeyValue implements Comparable<KeyValue>
   public static final KeyValue ENTER = keyeventKey(0xE00E, KeyEvent.KEYCODE_ENTER, 0);
   public static final KeyValue CONFIG = eventKey(0xE004, Event.CONFIG, FLAG_SMALLER_FONT);
   public static final KeyValue SHIFT = modifierKey(0xE00A, Modifier.SHIFT, FLAG_DOUBLE_TAP_LOCK);
+  public static final KeyValue CAPS_LOCK = modifierKey(0xE012, Modifier.CAPS, 0);
   public static final KeyValue CAPS_HOLD = modifierKey(0xE012, Modifier.CAPS_HOLD, 0);
   public static final KeyValue COMPOSE = makeComposePending(0xE016, ComposeKeyData.compose, FLAG_SECONDARY);
   public static final KeyValue SELECTION_MODE = makeInternalModifier(Modifier.SELECTION_MODE);
@@ -625,7 +626,7 @@ public final class KeyValue implements Comparable<KeyValue>
       case "box": return modifierKey("Box", Modifier.BOX, 0);
       case "fn": return modifierKey("Fn", Modifier.FN, 0);
       case "meta": return modifierKey("Meta", Modifier.META, 0);
-      case "capslock": return modifierKey(0xE012, Modifier.CAPS, 0);
+      case "capslock": return CAPS_LOCK;
 
       /* Combining diacritics */
       /* Glyphs is the corresponding dead-key + 0x0100. */
