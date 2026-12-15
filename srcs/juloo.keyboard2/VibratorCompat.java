@@ -18,8 +18,6 @@ public final class VibratorCompat
         without looking. See [Config.touch_distinct_haptics]. */
     /** Space bar and enter. */
     TAP_HEAVY,
-    /** Backspace. */
-    TAP_LIGHT,
     /** The word was autocorrected: two pulses. */
     AUTOCORRECT,
   };
@@ -52,13 +50,6 @@ public final class VibratorCompat
           // The heavy click. [VIRTUAL_KEY] is the same click as
           // [KEYBOARD_TAP] in AOSP.
           v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS,
-              HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
-        break;
-      case TAP_LIGHT:
-        if (config.vibrate_custom)
-          vibrator_vibrate(v, config.vibrate_duration / 2);
-        else
-          v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK,
               HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
         break;
       case AUTOCORRECT:

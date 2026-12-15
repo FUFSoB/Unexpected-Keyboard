@@ -303,7 +303,7 @@
     <string name="pref_autocorrect_vibration_title">Vibrate when a word is autocorrected</string>
     <string name="pref_autocorrect_vibration_summary">Two short vibrations. Backspace right after undoes the correction</string>
     <string name="pref_distinct_haptics_title">Distinct vibrations</string>
-    <string name="pref_distinct_haptics_summary">Space and enter vibrate more, backspace less</string>
+    <string name="pref_distinct_haptics_summary">Space and enter vibrate more</string>
     <string name="pref_key_sound_volume_title">Key sounds</string>
     <string name="pref_key_sound_volume_summary">%s%%, different for space, backspace and enter. Silent when the phone is</string>
     <string name="unit_mm">%1$d mm</string>

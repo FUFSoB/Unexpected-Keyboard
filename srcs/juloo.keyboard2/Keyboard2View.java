@@ -184,8 +184,7 @@ public class Keyboard2View extends View
     else
       VibratorCompat.vibrate(this, _config,
           (c == KeyClass.SPACE || c == KeyClass.ENTER) ?
-          VibratorCompat.Mode.TAP_HEAVY : (c == KeyClass.DELETE) ?
-          VibratorCompat.Mode.TAP_LIGHT : VibratorCompat.Mode.TAP);
+          VibratorCompat.Mode.TAP_HEAVY : VibratorCompat.Mode.TAP);
     if (!isSwipe)
       play_key_sound(c);
   }

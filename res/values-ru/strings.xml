@@ -246,7 +246,7 @@
     <string name="pref_autocorrect_vibration_title">Вибрация при автозамене</string>
     <string name="pref_autocorrect_vibration_summary">Двойная вибрация. ⌫ сразу после — отменить исправление</string>
     <string name="pref_distinct_haptics_title">Разные вибрации</string>
-    <string name="pref_distinct_haptics_summary">Пробел и Enter сильнее, ⌫ слабее</string>
+    <string name="pref_distinct_haptics_summary">Пробел и Enter вибрируют сильнее</string>
     <string name="pref_key_sound_volume_title">Звук клавиш</string>
     <string name="pref_key_sound_volume_summary">%s%%, свой для пробела, ⌫ и Enter. Без звука в беззвучном режиме</string>
     <string name="unit_mm">%1$d мм</string>
