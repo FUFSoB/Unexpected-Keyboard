@@ -196,7 +196,12 @@ public final class CurrentlyTypedWord
     {
       _cursor = newSelStart;
       _w_cursor += newSelStart - oldSelStart;
-      if (_w_cursor < -_w.length() || _w_cursor > 0)
+      // Back by something else than this keyboard: an arrow, or a Backspace
+      // of a physical keyboard that took a letter of the word, which stayed
+      // suggested, even once all of it was gone. Late updates while typing
+      // fast only go forward.
+      if (_w_cursor < -_w.length() || _w_cursor > 0
+          || newSelStart < oldSelStart)
         refresh_current_word();
     }
   }
