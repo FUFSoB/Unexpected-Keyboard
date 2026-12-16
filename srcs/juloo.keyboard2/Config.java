@@ -123,6 +123,8 @@ public final class Config
   public boolean physical_keyboard_strip;
   /** The layout in the status bar while a physical keyboard is there. */
   public boolean physical_keyboard_status;
+  /** The layout's name over other apps when switched, see [LayoutNotice]. */
+  public boolean physical_keyboard_overlay;
   /** The physical keyboard's shortcut to the next layout (and with it the
       system's language, see [Keyboard2.report_subtype]): "ctrl_space",
       "shift_space", "alt_space", "meta_space", "alt_shift", "ctrl_shift" or
@@ -357,6 +359,7 @@ public final class Config
     physical_keyboard_hide = _prefs.getString("physical_keyboard_behavior", "hide").equals("hide");
     physical_keyboard_strip = _prefs.getString("physical_keyboard_behavior", "hide").equals("strip");
     physical_keyboard_status = _prefs.getBoolean("physical_keyboard_status", true);
+    physical_keyboard_overlay = _prefs.getBoolean("physical_keyboard_overlay", true);
     physical_keyboard_switch = _prefs.getString("physical_keyboard_switch", "ctrl_space");
     float screen_width_dp = dm.widthPixels / dm.density;
     wide_screen = screen_width_dp >= WIDE_DEVICE_THRESHOLD;

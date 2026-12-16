@@ -278,6 +278,8 @@
     <string name="pref_physical_keyboard_behavior_strip">Show only the suggestion bar</string>
     <string name="pref_physical_keyboard_switch">Physical keyboard: switch language</string>
     <string name="pref_physical_keyboard_switch_off">Off</string>
+    <string name="pref_physical_keyboard_overlay">Physical keyboard: layout name when switched</string>
+    <string name="pref_physical_keyboard_overlay_summary">Shown over other apps for a moment (needs \"Display over other apps\", a toast otherwise)</string>
     <string name="pref_physical_keyboard_status">Physical keyboard: layout in the status bar</string>
     <string name="pref_physical_keyboard_status_summary">Its language as an icon while a physical keyboard is connected (needs notifications)</string>
     <string name="pref_split_layout">Split layout</string>

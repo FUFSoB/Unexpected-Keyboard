@@ -403,6 +403,7 @@ public class Keyboard2 extends InputMethodService
   @Override
   public void onDestroy() {
     super.onDestroy();
+    _layout_notice.remove();
     if (VERSION.SDK_INT >= 26)
       getSystemService(android.app.NotificationManager.class)
         .cancel(LAYOUT_NOTIFICATION);
@@ -427,6 +428,20 @@ public class Keyboard2 extends InputMethodService
     _keyboard_container_view = (ViewGroup)inflate_view(R.layout.keyboard);
     _keyboard_layout_view = (Keyboard2View)_keyboard_container_view.findViewById(R.id.keyboard_view);
     _candidates_view = (CandidatesView)_keyboard_container_view.findViewById(R.id.candidates_view);
+    // The keys leave room for the navigation bar themselves (Keyboard2View's
+    // insets): the suggestion bar alone needs it too, or the gesture handle is
+    // drawn over it.
+    if (VERSION.SDK_INT >= 35)
+      _keyboard_container_view.setOnApplyWindowInsetsListener(
+          new View.OnApplyWindowInsetsListener() {
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets wi)
+            {
+              _bars_bottom = wi.getInsets(WindowInsets.Type.systemBars()
+                  | WindowInsets.Type.displayCutout()).bottom;
+              pad_strip();
+              return wi; // on to the keys
+            }
+          });
     _autofill_view = (AutofillView)_keyboard_container_view.findViewById(R.id.autofill_view);
     _autofill_view.set_on_change(() -> { refresh_top_bar(); });
     _suggestions_grid = new SuggestionsGrid(_keyboard_container_view.getContext());
@@ -723,6 +738,16 @@ public class Keyboard2 extends InputMethodService
       && _config.editor_config.composing_allowed;
   }
 
+  int _bars_bottom = 0;
+
+  /** Room for the navigation bar under the suggestion bar when it is alone. */
+  void pad_strip()
+  {
+    int bottom = strip_only() ? _bars_bottom : 0;
+    if (_keyboard_container_view.getPaddingBottom() != bottom)
+      _keyboard_container_view.setPadding(0, 0, 0, bottom);
+  }
+
   /** A physical keyboard is there and only the suggestion bar is shown, see
       [Config.physical_keyboard_strip]. */
   boolean strip_only()
@@ -765,6 +790,7 @@ public class Keyboard2 extends InputMethodService
     // The keys go with a physical keyboard: the bar alone, above where they were.
     _keyboard_container_view.findViewById(R.id.keyboard_frame)
       .setVisibility(strip ? View.GONE : View.VISIBLE);
+    pad_strip();
     RectF area = (layout_is_split() && !strip) ?
       _keyboard_layout_view.suggestion_keys_area() : null;
     place_view(_autofill_view, area);
@@ -1234,20 +1260,21 @@ public class Keyboard2 extends InputMethodService
       the foreground. Not in the keyboard's own window: shown with a physical
       keyboard, its height would push the app up for that moment. */
   Toast _layout_toast = null;
+  final LayoutNotice _layout_notice = new LayoutNotice(this);
 
   void show_layout_badge(String name)
   {
-    // In the suggestion bar when it is shown ("only the suggestion bar" with
-    // a physical keyboard), for a moment: then what it had again.
+    // The suggestion bar, when shown ("only the suggestion bar" with a physical
+    // keyboard), has the language on its right: nothing else.
     if (isInputViewShown() && _candidates_view.getVisibility() == View.VISIBLE)
     {
-      _candidates_view.removeCallbacks(_clear_layout_badge);
-      _candidates_view.show_message(name);
-      _candidates_view.postDelayed(_clear_layout_badge, 2000);
+      refresh_candidates_view();
       return;
     }
-    // Android shows a few toasts of a keyboard at most (one in 3 s, a few a
-    // minute): enough for an occasional switch.
+    // Over other apps when allowed: a toast otherwise, of which Android shows
+    // a keyboard's three in 20 s and drops the rest.
+    if (_config.physical_keyboard_overlay && _layout_notice.show(name))
+      return;
     if (_layout_toast != null)
       _layout_toast.cancel();
     _layout_toast = Toast.makeText(this, name, Toast.LENGTH_SHORT);
@@ -1334,9 +1361,6 @@ public class Keyboard2 extends InputMethodService
     return b;
   }
 
-  final Runnable _clear_layout_badge = new Runnable() {
-    public void run() { refresh_candidates_view(); }
-  };
 
   @Override
   public boolean onKeyDown(int keyCode, KeyEvent ev)

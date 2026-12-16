@@ -56,6 +56,34 @@ public class SettingsActivity extends PreferenceActivity
     requestPermissions(new String[]{ "android.permission.POST_NOTIFICATIONS" }, 7);
   }
 
+  /** The layout's name over other apps ([LayoutNotice]) needs "Display over
+      other apps", given on its own screen. Opened once by itself, while the
+      setting is on, and again on turning the setting on. */
+  void ask_overlay_permission()
+  {
+    SharedPreferences prefs = getPreferenceManager().getSharedPreferences();
+    if (VERSION.SDK_INT < 26
+        || prefs.getBoolean("asked_overlay_permission", false)
+        || !prefs.getBoolean("physical_keyboard_overlay", true)
+        || "off".equals(prefs.getString("physical_keyboard_switch", "ctrl_space"))
+        || LayoutNotice.permitted(this))
+      return;
+    prefs.edit().putBoolean("asked_overlay_permission", true).apply();
+    open_overlay_permission();
+  }
+
+  void open_overlay_permission()
+  {
+    if (VERSION.SDK_INT < 23)
+      return;
+    try
+    {
+      startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+            android.net.Uri.parse("package:" + getPackageName())));
+    }
+    catch (Exception _e) {}
+  }
+
   @Override
   public void onCreate(Bundle savedInstanceState)
   {
@@ -107,6 +135,16 @@ public class SettingsActivity extends PreferenceActivity
     getPreferenceManager().getSharedPreferences()
       .registerOnSharedPreferenceChangeListener(_sync_prefs);
     ask_toast_permission();
+    ask_overlay_permission();
+    findPreference("physical_keyboard_overlay").setOnPreferenceChangeListener(
+        new Preference.OnPreferenceChangeListener() {
+          public boolean onPreferenceChange(Preference p, Object v)
+          {
+            if (Boolean.TRUE.equals(v) && !LayoutNotice.permitted(SettingsActivity.this))
+              open_overlay_permission();
+            return true;
+          }
+        });
 
     // On a tablet, the keyboard can be used while this activity is visible.
     if (VERSION.SDK_INT >= 24)
