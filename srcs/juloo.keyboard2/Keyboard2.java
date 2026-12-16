@@ -580,6 +580,12 @@ public class Keyboard2 extends InputMethodService
     String dict = st.getExtraValueOf("dictionary");
     if (dict != null && dict.equals(_config.current_dictionary_name))
       score += 1;
+    // A layout of one's own (not a built-in one, no dictionary): its script.
+    // Enough to tell Russian from English, which a physical keyboard's layout
+    // follows (see [hw_switch_layout]).
+    String st_script = st.getExtraValueOf("script");
+    if (score == 0 && st_script != null && st_script.equals(layout.script))
+      score += 1;
     return score;
   }
 
@@ -1103,6 +1109,117 @@ public class Keyboard2 extends InputMethodService
       return false;
     }
     return true;
+  }
+
+  /** The physical keyboard's language shortcut, see
+      [Config.physical_keyboard_switch]: the next layout, and with it the
+      system's language ([report_subtype]), which a physical keyboard's layout
+      follows since Android 14 (a layout per language in its settings).
+      Android's own shortcut does not do it on every device. */
+  boolean _hw_switch_armed = false; // Alt+Shift, Ctrl+Shift: nothing else since
+  int _hw_switch_swallow_up = KeyEvent.KEYCODE_UNKNOWN;
+
+  static boolean from_physical_keyboard(KeyEvent ev)
+  {
+    return ev.getDeviceId() != KeyCharacterMap.VIRTUAL_KEYBOARD
+      && (ev.getFlags() & KeyEvent.FLAG_SOFT_KEYBOARD) == 0;
+  }
+
+  static boolean is_shift(int code)
+  {
+    return code == KeyEvent.KEYCODE_SHIFT_LEFT || code == KeyEvent.KEYCODE_SHIFT_RIGHT;
+  }
+
+  static boolean is_alt(int code)
+  {
+    return code == KeyEvent.KEYCODE_ALT_LEFT || code == KeyEvent.KEYCODE_ALT_RIGHT;
+  }
+
+  static boolean is_ctrl(int code)
+  {
+    return code == KeyEvent.KEYCODE_CTRL_LEFT || code == KeyEvent.KEYCODE_CTRL_RIGHT;
+  }
+
+  /** Space with exactly the shortcut's modifier. */
+  boolean hw_switch_space(KeyEvent ev)
+  {
+    boolean c = ev.isCtrlPressed(), s = ev.isShiftPressed(),
+            a = ev.isAltPressed(), m = ev.isMetaPressed();
+    switch (_config.physical_keyboard_switch)
+    {
+      case "ctrl_space": return c && !s && !a && !m;
+      case "shift_space": return s && !c && !a && !m;
+      case "alt_space": return a && !c && !s && !m;
+      case "meta_space": return m && !c && !s && !a;
+      default: return false;
+    }
+  }
+
+  /** The two modifiers of a modifier-only shortcut held, and no other. */
+  boolean hw_switch_modifiers(int code, KeyEvent ev)
+  {
+    boolean c = ev.isCtrlPressed(), s = ev.isShiftPressed(),
+            a = ev.isAltPressed(), m = ev.isMetaPressed();
+    switch (_config.physical_keyboard_switch)
+    {
+      case "alt_shift":
+        return (is_shift(code) || is_alt(code)) && a && s && !c && !m;
+      case "ctrl_shift":
+        return (is_shift(code) || is_ctrl(code)) && c && s && !a && !m;
+      default: return false;
+    }
+  }
+
+  void hw_switch_layout()
+  {
+    if (_config.layouts.size() < 2)
+      return;
+    incrTextLayout(1);
+    // The keyboard is hidden while a physical one is there: say which.
+    KeyboardData kb = current_text_layout();
+    String name = (kb.name != null) ? kb.name : "";
+    InputMethodSubtype st = (_reported_subtype != null) ? _reported_subtype
+      : get_imm().getCurrentInputMethodSubtype();
+    if (st != null && VERSION.SDK_INT >= 24 && !st.getLanguageTag().isEmpty())
+      name = st.getLanguageTag() + " · " + name;
+    Toast.makeText(this, name, Toast.LENGTH_SHORT).show();
+  }
+
+  @Override
+  public boolean onKeyDown(int keyCode, KeyEvent ev)
+  {
+    if (from_physical_keyboard(ev) && !"off".equals(_config.physical_keyboard_switch))
+    {
+      if (keyCode == KeyEvent.KEYCODE_SPACE && hw_switch_space(ev))
+      {
+        _hw_switch_armed = false;
+        if (ev.getRepeatCount() == 0)
+          hw_switch_layout();
+        _hw_switch_swallow_up = keyCode;
+        return true;
+      }
+      _hw_switch_armed = hw_switch_modifiers(keyCode, ev);
+    }
+    return super.onKeyDown(keyCode, ev);
+  }
+
+  @Override
+  public boolean onKeyUp(int keyCode, KeyEvent ev)
+  {
+    if (keyCode == _hw_switch_swallow_up)
+    {
+      _hw_switch_swallow_up = KeyEvent.KEYCODE_UNKNOWN;
+      return true;
+    }
+    // Released with nothing pressed in between. The modifiers still reach the
+    // app as they were: a modifier alone types nothing.
+    if (_hw_switch_armed && from_physical_keyboard(ev)
+        && (is_shift(keyCode) || is_alt(keyCode) || is_ctrl(keyCode)))
+    {
+      _hw_switch_armed = false;
+      hw_switch_layout();
+    }
+    return super.onKeyUp(keyCode, ev);
   }
 
   public void launch_dictionaries_activity()

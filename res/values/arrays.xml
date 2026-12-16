@@ -158,6 +158,24 @@
     <item>hide</item>
     <item>show</item>
   </string-array>
+  <string-array name="pref_physical_keyboard_switch_entries">
+    <item>Ctrl+Space</item>
+    <item>Shift+Space</item>
+    <item>Alt+Space</item>
+    <item>Meta+Space</item>
+    <item>Alt+Shift</item>
+    <item>Ctrl+Shift</item>
+    <item>@string/pref_physical_keyboard_switch_off</item>
+  </string-array>
+  <string-array name="pref_physical_keyboard_switch_values">
+    <item>ctrl_space</item>
+    <item>shift_space</item>
+    <item>alt_space</item>
+    <item>meta_space</item>
+    <item>alt_shift</item>
+    <item>ctrl_shift</item>
+    <item>off</item>
+  </string-array>
   <string-array name="pref_split_layout_entries">
     <item>@string/pref_split_layout_wide</item>
     <item>@string/pref_split_layout_landscape</item>
