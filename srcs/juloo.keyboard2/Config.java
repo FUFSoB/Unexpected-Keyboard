@@ -118,6 +118,11 @@ public final class Config
   public boolean suggest_screenshots;
   public boolean space_bar_auto_complete;
   public boolean physical_keyboard_hide;
+  /** With a physical keyboard, only the suggestion bar: conversion candidates
+      while typing Japanese, the layout's name when switched. */
+  public boolean physical_keyboard_strip;
+  /** The layout in the status bar while a physical keyboard is there. */
+  public boolean physical_keyboard_status;
   /** The physical keyboard's shortcut to the next layout (and with it the
       system's language, see [Keyboard2.report_subtype]): "ctrl_space",
       "shift_space", "alt_space", "meta_space", "alt_shift", "ctrl_shift" or
@@ -350,6 +355,8 @@ public final class Config
     suggest_screenshots = _prefs.getBoolean("suggest_screenshots", false);
     space_bar_auto_complete = _prefs.getBoolean("space_bar_auto_complete", false);
     physical_keyboard_hide = _prefs.getString("physical_keyboard_behavior", "hide").equals("hide");
+    physical_keyboard_strip = _prefs.getString("physical_keyboard_behavior", "hide").equals("strip");
+    physical_keyboard_status = _prefs.getBoolean("physical_keyboard_status", true);
     physical_keyboard_switch = _prefs.getString("physical_keyboard_switch", "ctrl_space");
     float screen_width_dp = dm.widthPixels / dm.density;
     wide_screen = screen_width_dp >= WIDE_DEVICE_THRESHOLD;

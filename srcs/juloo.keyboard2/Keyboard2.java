@@ -403,6 +403,9 @@ public class Keyboard2 extends InputMethodService
   @Override
   public void onDestroy() {
     super.onDestroy();
+    if (VERSION.SDK_INT >= 26)
+      getSystemService(android.app.NotificationManager.class)
+        .cancel(LAYOUT_NOTIFICATION);
     if (_running == this)
       _running = null;
 
@@ -552,8 +555,11 @@ public class Keyboard2 extends InputMethodService
       Logs.debug("report_subtype: layout=" + layout.name + " current="
           + ((current == null) ? null : current.getLocale()) + " best="
           + ((best == null) ? null : best.getLocale()) + " score=" + best_score);
-      if (best == null || (current != null
-            && subtype_score(current, layout) >= best_score))
+      boolean keep = best == null || (current != null
+            && subtype_score(current, layout) >= best_score);
+      InputMethodSubtype now = keep ? current : best;
+      _layout_lang = (now == null) ? null : now.getLanguageTag();
+      if (keep)
         return;
       _reported_subtype = best;
       switchInputMethod(imi.getId(), best);
@@ -571,8 +577,17 @@ public class Keyboard2 extends InputMethodService
     String lang = (VERSION.SDK_INT >= 24) ? st.getLanguageTag() : st.getLocale();
     boolean ja_subtype = lang != null && lang.startsWith("ja");
     boolean ja_layout = "ja".equals(layout.ime);
+    if (ja_subtype && ja_layout)
+      return 3;
+    // Japanese typed on a Latin layout (romaji) with no Japanese language in
+    // the system: a Latin one, for a physical keyboard's layout to type Latin
+    // letters (which go to the composition, see [physical_key_ja]) rather than
+    // those of the language before.
+    if (ja_layout && !ja_subtype && "latin".equals(layout.script)
+        && "latin".equals(st.getExtraValueOf("script")))
+      return 1;
     if (ja_subtype || ja_layout)
-      return (ja_subtype && ja_layout) ? 3 : 0;
+      return 0;
     int score = 0;
     KeyboardData st_layout = builtin_layout(st.getExtraValueOf("default_layout"));
     if (st_layout != null && st_layout.name.equals(layout.name))
@@ -708,8 +723,20 @@ public class Keyboard2 extends InputMethodService
       && _config.editor_config.composing_allowed;
   }
 
+  /** A physical keyboard is there and only the suggestion bar is shown, see
+      [Config.physical_keyboard_strip]. */
+  boolean strip_only()
+  {
+    return _config.physical_keyboard_strip
+      && getResources().getConfiguration().hardKeyboardHidden
+        == Configuration.HARDKEYBOARDHIDDEN_NO;
+  }
+
   private boolean should_show_candidates_view()
   {
+    if (strip_only())
+      return true; // the bar is all there is
+
     // Kept in every editor, even without suggestions: the keyboard doesn't
     // change height between a name and a password field. It shows then
     // whether what is typed is remembered.
@@ -734,7 +761,11 @@ public class Keyboard2 extends InputMethodService
   {
     boolean candidates = should_show_candidates_view();
     boolean autofill = !_autofill_view.is_empty();
-    RectF area = layout_is_split() ?
+    boolean strip = strip_only();
+    // The keys go with a physical keyboard: the bar alone, above where they were.
+    _keyboard_container_view.findViewById(R.id.keyboard_frame)
+      .setVisibility(strip ? View.GONE : View.VISIBLE);
+    RectF area = (layout_is_split() && !strip) ?
       _keyboard_layout_view.suggestion_keys_area() : null;
     place_view(_autofill_view, area);
     if (area != null)
@@ -918,6 +949,7 @@ public class Keyboard2 extends InputMethodService
     _keyboard_layout_view.setKeyboard(current_layout());
     _keyeventhandler.started();
     report_subtype();
+    refresh_layout_notification();
     // Avoid detaching the view when it is already visible, which happens when
     // the editor restarts the input while typing. This can be seen as a flicker
     // when the keyboard is transparent.
@@ -1095,6 +1127,17 @@ public class Keyboard2 extends InputMethodService
     return false;
   }
 
+  /** Android shows no input method on its own while a physical keyboard is
+      there, unless asked to in its settings: the suggestion bar alone is
+      shown anyway, see [strip_only]. */
+  @Override
+  public boolean onShowInputRequested(int flags, boolean configChange)
+  {
+    if (strip_only())
+      return true;
+    return super.onShowInputRequested(flags, configChange);
+  }
+
   @Override
   public boolean onEvaluateInputViewShown()
   {
@@ -1103,7 +1146,7 @@ public class Keyboard2 extends InputMethodService
       return true;
     if (getResources().getConfiguration().hardKeyboardHidden
         == Configuration.HARDKEYBOARDHIDDEN_NO
-        && _config.physical_keyboard_hide)
+        && _config.physical_keyboard_hide)  // "strip": shown, the bar alone
     {
       Logs.debug("Physical keyboard is present");
       return false;
@@ -1117,7 +1160,8 @@ public class Keyboard2 extends InputMethodService
       follows since Android 14 (a layout per language in its settings).
       Android's own shortcut does not do it on every device. */
   boolean _hw_switch_armed = false; // Alt+Shift, Ctrl+Shift: nothing else since
-  int _hw_switch_swallow_up = KeyEvent.KEYCODE_UNKNOWN;
+  /** Keys whose press was taken here: their release is too. */
+  final HashSet<Integer> _hw_swallow_up = new HashSet<Integer>();
 
   static boolean from_physical_keyboard(KeyEvent ev)
   {
@@ -1175,15 +1219,124 @@ public class Keyboard2 extends InputMethodService
     if (_config.layouts.size() < 2)
       return;
     incrTextLayout(1);
-    // The keyboard is hidden while a physical one is there: say which.
+    // The keyboard is hidden while a physical one is there: say which. The
+    // layout's own name: the system's language may be another (Japanese on a
+    // Latin one).
     KeyboardData kb = current_text_layout();
-    String name = (kb.name != null) ? kb.name : "";
-    InputMethodSubtype st = (_reported_subtype != null) ? _reported_subtype
-      : get_imm().getCurrentInputMethodSubtype();
-    if (st != null && VERSION.SDK_INT >= 24 && !st.getLanguageTag().isEmpty())
-      name = st.getLanguageTag() + " · " + name;
-    Toast.makeText(this, name, Toast.LENGTH_SHORT).show();
+    refresh_layout_notification();
+    if (kb.name != null)
+      show_layout_badge(kb.name);
   }
+
+  /** The layout's name for a moment. A toast: Android shows those of an app
+      that may post notifications (asked in the settings, see
+      [SettingsActivity]), and drops them otherwise, a keyboard never being in
+      the foreground. Not in the keyboard's own window: shown with a physical
+      keyboard, its height would push the app up for that moment. */
+  Toast _layout_toast = null;
+
+  void show_layout_badge(String name)
+  {
+    // In the suggestion bar when it is shown ("only the suggestion bar" with
+    // a physical keyboard), for a moment: then what it had again.
+    if (isInputViewShown() && _candidates_view.getVisibility() == View.VISIBLE)
+    {
+      _candidates_view.removeCallbacks(_clear_layout_badge);
+      _candidates_view.show_message(name);
+      _candidates_view.postDelayed(_clear_layout_badge, 2000);
+      return;
+    }
+    // Android shows a few toasts of a keyboard at most (one in 3 s, a few a
+    // minute): enough for an occasional switch.
+    if (_layout_toast != null)
+      _layout_toast.cancel();
+    _layout_toast = Toast.makeText(this, name, Toast.LENGTH_SHORT);
+    _layout_toast.show();
+  }
+
+  /** The system's language that goes with the layout, see [report_subtype]. */
+  String _layout_lang = null;
+
+  static final String LAYOUT_CHANNEL = "physical_keyboard_layout";
+  static final int LAYOUT_NOTIFICATION = 7;
+
+  /** The layout in the status bar while a physical keyboard is there
+      ([Config.physical_keyboard_status]): its language's letters as the icon,
+      its name in the notification. Removed without a physical keyboard. */
+  void refresh_layout_notification()
+  {
+    if (VERSION.SDK_INT < 26)
+      return;
+    android.app.NotificationManager nm =
+      getSystemService(android.app.NotificationManager.class);
+    boolean physical = getResources().getConfiguration().hardKeyboardHidden
+      == Configuration.HARDKEYBOARDHIDDEN_NO;
+    if (!physical || !_config.physical_keyboard_status
+        || (VERSION.SDK_INT >= 33 && checkSelfPermission(
+            "android.permission.POST_NOTIFICATIONS")
+          != android.content.pm.PackageManager.PERMISSION_GRANTED))
+    {
+      nm.cancel(LAYOUT_NOTIFICATION);
+      return;
+    }
+    if (nm.getNotificationChannel(LAYOUT_CHANNEL) == null)
+    {
+      android.app.NotificationChannel ch = new android.app.NotificationChannel(
+          LAYOUT_CHANNEL, getString(R.string.pref_physical_keyboard_status),
+          android.app.NotificationManager.IMPORTANCE_LOW);
+      ch.setShowBadge(false);
+      nm.createNotificationChannel(ch);
+    }
+    KeyboardData kb = current_text_layout();
+    android.app.Notification n =
+      new android.app.Notification.Builder(this, LAYOUT_CHANNEL)
+      .setSmallIcon(android.graphics.drawable.Icon.createWithBitmap(
+            text_icon(layout_code(kb))))
+      .setContentTitle((kb.name != null) ? kb.name : layout_code(kb))
+      .setOngoing(true)
+      .setOnlyAlertOnce(true)
+      .setShowWhen(false)
+      .setCategory(android.app.Notification.CATEGORY_STATUS)
+      .build();
+    nm.notify(LAYOUT_NOTIFICATION, n);
+  }
+
+  /** Two letters for the layout: its language ("EN", "RU"), "あ" for
+      Japanese. */
+  String layout_code(KeyboardData kb)
+  {
+    if ("ja".equals(kb.ime))
+      return "あ";
+    String lang = _layout_lang;
+    if (lang == null || lang.length() < 2)
+      lang = (kb.name != null && kb.name.length() >= 2) ? kb.name : "??";
+    return lang.substring(0, 2).toUpperCase();
+  }
+
+  /** [code] in white on nothing: the status bar draws icons as masks. */
+  static android.graphics.Bitmap text_icon(String code)
+  {
+    int size = 96;
+    android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(size, size,
+        android.graphics.Bitmap.Config.ARGB_8888);
+    android.graphics.Canvas c = new android.graphics.Canvas(b);
+    android.graphics.Paint p =
+      new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+    p.setColor(0xFFFFFFFF);
+    p.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+    p.setTextAlign(android.graphics.Paint.Align.CENTER);
+    p.setTextSize(size * 0.62f);
+    float w = p.measureText(code);
+    if (w > size * 0.96f)
+      p.setTextSize(p.getTextSize() * size * 0.96f / w);
+    android.graphics.Paint.FontMetrics fm = p.getFontMetrics();
+    c.drawText(code, size / 2f, size / 2f - (fm.ascent + fm.descent) / 2f, p);
+    return b;
+  }
+
+  final Runnable _clear_layout_badge = new Runnable() {
+    public void run() { refresh_candidates_view(); }
+  };
 
   @Override
   public boolean onKeyDown(int keyCode, KeyEvent ev)
@@ -1195,10 +1348,15 @@ public class Keyboard2 extends InputMethodService
         _hw_switch_armed = false;
         if (ev.getRepeatCount() == 0)
           hw_switch_layout();
-        _hw_switch_swallow_up = keyCode;
+        _hw_swallow_up.add(keyCode);
         return true;
       }
       _hw_switch_armed = hw_switch_modifiers(keyCode, ev);
+    }
+    if (from_physical_keyboard(ev) && _keyeventhandler.physical_key_ja(ev))
+    {
+      _hw_swallow_up.add(keyCode);
+      return true;
     }
     return super.onKeyDown(keyCode, ev);
   }
@@ -1206,11 +1364,8 @@ public class Keyboard2 extends InputMethodService
   @Override
   public boolean onKeyUp(int keyCode, KeyEvent ev)
   {
-    if (keyCode == _hw_switch_swallow_up)
-    {
-      _hw_switch_swallow_up = KeyEvent.KEYCODE_UNKNOWN;
+    if (_hw_swallow_up.remove(keyCode))
       return true;
-    }
     // Released with nothing pressed in between. The modifiers still reach the
     // app as they were: a modifier alone types nothing.
     if (_hw_switch_armed && from_physical_keyboard(ev)

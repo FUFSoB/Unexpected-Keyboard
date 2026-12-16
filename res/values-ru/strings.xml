@@ -218,8 +218,11 @@
     <string name="pref_physical_keyboard_behavior">Если подключена физическая клавиатура</string>
     <string name="pref_physical_keyboard_behavior_hide">Скрывать все</string>
     <string name="pref_physical_keyboard_behavior_show">Показывать все</string>
+    <string name="pref_physical_keyboard_behavior_strip">Показывать только полосу подсказок</string>
     <string name="pref_physical_keyboard_switch">Физическая клавиатура: смена языка</string>
     <string name="pref_physical_keyboard_switch_off">Выключено</string>
+    <string name="pref_physical_keyboard_status">Физическая клавиатура: раскладка в строке состояния</string>
+    <string name="pref_physical_keyboard_status_summary">Значок языка, пока подключена физическая клавиатура (нужны уведомления)</string>
     <string name="pref_split_layout">Раздельное расположение</string>
     <string name="pref_split_layout_never">Никогда</string>
     <string name="pref_split_layout_landscape">В ландшафтном режиме</string>

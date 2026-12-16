@@ -275,8 +275,11 @@
     <string name="pref_physical_keyboard_behavior">When a physical keyboard is connected</string>
     <string name="pref_physical_keyboard_behavior_hide">Hide everything</string>
     <string name="pref_physical_keyboard_behavior_show">Show everything</string>
+    <string name="pref_physical_keyboard_behavior_strip">Show only the suggestion bar</string>
     <string name="pref_physical_keyboard_switch">Physical keyboard: switch language</string>
     <string name="pref_physical_keyboard_switch_off">Off</string>
+    <string name="pref_physical_keyboard_status">Physical keyboard: layout in the status bar</string>
+    <string name="pref_physical_keyboard_status_summary">Its language as an icon while a physical keyboard is connected (needs notifications)</string>
     <string name="pref_split_layout">Split layout</string>
     <string name="pref_split_layout_never">Never</string>
     <string name="pref_split_layout_landscape">In landscape orientation</string>

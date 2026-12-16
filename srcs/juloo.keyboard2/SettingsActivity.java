@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build.VERSION;
 import android.os.Bundle;
@@ -37,6 +38,23 @@ public class SettingsActivity extends PreferenceActivity
     ":android:show_fragment_title", ":android:show_fragment_short_title",
     ":android:no_headers"
   };
+
+  /** The layout's name shown when a physical keyboard switches it is a toast,
+      which Android shows only for an app that may post notifications. Asked
+      once, while that shortcut is on. */
+  void ask_toast_permission()
+  {
+    if (VERSION.SDK_INT < 33)
+      return;
+    SharedPreferences prefs = getPreferenceManager().getSharedPreferences();
+    if (prefs.getBoolean("asked_toast_permission", false)
+        || "off".equals(prefs.getString("physical_keyboard_switch", "ctrl_space"))
+        || checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+          == PackageManager.PERMISSION_GRANTED)
+      return;
+    prefs.edit().putBoolean("asked_toast_permission", true).apply();
+    requestPermissions(new String[]{ "android.permission.POST_NOTIFICATIONS" }, 7);
+  }
 
   @Override
   public void onCreate(Bundle savedInstanceState)
@@ -88,6 +106,7 @@ public class SettingsActivity extends PreferenceActivity
     // to the app being typed in, in split screen or in a floating window.
     getPreferenceManager().getSharedPreferences()
       .registerOnSharedPreferenceChangeListener(_sync_prefs);
+    ask_toast_permission();
 
     // On a tablet, the keyboard can be used while this activity is visible.
     if (VERSION.SDK_INT >= 24)

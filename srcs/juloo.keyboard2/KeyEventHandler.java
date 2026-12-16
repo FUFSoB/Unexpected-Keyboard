@@ -1597,6 +1597,46 @@ public final class KeyEventHandler
     }
   }
 
+  /** A physical keyboard's key while Japanese input is active: romaji into
+      the composition, Space converts, Backspace edits, Enter commits, as on
+      the keyboard's own layout. Returns [false] for a key the app must get,
+      after committing the composition if it was another key. */
+  public boolean physical_key_ja(KeyEvent ev)
+  {
+    if (!_ja_active)
+      return false;
+    if (ev.isCtrlPressed() || ev.isAltPressed() || ev.isMetaPressed())
+    {
+      ja_commit();
+      return false;
+    }
+    KeyValue key;
+    switch (ev.getKeyCode())
+    {
+      case KeyEvent.KEYCODE_SPACE: key = KeyValue.getKeyByName("space"); break;
+      case KeyEvent.KEYCODE_DEL: key = KeyValue.getKeyByName("backspace"); break;
+      case KeyEvent.KEYCODE_ENTER:
+      case KeyEvent.KEYCODE_NUMPAD_ENTER: key = KeyValue.getKeyByName("enter"); break;
+      default:
+        switch (ev.getKeyCode())
+        {
+          case KeyEvent.KEYCODE_SHIFT_LEFT:
+          case KeyEvent.KEYCODE_SHIFT_RIGHT:
+          case KeyEvent.KEYCODE_CAPS_LOCK:
+            return false; // Shift for the next letter, the composition stays
+        }
+        int c = ev.getUnicodeChar();
+        if (c == 0 || (c & KeyCharacterMap.COMBINING_ACCENT) != 0
+            || Character.isISOControl(c))
+        {
+          ja_commit(); // an arrow, Tab, Esc: the composition is done
+          return false;
+        }
+        key = KeyValue.makeStringKey(new String(Character.toChars(c)));
+    }
+    return handle_japanese(key);
+  }
+
   /** Add [s] to the composition. Spaces and emojis are not composed. */
   boolean ja_type(String s)
   {
